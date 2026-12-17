@@ -20,8 +20,15 @@ class Settings(BaseSettings):
     secret_key: str = "dev-only-change-me"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
-    # Authoritative PostgreSQL + PostGIS database URL
+    # Authoritative PostgreSQL 16 + PostGIS 3.4 database URL (loaded from .env / environment)
     database_url: str = "postgresql+psycopg2://relief360:relief360_dev_password@localhost:5432/relief360"
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
+    db_pool_timeout: int = 30
+    db_pool_recycle: int = 1800
+    db_connect_timeout: int = 5
+    db_statement_timeout_ms: int = 30000
+    db_echo: bool = False
 
     # Lightweight configurable role auth
     auth_required: bool = False

@@ -149,13 +149,22 @@ class Base(DeclarativeBase):
 
 settings = get_settings()
 
+_connect_args: dict = {"connect_timeout": settings.db_connect_timeout}
+if settings.normalized_database_url.startswith("postgresql"):
+    _pg_opts = ["-c timezone=utc"]
+    if settings.db_statement_timeout_ms > 0:
+        _pg_opts.append(f"-c statement_timeout={int(settings.db_statement_timeout_ms)}")
+    _connect_args["options"] = " ".join(_pg_opts)
+
 engine = create_engine(
     settings.normalized_database_url,
     pool_pre_ping=True,
-    pool_size=10,
-    max_overflow=20,
-    pool_recycle=1800,
-    connect_args={"connect_timeout": 3},
+    pool_size=settings.db_pool_size,
+    max_overflow=settings.db_max_overflow,
+    pool_timeout=settings.db_pool_timeout,
+    pool_recycle=settings.db_pool_recycle,
+    echo=settings.db_echo,
+    connect_args=_connect_args,
     future=True,
 )
 

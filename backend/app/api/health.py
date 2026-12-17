@@ -11,8 +11,13 @@ router = APIRouter(tags=["health"])
 def health_check():
     settings = get_settings()
     db_status = check_database_status()
+    is_healthy = bool(
+        db_status.get("connected")
+        and db_status.get("postgis")
+        and db_status.get("schema_ready", True)
+    )
     return {
-        "status": "ok" if db_status["connected"] else "degraded",
+        "status": "ok" if is_healthy else "degraded",
         "service": settings.app_name,
         "environment": settings.app_env,
         "timestamp": datetime.now(timezone.utc).isoformat(),

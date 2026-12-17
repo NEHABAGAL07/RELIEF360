@@ -17,16 +17,12 @@ class BasemapOption(BaseModel):
 
 
 BASEMAP_CATALOG: Dict[str, BasemapOption] = {
-    "carto_dark": BasemapOption(
-        id="carto_dark",
-        label="CARTO Dark Matter (Operational)",
+    "osm_dark": BasemapOption(
+        id="osm_dark",
+        label="OSM Dark Mode (Operational)",
         kind="raster",
-        tiles=[
-            "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-            "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-            "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-        ],
-        attribution="© OpenStreetMap contributors © CARTO",
+        tiles=["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+        attribution="© OpenStreetMap contributors (ODbL)",
         max_zoom=19,
         is_satellite=False,
         notice="Basemap is for geographic context only; not analyzed satellite flood imagery.",
@@ -77,10 +73,10 @@ def get_map_config() -> dict:
             )
             options.insert(0, custom)
         else:
-            active_id = "carto_dark"
+            active_id = "osm_dark"
 
     if active_id not in {o.id for o in options}:
-        active_id = "carto_dark"
+        active_id = "osm_dark"
 
     return {
         "default_basemap": active_id,

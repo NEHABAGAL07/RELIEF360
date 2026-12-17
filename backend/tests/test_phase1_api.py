@@ -54,11 +54,12 @@ def test_map_config_has_attribution_and_no_secrets():
     resp = client.get("/api/map/config")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["default_basemap"] in {"carto_dark", "esri_world_imagery", "osm_standard", "custom_xyz"}
+    assert data["default_basemap"] in {"osm_dark", "esri_world_imagery", "osm_standard", "custom_xyz"}
     assert len(data["basemaps"]) >= 3
     for bm in data["basemaps"]:
         assert bm["attribution"]
         assert bm["tiles"]
+        assert all("carto" not in tile.lower() for tile in bm["tiles"])
 
 
 def test_incidents_and_feature_detail_endpoints():

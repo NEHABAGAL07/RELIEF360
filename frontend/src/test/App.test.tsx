@@ -15,7 +15,7 @@ describe('RELIEF360 Phase 1 Application Shell', () => {
             environment: 'test',
             timestamp: new Date().toISOString(),
             database: { connected: true, postgis: true, postgis_version: '3.4', pgvector: true },
-            providers: { basemap: 'carto_dark' },
+            providers: { basemap: 'osm_dark' },
           }),
           { status: 200 }
         );
@@ -23,14 +23,14 @@ describe('RELIEF360 Phase 1 Application Shell', () => {
       if (url.includes('/api/map/config')) {
         return new Response(
           JSON.stringify({
-            default_basemap: 'carto_dark',
+            default_basemap: 'osm_dark',
             basemaps: [
               {
-                id: 'carto_dark',
-                label: 'CARTO Dark Matter (Operational)',
+                id: 'osm_dark',
+                label: 'OSM Dark Mode (Operational)',
                 kind: 'raster',
-                tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'],
-                attribution: '© OpenStreetMap contributors © CARTO',
+                tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+                attribution: '© OpenStreetMap contributors',
                 max_zoom: 19,
                 is_satellite: false,
                 notice: 'Basemap only.',
@@ -118,6 +118,138 @@ describe('RELIEF360 Phase 1 Application Shell', () => {
           { status: 200 }
         );
       }
+      if (url.includes('/api/command-center/overview')) {
+        return new Response(
+          JSON.stringify({
+            last_updated: new Date().toISOString(),
+            data_scope: { total_incidents: 1, active_count: 1, demo_count: 1, historical_count: 0, has_demo_data: true, include_demo: true },
+            kpis: [
+              {
+                id: 'active_disasters',
+                label: 'Active Disasters',
+                value: 1,
+                display_value: '1',
+                unit: 'incidents',
+                description: '1 flood',
+                trend: 'No prior baseline',
+                trend_direction: 'unavailable',
+                severity: 'high',
+                status: 'available',
+                is_demo: true,
+                detail_route: '/explore',
+                breakdown: {},
+                last_updated: new Date().toISOString(),
+              },
+              {
+                id: 'people_affected',
+                label: 'People Affected',
+                value: null,
+                display_value: 'N/A',
+                description: 'Unavailable — requires permitted WorldPop/GPW population raster',
+                trend: 'Dataset unavailable',
+                trend_direction: 'unavailable',
+                severity: 'unavailable',
+                status: 'unavailable',
+                is_demo: true,
+                detail_route: '/impact',
+                breakdown: {},
+              },
+            ],
+            severity_breakdown: { critical: 0, high: 1, moderate: 0, low: 0, unknown: 0 },
+            last_satellite_observation: { available: false, is_demo: false, notice: 'No satellite scenes recorded.' },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/command-center/map-layers')) {
+        return new Response(
+          JSON.stringify({
+            generated_at: new Date().toISOString(),
+            default_center: [78.9629, 22.5937],
+            default_zoom: 4.3,
+            boundaries_available: false,
+            boundaries_notice: 'No boundaries loaded.',
+            observation_summary: { available: false, is_demo: false, notice: 'No satellite scenes recorded.' },
+            layers: {},
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/command-center/intelligence')) {
+        return new Response(
+          JSON.stringify({
+            generated_at: new Date().toISOString(),
+            methodology: 'Deterministic priority scoring',
+            total_items: 0,
+            epistemic_counts: {
+              verified_observation: 0,
+              model_prediction: 0,
+              rule_based_recommendation: 0,
+              unverified_report: 0,
+            },
+            items: [],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/command-center/activity')) {
+        return new Response(
+          JSON.stringify({ generated_at: new Date().toISOString(), total: 0, events: [] }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/command-center/operations-status')) {
+        return new Response(
+          JSON.stringify({
+            generated_at: new Date().toISOString(),
+            has_demo_data: true,
+            rescue_teams: { total_registered: 2, available: 1, deployed: 1, unavailable: 0, gps_notice: 'Last reported snapshot', teams: [] },
+            hospitals: { total: 2, operational: 2, reported_unavailable: 0, capacity_total: null, capacity_status: 'unavailable', items: [] },
+            relief_shelters: { total: 2, active_shelters: 2, total_capacity: null, occupancy: null, available_capacity: null, capacity_status: 'unavailable', items: [] },
+            resources: {
+              total_records: 0,
+              requires_human_review: true,
+              categories: {
+                rescue_boats: { available: 0, allocated: 0, remaining: 0, items_count: 0 },
+                ambulances: { available: 0, allocated: 0, remaining: 0, items_count: 0 },
+                emergency_vehicles: { available: 0, allocated: 0, remaining: 0, items_count: 0 },
+                medical_supplies: { available: 0, allocated: 0, remaining: 0, items_count: 0 },
+                food_and_water: { available: 0, allocated: 0, remaining: 0, items_count: 0 },
+              },
+              items: [],
+            },
+            rescue_requests: { total: 2, pending: 1, high_priority: 2, assigned: 1, completed: 0, field_rescue_reports: 0 },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/command-center/situation-report')) {
+        return new Response(
+          JSON.stringify({
+            id: null,
+            title: 'National Situation Report',
+            report_status: 'SNAPSHOT',
+            report_kind: 'demo',
+            generated_at: new Date().toISOString(),
+            generation_mode: 'deterministic_verified',
+            is_demo: true,
+            narrative_summary: 'DEMO situation summary.',
+            sections: {
+              overall_situation: { active_disasters: 1, severity_breakdown: {}, has_demo_data: true, isolated_settlements: 1, blocked_roads: 1, field_confirmations: 1 },
+              active_incidents: [],
+              highest_risk_locations: [],
+              affected_population: { status: 'unavailable', display_value: 'N/A', note: 'Unavailable' },
+              critical_alerts: [],
+              rescue_operations: { teams_total: 2, teams_deployed: 1, teams_available: 1, missions_pending: 1, missions_assigned: 1, missions_completed: 0 },
+              operational_resource_gaps: [],
+              recommended_priorities: [],
+            },
+            epistemic_summary: {},
+            limitations: ['DEMO DATA PRESENT'],
+          }),
+          { status: 200 }
+        );
+      }
       return new Response('{}', { status: 200 });
     }) as typeof fetch;
   });
@@ -135,7 +267,11 @@ describe('RELIEF360 Phase 1 Application Shell', () => {
       expect(screen.getAllByText(/DEMO DATA/i).length).toBeGreaterThan(0);
     });
 
+<<<<<<< HEAD
     expect(screen.getByText(/Tiles © Esri|© CARTO/i)).toBeInTheDocument();
+=======
+    expect(screen.getByText(/© OpenStreetMap contributors/i)).toBeInTheDocument();
+>>>>>>> 050708e (command center)
     expect(screen.getAllByText(/Unavailable/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/18.4 km²/).length).toBeGreaterThan(0);
   });

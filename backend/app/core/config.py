@@ -1,11 +1,15 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
+_ROOT_DIR = _BACKEND_DIR.parent
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(str(_ROOT_DIR / ".env"), str(_BACKEND_DIR / ".env")),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -25,7 +29,7 @@ class Settings(BaseSettings):
     field_team_api_token: str = ""
 
     # Basemap provider (backend-configured; frontend never receives private keys)
-    basemap_provider: str = "carto_dark"
+    basemap_provider: str = "osm_dark"
     basemap_custom_url: str = ""
     basemap_attribution: str = ""
     terrain_tile_url: str = ""
@@ -72,9 +76,19 @@ class Settings(BaseSettings):
 
     @property
     def normalized_database_url(self) -> str:
+        """
+        Normalize SQLAlchemy URL to synchronous psycopg2 driver used by the
+        current SQLAlchemy 2 + GeoAlchemy2 + Alembic stack.
+        """
         url = self.database_url
-        if url.startswith("postgresql+psycopg://"):
+        if url.startswith("postgres://"):
+            url = url.replace("postgres://", "postgresql+psycopg2://", 1)
+        elif url.startswith("postgresql://"):
+            url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
+        elif url.startswith("postgresql+psycopg://"):
             url = url.replace("postgresql+psycopg://", "postgresql+psycopg2://", 1)
+        elif url.startswith("postgresql+asyncpg://"):
+            url = url.replace("postgresql+asyncpg://", "postgresql+psycopg2://", 1)
         return url
 
 

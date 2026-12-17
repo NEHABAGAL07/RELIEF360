@@ -1,17 +1,36 @@
 import type {
+  ActivityFeedResponse,
   AppNotification,
   AoiRecord,
+  CommandCenterMapLayersResponse,
+  CriticalIntelligenceResponse,
   DataAvailability,
   FeatureDetail,
+  GeocodingSearchResponse,
   GeoJSONLayerResponse,
   HealthResponse,
   Incident,
   IncidentSummaryStats,
   MapConfig,
+  NationalOverviewResponse,
+  OperationsStatusResponse,
+  SituationReportResponse,
   TimelineEvent,
 } from '../types/relief360';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+
+export class ApiError extends Error {
+  status: number;
+  errorCode?: string;
+
+  constructor(message: string, status: number, errorCode?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.errorCode = errorCode;
+  }
+}
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -23,9 +42,34 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const text = await res.text();
+<<<<<<< HEAD
     throw new Error(
       text || (res.status >= 500 ? 'Cannot reach the backend. Start it on port 8000, then refresh.' : `HTTP ${res.status}`)
     );
+=======
+    let message = text || `HTTP ${res.status}`;
+    let errorCode: string | undefined;
+    if (text) {
+      try {
+        const parsed = JSON.parse(text) as {
+          detail?: unknown;
+          message?: unknown;
+          error_code?: unknown;
+        };
+        if (typeof parsed.error_code === 'string') {
+          errorCode = parsed.error_code;
+        }
+        if (typeof parsed.detail === 'string' && parsed.detail.trim()) {
+          message = parsed.detail;
+        } else if (typeof parsed.message === 'string' && parsed.message.trim()) {
+          message = parsed.message;
+        }
+      } catch {
+        // Keep plain text response
+      }
+    }
+    throw new ApiError(message, res.status, errorCode);
+>>>>>>> 050708e (command center)
   }
   return res.json() as Promise<T>;
 }
@@ -130,4 +174,99 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  searchPlaces: (q: string, limit = 6) =>
+    requestJson<GeocodingSearchResponse>(
+      `/api/geocoding/search?q=${encodeURIComponent(q)}&country_codes=in&limit=${limit}`
+    ),
+  getCommandCenterOverview: (params?: { include_demo?: boolean; incident_id?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.include_demo !== undefined) qs.set('include_demo', String(params.include_demo));
+    if (params?.incident_id) qs.set('incident_id', params.incident_id);
+    const q = qs.toString();
+    return requestJson<NationalOverviewResponse>(`/api/command-center/overview${q ? `?${q}` : ''}`);
+  },
+  getCommandCenterMapLayers: (params?: {
+    include_demo?: boolean;
+    hazard?: string;
+    severity?: string;
+    state?: string;
+    q?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.include_demo !== undefined) qs.set('include_demo', String(params.include_demo));
+    if (params?.hazard) qs.set('hazard', params.hazard);
+    if (params?.severity) qs.set('severity', params.severity);
+    if (params?.state) qs.set('state', params.state);
+    if (params?.q) qs.set('q', params.q);
+    const q = qs.toString();
+    return requestJson<CommandCenterMapLayersResponse>(
+      `/api/command-center/map-layers${q ? `?${q}` : ''}`
+    );
+  },
+  getCriticalIntelligence: (params?: { include_demo?: boolean; incident_id?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.include_demo !== undefined) qs.set('include_demo', String(params.include_demo));
+    if (params?.incident_id) qs.set('incident_id', params.incident_id);
+    const q = qs.toString();
+    return requestJson<CriticalIntelligenceResponse>(
+      `/api/command-center/intelligence${q ? `?${q}` : ''}`
+    );
+  },
+  getCommandCenterActivity: (params?: {
+    include_demo?: boolean;
+    incident_id?: string;
+    limit?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.include_demo !== undefined) qs.set('include_demo', String(params.include_demo));
+    if (params?.incident_id) qs.set('incident_id', params.incident_id);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString();
+    return requestJson<ActivityFeedResponse>(
+      `/api/command-center/activity${q ? `?${q}` : ''}`
+    );
+  },
+  getOperationsStatus: (params?: { include_demo?: boolean; incident_id?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.include_demo !== undefined) qs.set('include_demo', String(params.include_demo));
+    if (params?.incident_id) qs.set('incident_id', params.incident_id);
+    const q = qs.toString();
+    return requestJson<OperationsStatusResponse>(
+      `/api/command-center/operations-status${q ? `?${q}` : ''}`
+    );
+  },
+  getSituationReport: (params?: { include_demo?: boolean; incident_id?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.include_demo !== undefined) qs.set('include_demo', String(params.include_demo));
+    if (params?.incident_id) qs.set('incident_id', params.incident_id);
+    const q = qs.toString();
+    return requestJson<SituationReportResponse>(
+      `/api/command-center/situation-report${q ? `?${q}` : ''}`
+    );
+  },
+  generateSituationReport: (payload: { include_demo?: boolean; incident_id?: string }) =>
+    requestJson<SituationReportResponse>('/api/command-center/situation-report/generate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  reviewSituationReport: (reportId: string, reviewedBy: string) =>
+    requestJson<SituationReportResponse>(`/api/command-center/situation-report/${reportId}/review`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewed_by: reviewedBy }),
+    }),
+  getCommandCenterWsUrl: (params?: { include_demo?: boolean; incident_id?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.include_demo !== undefined) qs.set('include_demo', String(params.include_demo));
+    if (params?.incident_id) qs.set('incident_id', params.incident_id);
+    const q = qs.toString();
+    const path = `/api/command-center/ws${q ? `?${q}` : ''}`;
+    if (API_BASE && /^https?:\/\//i.test(API_BASE)) {
+      return API_BASE.replace(/^http/i, 'ws').replace(/\/$/, '') + path;
+    }
+    if (typeof window !== 'undefined' && window.location) {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${proto}//${window.location.host}${path}`;
+    }
+    return `ws://localhost:8000${path}`;
+  },
 };

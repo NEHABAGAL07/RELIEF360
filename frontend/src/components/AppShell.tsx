@@ -42,6 +42,24 @@ export const AppShell: React.FC = () => {
   const navigate = useNavigate();
 
   const dbConnected = health?.database.connected ?? false;
+  const schemaReady = health?.database.schema_ready ?? true;
+  const dbErrorCode = health?.database.error_code;
+  const dbLabel = !dbConnected
+    ? dbErrorCode === 'db_auth_failed'
+      ? 'DB Auth Failed'
+      : dbErrorCode === 'db_not_found'
+      ? 'DB Missing'
+      : 'DB Offline'
+    : !health?.database.postgis || dbErrorCode === 'postgis_missing'
+    ? 'PostGIS Missing'
+    : dbErrorCode === 'db_permission_denied'
+    ? 'DB Permission Error'
+    : dbErrorCode === 'migration_failed'
+    ? 'Migration Failed'
+    : !schemaReady
+    ? 'Schema Pending'
+    : 'PostGIS Online';
+  const dbOnlineAndReady = dbConnected && health?.database.postgis && schemaReady;
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#02060f] text-slate-100">
@@ -118,22 +136,25 @@ export const AppShell: React.FC = () => {
 
           <div
             className={`hidden md:flex items-center gap-1.5 rounded border px-2 py-1 text-[10px] font-medium ${
-              dbConnected
+              dbOnlineAndReady
                 ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-300'
                 : 'border-amber-500/40 bg-amber-950/30 text-amber-300'
             }`}
             title={
-              dbConnected
+              dbOnlineAndReady
                 ? `PostGIS ${health?.database.postgis_version || 'connected'}`
-                : health?.database.error || 'Database offline'
+                : health?.database.error ||
+                  (dbErrorCode === 'schema_not_migrated'
+                    ? "Run 'alembic upgrade head' inside backend/"
+                    : 'Database offline or missing PostGIS')
             }
           >
             <span
               className={`h-1.5 w-1.5 rounded-full ${
-                dbConnected ? 'bg-emerald-400' : 'bg-amber-400'
+                dbOnlineAndReady ? 'bg-emerald-400' : 'bg-amber-400'
               }`}
             />
-            {dbConnected ? 'PostGIS Online' : 'DB Offline'}
+            {dbLabel}
           </div>
 
           <button

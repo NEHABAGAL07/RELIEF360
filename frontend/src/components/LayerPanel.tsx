@@ -25,6 +25,21 @@ export const MAP_LAYERS: LayerDef[] = [
   { id: 'vulnerability', label: 'Susceptibility Zones (Pre-Disaster)', color: '#a78bfa', group: 'preparedness' },
 ];
 
+export const COMMAND_CENTER_LAYERS: LayerDef[] = [
+  { id: 'active_disasters', label: 'Active Disasters', color: '#ef4444', group: 'hazard' },
+  { id: 'flood_risk', label: 'Flood Risk', color: '#2563eb', group: 'hazard' },
+  { id: 'cyclone_alerts', label: 'Cyclone Alerts', color: '#06b6d4', group: 'hazard' },
+  { id: 'earthquake_activity', label: 'Earthquake Activity', color: '#f97316', group: 'hazard' },
+  { id: 'landslide_risk', label: 'Landslide Risk', color: '#eab308', group: 'hazard' },
+  { id: 'fire_incidents', label: 'Fire Incidents', color: '#fb7185', group: 'hazard' },
+  { id: 'rescue_locations', label: 'Rescue Locations', color: '#22d3ee', group: 'operations' },
+  { id: 'relief_shelters', label: 'Relief Shelters', color: '#10b981', group: 'operations' },
+  { id: 'hospitals', label: 'Hospitals', color: '#22c55e', group: 'operations' },
+  { id: 'population_exposure', label: 'Population Exposure', color: '#c084fc', group: 'infrastructure' },
+  { id: 'admin_boundaries', label: 'State / District Boundaries', color: '#38bdf8', group: 'preparedness' },
+  { id: 'satellite_footprints', label: 'Satellite Footprints', color: '#94a3b8', group: 'preparedness' },
+];
+
 interface LayerPanelProps {
   visibleLayers: Record<string, boolean>;
   layerCounts: Record<string, number>;
@@ -32,6 +47,7 @@ interface LayerPanelProps {
   floodOpacity: number;
   onToggleLayer: (id: string) => void;
   onFloodOpacityChange: (val: number) => void;
+  layers?: LayerDef[];
 }
 
 export const LayerPanel: React.FC<LayerPanelProps> = ({
@@ -41,6 +57,7 @@ export const LayerPanel: React.FC<LayerPanelProps> = ({
   floodOpacity,
   onToggleLayer,
   onFloodOpacityChange,
+  layers = MAP_LAYERS,
 }) => {
   return (
     <div className="flex flex-col gap-2 rounded border border-[#1c2c5c] bg-[#081126]/95 p-2.5 text-xs backdrop-blur-sm">
@@ -72,7 +89,7 @@ export const LayerPanel: React.FC<LayerPanelProps> = ({
       </div>
 
       <div className="max-h-64 space-y-1 overflow-y-auto pr-1">
-        {MAP_LAYERS.map((layer) => {
+        {layers.map((layer) => {
           const active = !!visibleLayers[layer.id];
           const count = layerCounts[layer.id];
           const st = layerStatus[layer.id];

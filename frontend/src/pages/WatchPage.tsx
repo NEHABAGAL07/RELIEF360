@@ -46,10 +46,15 @@ export const WatchPage: React.FC = () => {
     try {
       const res = await apiClient.syncWatch(provider);
       await loadAll();
+      const inserted =
+        typeof res.total_inserted === 'number'
+          ? `${res.total_inserted} new record(s) stored.`
+          : typeof res.inserted === 'number'
+          ? `${res.inserted} new record(s) stored.`
+          : 'Sync completed.';
       setNotice(
-        `Sync completed${provider ? ` for ${provider}` : ''}. Results reflect real provider responses only.`
+        `Sync completed${provider ? ` for ${provider.toUpperCase()}` : ''}: ${inserted}`
       );
-      void res;
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Feed synchronization failed.');
     } finally {
@@ -121,45 +126,47 @@ export const WatchPage: React.FC = () => {
                 <div key={i} className="r360-skeleton h-24 rounded-lg" />
               ))
             ) : (
-              sources.map((src) => (
-                <div key={src.provider} className="r360-panel rounded-lg p-3 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold uppercase text-[var(--text-primary)]">
-                      {src.label || src.provider}
-                    </span>
-                    <span
-                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                        src.status === 'ok' || src.status === 'synced'
-                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                          : src.status === 'error' || src.status === 'unavailable'
-                          ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
-                          : 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'
-                      }`}
+              sources.map((src) => {
+                const syncTs = src.last_success_at || src.last_attempt_at;
+                return (
+                  <div key={src.provider_name} className="r360-panel rounded-lg p-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--text-primary)] truncate">
+                        {src.display_name || src.provider_name}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                          src.status === 'ok' || src.status === 'synced' || src.status === 'ready'
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                            : src.status === 'error' ||
+                              src.status === 'unavailable' ||
+                              src.status === 'not_configured'
+                            ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
+                            : 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {src.status.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <div className="font-mono-data text-[10px] text-[var(--text-muted)]">
+                      Last sync: {syncTs ? new Date(syncTs).toLocaleString() : 'Never synced'}
+                    </div>
+                    {src.error_message && (
+                      <p className="line-clamp-2 text-[10px] text-amber-700 dark:text-amber-300">
+                        {src.error_message}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      disabled={syncing}
+                      onClick={() => void handleSync(src.provider_name)}
+                      className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1 text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-50"
                     >
-                      {src.status}
-                    </span>
+                      Sync {src.provider_name.toUpperCase()}
+                    </button>
                   </div>
-                  <div className="font-mono-data text-[10px] text-[var(--text-muted)]">
-                    Last sync:{' '}
-                    {src.last_synced_at
-                      ? new Date(src.last_synced_at).toLocaleString()
-                      : 'Never synced'}
-                  </div>
-                  {(src.last_error || src.notice) && (
-                    <p className="line-clamp-2 text-[10px] text-amber-700 dark:text-amber-300">
-                      {src.last_error || src.notice}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    disabled={syncing}
-                    onClick={() => void handleSync(src.provider)}
-                    className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1 text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
-                  >
-                    Sync {src.provider.toUpperCase()}
-                  </button>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </section>
@@ -175,7 +182,8 @@ export const WatchPage: React.FC = () => {
             </div>
             {alerts.length === 0 ? (
               <div className="r360-panel rounded-lg p-4 text-[var(--text-muted)]">
-                No official alerts stored for the current filter. Click <strong>Sync Official Feeds</strong> to query upstream providers without fabricating placeholder warnings.
+                No official alerts stored for the current filter. Click{' '}
+                <strong>Sync Official Feeds</strong> to query upstream providers without fabricating placeholder warnings.
               </div>
             ) : (
               <div className="space-y-2">
@@ -184,24 +192,32 @@ export const WatchPage: React.FC = () => {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <SeverityBadge severity={al.severity} />
-                        <HazardBadge hazard={al.hazard_type} />
-                        <ProvenanceBadge isDemo={al.is_demo} mode="real_data" />
+                        <HazardBadge hazard={al.hazard_category} />
+                        <ProvenanceBadge
+                          isDemo={al.is_demo}
+                          mode="real_data"
+                          verificationStatus={al.verification_status}
+                        />
                         <span className="font-mono-data text-[10px] uppercase text-[var(--text-muted)]">
-                          {al.provider}
+                          {al.issuer}
                         </span>
                       </div>
                       <span className="font-mono-data text-[10px] text-[var(--text-muted)]">
-                        {al.issued_at ? new Date(al.issued_at).toLocaleString() : 'Timestamp unavailable'}
+                        {al.issued_at
+                          ? new Date(al.issued_at).toLocaleString()
+                          : al.retrieved_at
+                          ? new Date(al.retrieved_at).toLocaleString()
+                          : 'Timestamp unavailable'}
                       </span>
                     </div>
-                    <div className="font-semibold text-[var(--text-primary)]">{al.title}</div>
-                    {al.summary && (
+                    <div className="font-semibold text-[var(--text-primary)]">{al.headline}</div>
+                    {al.description && (
                       <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                        {al.summary}
+                        {al.description}
                       </p>
                     )}
                     <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
-                      <span>{al.location_name || al.state || 'Region unspecified'}</span>
+                      <span>{al.region_text || 'Region unspecified'}</span>
                       {al.source_url && (
                         <a
                           href={al.source_url}
@@ -223,7 +239,7 @@ export const WatchPage: React.FC = () => {
           <section className="space-y-2 lg:col-span-5">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               <Newspaper className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-              Verified Bulletins ({news.length})
+              Media / Unverified Bulletins ({news.length})
             </div>
             {news.length === 0 ? (
               <div className="r360-panel rounded-lg p-4 text-[var(--text-muted)]">
@@ -235,13 +251,13 @@ export const WatchPage: React.FC = () => {
                   <div key={item.id} className="r360-panel rounded-lg p-3 space-y-1">
                     <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
                       <span className="font-semibold uppercase text-[var(--accent-primary)]">
-                        {item.provider}
+                        {item.publisher}
                       </span>
                       <span className="font-mono-data">
                         {item.published_at ? new Date(item.published_at).toLocaleDateString() : ''}
                       </span>
                     </div>
-                    <div className="font-medium text-[var(--text-primary)]">{item.title}</div>
+                    <div className="font-medium text-[var(--text-primary)]">{item.headline}</div>
                     {item.summary && (
                       <p className="line-clamp-3 text-[11px] text-[var(--text-secondary)]">
                         {item.summary}

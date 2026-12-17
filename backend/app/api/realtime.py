@@ -1,21 +1,14 @@
 from typing import Optional
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
-from app.core.config import get_settings
+from app.core.security import check_ws_token
 from app.services.realtime_service import ws_hub
 
 router = APIRouter(tags=["realtime"])
 
 
 def _check_ws_auth(token: Optional[str]) -> bool:
-    settings = get_settings()
-    if not settings.auth_required:
-        return True
-    if not token:
-        return False
-    return token in {
-        t for t in (settings.operator_api_token, settings.field_team_api_token) if t
-    }
+    return check_ws_token(token)
 
 
 @router.websocket("/api/ws/incidents")

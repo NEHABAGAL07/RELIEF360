@@ -268,6 +268,17 @@ export const apiClient = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+  deleteIncident: (id: string) =>
+    requestJson<{ deleted: boolean; incident_id: string }>(`/api/incidents/${id}`, {
+      method: 'DELETE',
+    }),
+  getImpactExportUrl: (id: string) => `${API_BASE}/api/incidents/${id}/impact/export`,
+  listSavedIncidents: () =>
+    requestJson<{ incident_ids: string[] }>('/api/saved-incidents'),
+  toggleSavedIncident: (incidentId: string) =>
+    requestJson<Record<string, unknown>>(`/api/saved-incidents/${incidentId}/toggle`, {
+      method: 'POST',
+    }),
   updateTeam: (incidentId: string, teamId: string, payload: Record<string, unknown>) =>
     requestJson<Record<string, any>>(`/api/incidents/${incidentId}/teams/${teamId}`, {
       method: 'PATCH',

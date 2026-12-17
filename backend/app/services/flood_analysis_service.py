@@ -55,7 +55,25 @@ def compute_exposure_intersections(
             "settlements_exposed": None,
         }
 
-    geoms = [to_shape(fp.geom) for fp in flood_polys]
+    geoms = []
+    for fp in flood_polys:
+        if fp.geom is None:
+            continue
+        shp = to_shape(fp.geom)
+        if not shp.is_valid:
+            from shapely.validation import make_valid
+
+            shp = make_valid(shp)
+        if not shp.is_empty:
+            geoms.append(shp)
+    if not geoms:
+        return {
+            "status": "not_analyzed",
+            "message": "No valid non-empty flood polygons available for exposure computation.",
+            "buildings_exposed": None,
+            "roads_exposed": None,
+            "settlements_exposed": None,
+        }
     flood_union = unary_union(geoms)
 
     assets = db.execute(
@@ -63,8 +81,10 @@ def compute_exposure_intersections(
     ).scalars().all()
     exposed_assets = 0
     for asset in assets:
+        if asset.geom is None:
+            continue
         shp = to_shape(asset.geom)
-        if flood_union.intersects(shp):
+        if not shp.is_empty and flood_union.intersects(shp):
             asset.exposure_status = "potentially_exposed"
             exposed_assets += 1
         else:
@@ -76,8 +96,10 @@ def compute_exposure_intersections(
     exposed_roads = 0
     exposed_road_km = 0.0
     for rd in roads:
+        if rd.geom is None:
+            continue
         shp = to_shape(rd.geom)
-        if flood_union.intersects(shp):
+        if not shp.is_empty and flood_union.intersects(shp):
             rd.flood_exposed = True
             exposed_roads += 1
             exposed_road_km += (rd.length_m or 0.0) / 1000.0
@@ -89,8 +111,11 @@ def compute_exposure_intersections(
     ).scalars().all()
     exposed_settlements = 0
     for stl in settlements:
-        shp = to_shape(stl.boundary_geom if stl.boundary_geom is not None else stl.geom)
-        if flood_union.intersects(shp):
+        geom_col = stl.boundary_geom if stl.boundary_geom is not None else stl.geom
+        if geom_col is None:
+            continue
+        shp = to_shape(geom_col)
+        if not shp.is_empty and flood_union.intersects(shp):
             stl.exposure_status = "potentially_exposed"
             exposed_settlements += 1
         else:

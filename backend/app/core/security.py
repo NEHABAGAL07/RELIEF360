@@ -59,3 +59,16 @@ def require_operator_or_field_team(role: UserRole) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Operator or Field Team role required for this action.",
         )
+
+
+def check_ws_token(token: Optional[str]) -> bool:
+    """Validate optional WebSocket query token when AUTH_REQUIRED=true."""
+    settings = get_settings()
+    if not settings.auth_required:
+        return True
+    if not token:
+        return False
+    valid_tokens = {
+        t for t in (settings.operator_api_token, settings.field_team_api_token) if t
+    }
+    return token in valid_tokens

@@ -283,6 +283,30 @@ def update_incident(
     return out
 
 
+def delete_incident(
+    db: Session,
+    incident_id: str,
+    actor_role: str = "operator",
+) -> bool:
+    inc = db.get(DisasterIncident, incident_id)
+    if not inc:
+        return False
+    name = inc.name
+    db.delete(inc)
+    record_audit(
+        db,
+        action="incident_deleted",
+        entity_type="DisasterIncident",
+        entity_id=incident_id,
+        incident_id=None,
+        actor_role=actor_role,
+        details={"deleted_incident_id": incident_id, "name": name},
+    )
+    db.commit()
+    ws_hub.emit_sync("incident_deleted", {"id": incident_id, "name": name})
+    return True
+
+
 def list_incidents(
     db: Session,
     q: Optional[str] = None,

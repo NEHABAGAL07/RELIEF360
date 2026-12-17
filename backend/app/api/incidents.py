@@ -97,6 +97,19 @@ def update_incident(
     return inc
 
 
+@router.delete("/{incident_id}", status_code=status.HTTP_200_OK)
+def delete_incident(
+    incident_id: str,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator(role)
+    deleted = incident_service.delete_incident(db=db, incident_id=incident_id, actor_role=role.value)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    return {"deleted": True, "incident_id": incident_id}
+
+
 @router.post("/demo/seed")
 def trigger_demo_seed(
     db: Session = Depends(get_db),
@@ -113,6 +126,19 @@ def get_incident(incident_id: str, db: Session = Depends(get_db)):
     if not inc:
         raise HTTPException(status_code=404, detail="Incident not found.")
     return inc
+
+
+@router.delete("/{incident_id}", status_code=status.HTTP_200_OK)
+def delete_incident(
+    incident_id: str,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator(role)
+    deleted = incident_service.delete_incident(db=db, incident_id=incident_id, actor_role=role.value)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    return {"deleted": True, "incident_id": incident_id}
 
 
 @router.get("/{incident_id}/summary", response_model=IncidentSummaryStats)

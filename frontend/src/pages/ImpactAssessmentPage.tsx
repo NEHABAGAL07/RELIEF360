@@ -177,7 +177,7 @@ export const ImpactAssessmentPage: React.FC = () => {
           </button>
           {activeIncident && (
             <a
-              href={`/api/incidents/${activeIncident.id}/impact/export`}
+              href={apiClient.getImpactExportUrl(activeIncident.id)}
               className="flex items-center gap-1 rounded border border-sky-300 dark:border-cyan-500/40 bg-sky-50 dark:bg-cyan-500/15 px-2.5 py-1 text-[11px] text-sky-800 dark:text-cyan-200 hover:bg-sky-100 dark:hover:bg-cyan-500/25"
             >
               <Download className="h-3.5 w-3.5" />

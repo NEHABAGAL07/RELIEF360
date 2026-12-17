@@ -87,7 +87,7 @@ export const DisasterMappingPage: React.FC = () => {
       const res = await apiClient.discoverAndSaveScenes(activeIncident.id, {
         start_date: `${preDate}T00:00:00Z`,
         end_date: `${postDate}T23:59:59Z`,
-        role: 'post',
+        role: 'post_event',
         limit: 10,
       });
       await loadSatelliteData();
@@ -266,7 +266,7 @@ export const DisasterMappingPage: React.FC = () => {
                 <div className="mt-0.5 flex items-center justify-between">
                   <span className="text-[var(--text-muted)]">Download Auth</span>
                   <span className="font-mono-data font-medium text-[var(--text-primary)]">
-                    {satStatus.download_credentials_configured ? 'Configured' : 'Not Configured'}
+                    {satStatus.download_authorized ? 'Configured' : 'Not Configured'}
                   </span>
                 </div>
               </div>
@@ -312,11 +312,14 @@ export const DisasterMappingPage: React.FC = () => {
                     >
                       <div className="min-w-0">
                         <div className="truncate font-mono-data font-medium text-[var(--text-primary)]">
-                          {sc.product_name || sc.scene_id}
+                          {sc.scene_id}
                         </div>
                         <div className="text-[var(--text-muted)]">
-                          {sc.sensor} {sc.polarisation || ''} ·{' '}
-                          {new Date(sc.acquisition_time).toLocaleDateString()}
+                          {sc.sensor} {sc.polarization || ''} ·{' '}
+                          {sc.acquisition_time
+                            ? new Date(sc.acquisition_time).toLocaleDateString()
+                            : 'Timestamp N/A'}{' '}
+                          · {sc.download_status}
                         </div>
                       </div>
                       {activeIncident && (

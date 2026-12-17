@@ -38,7 +38,7 @@ export const PreparednessPage: React.FC = () => {
       const res = await apiClient.computeVulnerability(activeIncident.id);
       await loadZones();
       const status = res.status ? String(res.status) : 'completed';
-      const msg = res.message || res.notice || res.error;
+      const msg = res.reason || res.message || res.notice || res.error;
       setNotice(msg ? String(msg) : `Vulnerability analysis status: ${status}`);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'DEM computation unavailable.');
@@ -103,25 +103,25 @@ export const PreparednessPage: React.FC = () => {
               <div key={z.id} className="r360-panel rounded-lg p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-[var(--text-primary)]">
-                    {z.zone_name || `Zone ${z.id.slice(0, 8)}`}
+                    {z.region_name || `Zone ${z.id.slice(0, 8)}`}
                   </span>
-                  <ProvenanceBadge isDemo={z.is_demo} />
+                  <ProvenanceBadge isDemo={z.is_demo} dataRole={z.data_role || undefined} />
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                   <div className="r360-surface rounded-md px-2 py-1">
                     <div className="text-[10px] text-[var(--text-muted)]">Susceptibility</div>
                     <div className="font-semibold uppercase text-[var(--accent-primary)]">
-                      {z.susceptibility_level || z.status || 'Not scored'}
+                      {z.susceptibility_level || 'Not scored'}
                     </div>
                   </div>
                   <div className="r360-surface rounded-md px-2 py-1">
                     <div className="text-[10px] text-[var(--text-muted)]">Elevation / Slope</div>
                     <div className="font-mono-data text-[var(--text-primary)]">
-                      {z.elevation_mean_m !== null && z.elevation_mean_m !== undefined
-                        ? `${z.elevation_mean_m}m`
+                      {z.mean_elevation_m !== null && z.mean_elevation_m !== undefined
+                        ? `${z.mean_elevation_m}m`
                         : 'N/A'}
-                      {z.slope_deg !== null && z.slope_deg !== undefined
-                        ? ` · ${z.slope_deg}°`
+                      {z.mean_slope_deg !== null && z.mean_slope_deg !== undefined
+                        ? ` · ${z.mean_slope_deg}°`
                         : ''}
                     </div>
                   </div>

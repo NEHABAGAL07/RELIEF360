@@ -1,6 +1,6 @@
-# RESQ-X (RELIEF360) — India-First Disaster Intelligence & Geospatial Response
+# RELIEF360 (RELIEF360) — India-First Disaster Intelligence & Geospatial Response
 
-RESQ-X is an India-first disaster intelligence, geospatial analysis, and rescue coordination platform built as a modular monolith with **React + TypeScript + Vite + Tailwind CSS + MapLibre GL JS** on the frontend and **FastAPI + SQLAlchemy + GeoAlchemy2 + Alembic + PostgreSQL/PostGIS** on the backend.
+RELIEF360 is an India-first disaster intelligence, geospatial analysis, and rescue coordination platform built as a modular monolith with **React + TypeScript + Vite + Tailwind CSS + MapLibre GL JS** on the frontend and **FastAPI + SQLAlchemy + GeoAlchemy2 + Alembic + PostgreSQL/PostGIS** on the backend.
 
 > **Repository Note:** Connected to `origin` (`https://github.com/NEHABAGAL07/RELIEF360.git`).
 
@@ -13,7 +13,7 @@ RESQ-X is an India-first disaster intelligence, geospatial analysis, and rescue 
   2. Disaster Mapping (`/mapping`)
   3. Impact Assessment (`/impact`)
   4. Rescue Operations (`/rescue`)
-  5. RESQ Copilot (`/copilot` + persistent collapsible drawer)
+  5. RELIEF360 Copilot (`/copilot` + persistent collapsible drawer)
   6. Disaster Watch (`/watch`)
   7. Reports & Intelligence (`/reports`)
   8. Preparedness (`/preparedness`)
@@ -28,7 +28,7 @@ RESQ-X is an India-first disaster intelligence, geospatial analysis, and rescue 
 - **No fabricated metrics**: Unknown values display `"Not analyzed"` or `"Unavailable"` (never `0`). Population is never estimated by multiplying building counts.
 - **Demo separation**: Synthetic demonstration records (such as the Assam Brahmaputra Flood Corridor demo dataset) carry `is_demo=true`, `data_role="demo"`, and visible `DEMO DATA` badges across the UI and API responses.
 - **Validation-only isolation**: Published delineation/damage products (e.g., Copernicus EMS `EMSR927`) are isolated under `data_role="validation_reference"` and `validation_runs` and are never read as model inputs or training data.
-- **Basemap disclaimer**: Basemaps (CARTO, OSM, Esri) provide geographic orientation only and are never presented as RESQ-X analyzed satellite flood products.
+- **Basemap disclaimer**: Basemaps (CARTO, OSM, Esri) provide geographic orientation only and are never presented as RELIEF360 analyzed satellite flood products.
 
 ---
 
@@ -45,7 +45,7 @@ With Docker Desktop running:
 ```powershell
 docker compose up -d db
 ```
-*Alternative local PostgreSQL/PostGIS path*: Install PostgreSQL 16 + PostGIS 3.4 locally, create database `resqx` with user `resqx`, run `CREATE EXTENSION postgis;` and `CREATE EXTENSION vector;`, and set `DATABASE_URL` in `.env`.
+*Alternative local PostgreSQL/PostGIS path*: Install PostgreSQL 16 + PostGIS 3.4 locally, create database `relief360` with user `relief360`, run `CREATE EXTENSION postgis;` and `CREATE EXTENSION vector;`, and set `DATABASE_URL` in `.env`.
 
 ### 3. Backend Setup & Migrations
 ```powershell

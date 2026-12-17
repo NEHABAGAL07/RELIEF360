@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.geospatial import RoadSegment, Settlement
 from app.models.incident import DisasterIncident, new_id
 from app.models.operations import RescueRoute
+from app.repositories import OperationsRepository, transactional
 from app.services.connectivity_service import (
     ALGO_VERSION,
     GRAPH_VERSION,
@@ -157,15 +158,7 @@ def compute_routes_between_points(
 
 
 def list_routes(db: Session, incident_id: str) -> List[Dict[str, Any]]:
-    rows = (
-        db.execute(
-            select(RescueRoute)
-            .where(RescueRoute.incident_id == incident_id)
-            .order_by(desc(RescueRoute.created_at))
-        )
-        .scalars()
-        .all()
-    )
+    rows = OperationsRepository(db).list_routes(incident_id)
     return [
         {
             "id": r.id,
@@ -193,6 +186,8 @@ def compute_and_save_route(
     dest_settlement_id: str,
     mission_id: Optional[str] = None,
     actor_role: str = "operator",
+    auto_commit: bool = True,
+    roads: Optional[List[RoadSegment]] = None,
 ) -> Dict[str, Any]:
     inc = db.get(DisasterIncident, incident_id)
     orig = db.get(Settlement, origin_settlement_id)
@@ -200,62 +195,66 @@ def compute_and_save_route(
     if not inc or not orig or not dest or orig.incident_id != incident_id or dest.incident_id != incident_id:
         raise ValueError("Incident or settlement not found.")
 
-    roads = db.execute(select(RoadSegment).where(RoadSegment.incident_id == incident_id)).scalars().all()
+    road_list = (
+        roads
+        if roads is not None
+        else db.execute(select(RoadSegment).where(RoadSegment.incident_id == incident_id)).scalars().all()
+    )
     orig_pt = to_shape(orig.geom).centroid
     dest_pt = to_shape(dest.geom).centroid
 
-    res = compute_routes_between_points(roads, (orig_pt.x, orig_pt.y), (dest_pt.x, dest_pt.y))
+    res = compute_routes_between_points(road_list, (orig_pt.x, orig_pt.y), (dest_pt.x, dest_pt.y))
     saved: Dict[str, Any] = {}
 
-    for kind in ("primary", "alternate"):
-        r = res[kind]
-        route_obj = RescueRoute(
-            id=new_id("rte"),
-            incident_id=incident_id,
-            mission_id=mission_id,
-            origin_name=orig.name,
-            destination_name=dest.name,
-            route_kind=kind,
-            status=r["status"],
-            geom=from_shape(LineString(r["coords"]), srid=4326)
-            if r["status"] == "feasible" and len(r.get("coords", [])) >= 2
-            else None,
-            distance_km=r.get("distance_km"),
-            estimated_time_min=r.get("estimated_time_min"),
-            assumptions=r.get("assumptions") or r.get("reason"),
-            algorithm_version=ALGO_VERSION,
-            graph_version=GRAPH_VERSION,
-            is_demo=inc.is_demo,
-        )
-        db.add(route_obj)
-        saved[kind] = {
-            "id": route_obj.id,
-            "route_kind": kind,
-            "status": route_obj.status,
-            "origin_name": orig.name,
-            "destination_name": dest.name,
-            "distance_km": route_obj.distance_km,
-            "estimated_time_min": route_obj.estimated_time_min,
-            "flood_exposed_segments": r.get("flood_exposed_segments"),
-            "bridges_crossed": r.get("bridges_crossed"),
-            "geometry": r.get("geometry"),
-            "assumptions": route_obj.assumptions,
-            "algorithm_version": ALGO_VERSION,
-            "graph_version": GRAPH_VERSION,
-        }
+    with transactional(db, auto_commit=auto_commit):
+        for kind in ("primary", "alternate"):
+            r = res[kind]
+            route_obj = RescueRoute(
+                id=new_id("rte"),
+                incident_id=incident_id,
+                mission_id=mission_id,
+                origin_name=orig.name,
+                destination_name=dest.name,
+                route_kind=kind,
+                status=r["status"],
+                geom=from_shape(LineString(r["coords"]), srid=4326)
+                if r["status"] == "feasible" and len(r.get("coords", [])) >= 2
+                else None,
+                distance_km=r.get("distance_km"),
+                estimated_time_min=r.get("estimated_time_min"),
+                assumptions=r.get("assumptions") or r.get("reason"),
+                algorithm_version=ALGO_VERSION,
+                graph_version=GRAPH_VERSION,
+                is_demo=inc.is_demo,
+            )
+            db.add(route_obj)
+            saved[kind] = {
+                "id": route_obj.id,
+                "route_kind": kind,
+                "status": route_obj.status,
+                "origin_name": orig.name,
+                "destination_name": dest.name,
+                "distance_km": route_obj.distance_km,
+                "estimated_time_min": route_obj.estimated_time_min,
+                "flood_exposed_segments": r.get("flood_exposed_segments"),
+                "bridges_crossed": r.get("bridges_crossed"),
+                "geometry": r.get("geometry"),
+                "assumptions": route_obj.assumptions,
+                "algorithm_version": ALGO_VERSION,
+                "graph_version": GRAPH_VERSION,
+            }
 
-    record_audit(
-        db,
-        action="rescue_route_computed",
-        entity_type="RescueRoute",
-        incident_id=incident_id,
-        actor_role=actor_role,
-        details={
-            "origin": orig.name,
-            "destination": dest.name,
-            "primary_status": saved["primary"]["status"],
-            "alternate_status": saved["alternate"]["status"],
-        },
-    )
-    db.commit()
+        record_audit(
+            db,
+            action="rescue_route_computed",
+            entity_type="RescueRoute",
+            incident_id=incident_id,
+            actor_role=actor_role,
+            details={
+                "origin": orig.name,
+                "destination": dest.name,
+                "primary_status": saved["primary"]["status"],
+                "alternate_status": saved["alternate"]["status"],
+            },
+        )
     return saved

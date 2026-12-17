@@ -9,6 +9,7 @@ from app.models.operations import (
     CopilotConversation,
     CopilotMessage,
 )
+from app.repositories import CopilotRepository
 from app.services import (
     mission_service,
     report_service,
@@ -44,12 +45,7 @@ def create_conversation(
 
 
 def list_conversations(db: Session, owner_key: str, limit: int = 30) -> List[Dict[str, Any]]:
-    rows = db.execute(
-        select(CopilotConversation)
-        .where(CopilotConversation.owner_key == owner_key)
-        .order_by(desc(CopilotConversation.updated_at))
-        .limit(limit)
-    ).scalars().all()
+    rows = CopilotRepository(db).list_conversations_by_owner(owner_key, limit=limit)
     return [
         {
             "id": c.id,
@@ -66,19 +62,12 @@ def list_conversations(db: Session, owner_key: str, limit: int = 30) -> List[Dic
 def get_conversation_detail(
     db: Session, conversation_id: str, owner_key: str
 ) -> Optional[Dict[str, Any]]:
-    conv = db.get(CopilotConversation, conversation_id)
-    if not conv or conv.owner_key != owner_key:
+    detail = CopilotRepository(db).get_conversation_with_history(conversation_id, owner_key)
+    if not detail:
         return None
-    messages = db.execute(
-        select(CopilotMessage)
-        .where(CopilotMessage.conversation_id == conversation_id)
-        .order_by(CopilotMessage.created_at)
-    ).scalars().all()
-    proposals = db.execute(
-        select(CopilotActionProposal)
-        .where(CopilotActionProposal.conversation_id == conversation_id)
-        .order_by(desc(CopilotActionProposal.created_at))
-    ).scalars().all()
+    conv = detail["conversation"]
+    messages = detail["messages"]
+    proposals = detail["proposals"]
     return {
         "id": conv.id,
         "title": conv.title,

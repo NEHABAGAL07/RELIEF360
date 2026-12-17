@@ -1,12 +1,20 @@
 from typing import Any, Dict, List, Optional
-from geoalchemy2.shape import to_shape
+from geoalchemy2.shape import from_shape, to_shape
 from pyproj import Geod
+from shapely.geometry import Point
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.models.geospatial import PopulationExposure, Settlement
 from app.models.incident import DisasterIncident, new_id
-from app.models.operations import PriorityAssessment, RescueRoute, ResourceInventory
+from app.models.operations import (
+    PriorityAssessment,
+    RescueRoute,
+    ResourceAllocation,
+    ResourceInventory,
+)
+from app.repositories import OperationsRepository, transactional
+from app.services.geometry_utils import geom_to_centroid_lonlat
 from app.services.incident_service import record_audit
 
 _GEOD = Geod(ellps="WGS84")
@@ -59,11 +67,7 @@ def _serialize_resource(r: ResourceInventory) -> Dict[str, Any]:
 
 
 def list_resources(db: Session, incident_id: str) -> List[Dict[str, Any]]:
-    rows = db.execute(
-        select(ResourceInventory)
-        .where(ResourceInventory.incident_id == incident_id)
-        .order_by(ResourceInventory.resource_type, ResourceInventory.id)
-    ).scalars().all()
+    rows = OperationsRepository(db).list_resources(incident_id)
     return [_serialize_resource(r) for r in rows]
 
 
@@ -83,44 +87,40 @@ def upsert_resource(
 
     clean_type = resource_type.strip()
     clean_location = location_name.strip()
-    existing = db.execute(
-        select(ResourceInventory).where(
-            ResourceInventory.incident_id == incident_id,
-            ResourceInventory.resource_type == clean_type,
-            ResourceInventory.location_name == clean_location,
-        )
-    ).scalars().first()
+    ops_repo = OperationsRepository(db)
 
-    if existing:
-        existing.unit = unit.strip()
-        existing.available_quantity = available_quantity
-        existing.allocated_quantity = allocated_quantity
-        rec = existing
-    else:
-        rec = ResourceInventory(
-            id=new_id("res"),
+    with transactional(db):
+        existing = ops_repo.find_resource_by_key(incident_id, clean_type, clean_location)
+        if existing:
+            existing.unit = unit.strip()
+            existing.available_quantity = available_quantity
+            existing.allocated_quantity = allocated_quantity
+            rec = existing
+        else:
+            rec = ResourceInventory(
+                id=new_id("res"),
+                incident_id=incident_id,
+                resource_type=clean_type,
+                unit=unit.strip(),
+                available_quantity=available_quantity,
+                allocated_quantity=allocated_quantity,
+                location_name=clean_location,
+                is_decision_support=True,
+                requires_human_review=True,
+                is_demo=inc.is_demo,
+            )
+            db.add(rec)
+
+        db.flush()
+        record_audit(
+            db,
+            action="resource_inventory_updated",
+            entity_type="ResourceInventory",
+            entity_id=rec.id,
             incident_id=incident_id,
-            resource_type=clean_type,
-            unit=unit.strip(),
-            available_quantity=available_quantity,
-            allocated_quantity=allocated_quantity,
-            location_name=clean_location,
-            is_decision_support=True,
-            requires_human_review=True,
-            is_demo=inc.is_demo,
+            actor_role=actor_role,
+            details={"resource_type": clean_type, "available": available_quantity},
         )
-        db.add(rec)
-
-    record_audit(
-        db,
-        action="resource_inventory_updated",
-        entity_type="ResourceInventory",
-        entity_id=rec.id,
-        incident_id=incident_id,
-        actor_role=actor_role,
-        details={"resource_type": clean_type, "available": available_quantity},
-    )
-    db.commit()
     db.refresh(rec)
     return _serialize_resource(rec)
 
@@ -133,34 +133,218 @@ def allocate_resource(
     target_settlement_id: Optional[str] = None,
     notes: Optional[str] = None,
     actor_role: str = "operator",
+    mission_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    rec = db.get(ResourceInventory, resource_id)
-    if not rec or rec.incident_id != incident_id:
-        raise ValueError("Resource inventory record not found.")
-    remaining = max(0, rec.available_quantity - rec.allocated_quantity)
-    if quantity <= 0:
-        raise ValueError("Allocation quantity must be positive.")
-    if quantity > remaining:
-        raise ValueError(f"Insufficient unallocated inventory ({remaining} {rec.unit} remaining).")
-
-    rec.allocated_quantity += quantity
-    record_audit(
-        db,
-        action="resource_allocated",
-        entity_type="ResourceInventory",
-        entity_id=rec.id,
-        incident_id=incident_id,
-        actor_role=actor_role,
-        details={
-            "resource_type": rec.resource_type,
-            "quantity": quantity,
-            "target_settlement_id": target_settlement_id,
-            "notes": notes,
-        },
-    )
-    db.commit()
+    """
+    Atomically allocate inventory stock via conditional SQL update and persist a
+    ResourceAllocation audit ledger row in the same transaction.
+    """
+    ops_repo = OperationsRepository(db)
+    with transactional(db):
+        rec, alloc = ops_repo.allocate_resource_atomic(
+            incident_id=incident_id,
+            resource_id=resource_id,
+            quantity=quantity,
+            allocated_by=actor_role,
+            target_settlement_id=target_settlement_id,
+            mission_id=mission_id,
+            notes=notes,
+        )
+        record_audit(
+            db,
+            action="resource_allocated",
+            entity_type="ResourceInventory",
+            entity_id=rec.id,
+            incident_id=incident_id,
+            actor_role=actor_role,
+            details={
+                "allocation_id": alloc.id,
+                "resource_type": rec.resource_type,
+                "quantity": quantity,
+                "target_settlement_id": target_settlement_id,
+                "mission_id": mission_id,
+                "notes": notes,
+            },
+        )
     db.refresh(rec)
-    return _serialize_resource(rec)
+    out = _serialize_resource(rec)
+    out["allocation_id"] = alloc.id
+    return out
+
+
+def list_resource_allocations(
+    db: Session,
+    incident_id: str,
+    status: Optional[str] = None,
+    limit: int = 100,
+) -> List[Dict[str, Any]]:
+    rows = OperationsRepository(db).list_resource_allocations(incident_id, status=status, limit=limit)
+    return [
+        {
+            "id": a.id,
+            "resource_id": a.resource_id,
+            "incident_id": a.incident_id,
+            "target_settlement_id": a.target_settlement_id,
+            "mission_id": a.mission_id,
+            "quantity": a.quantity,
+            "allocated_by": a.allocated_by,
+            "status": a.status,
+            "notes": a.notes,
+            "allocated_at": a.allocated_at.isoformat() if a.allocated_at else None,
+            "released_at": a.released_at.isoformat() if a.released_at else None,
+        }
+        for a in rows
+    ]
+
+
+def upsert_shelter_status(
+    db: Session,
+    incident_id: str,
+    asset_id: str,
+    *,
+    capacity: Optional[int] = None,
+    current_occupancy: int = 0,
+    status: str = "open",
+    water_available: Optional[bool] = None,
+    medical_aid_available: Optional[bool] = None,
+    power_backup: Optional[bool] = None,
+    notes: Optional[str] = None,
+    actor_role: str = "operator",
+) -> Dict[str, Any]:
+    with transactional(db):
+        ss = OperationsRepository(db).upsert_shelter_status(
+            incident_id=incident_id,
+            asset_id=asset_id,
+            capacity=capacity,
+            current_occupancy=current_occupancy,
+            status=status,
+            water_available=water_available,
+            medical_aid_available=medical_aid_available,
+            power_backup=power_backup,
+            updated_by=actor_role,
+            notes=notes,
+        )
+        db.flush()
+        record_audit(
+            db,
+            action="shelter_status_updated",
+            entity_type="ShelterStatus",
+            entity_id=ss.id,
+            incident_id=incident_id,
+            actor_role=actor_role,
+            details={"asset_id": asset_id, "status": status, "occupancy": current_occupancy},
+        )
+    db.refresh(ss)
+    return {
+        "id": ss.id,
+        "asset_id": ss.asset_id,
+        "incident_id": ss.incident_id,
+        "capacity": ss.capacity,
+        "current_occupancy": ss.current_occupancy,
+        "status": ss.status,
+        "water_available": ss.water_available,
+        "medical_aid_available": ss.medical_aid_available,
+        "power_backup": ss.power_backup,
+        "updated_at": ss.updated_at.isoformat() if ss.updated_at else None,
+    }
+
+
+def list_shelter_statuses(db: Session, incident_id: str) -> List[Dict[str, Any]]:
+    rows = OperationsRepository(db).list_shelter_statuses(incident_id)
+    return [
+        {
+            "id": ss.id,
+            "asset_id": ss.asset_id,
+            "incident_id": ss.incident_id,
+            "capacity": ss.capacity,
+            "current_occupancy": ss.current_occupancy,
+            "status": ss.status,
+            "water_available": ss.water_available,
+            "medical_aid_available": ss.medical_aid_available,
+            "power_backup": ss.power_backup,
+            "updated_at": ss.updated_at.isoformat() if ss.updated_at else None,
+        }
+        for ss in rows
+    ]
+
+
+def create_evacuation_request(
+    db: Session,
+    incident_id: str,
+    *,
+    people_count: int = 1,
+    vulnerable_count: int = 0,
+    medical_urgency: str = "medium",
+    settlement_id: Optional[str] = None,
+    requester_name: Optional[str] = None,
+    contact_info: Optional[str] = None,
+    lat: Optional[float] = None,
+    lon: Optional[float] = None,
+    notes: Optional[str] = None,
+    actor_role: str = "field_team",
+) -> Dict[str, Any]:
+    inc = db.get(DisasterIncident, incident_id)
+    if not inc:
+        raise ValueError("Incident not found.")
+    geom = from_shape(Point(lon, lat), srid=4326) if (lat is not None and lon is not None) else None
+    with transactional(db):
+        req = OperationsRepository(db).create_evacuation_request(
+            incident_id=incident_id,
+            people_count=people_count,
+            vulnerable_count=vulnerable_count,
+            medical_urgency=medical_urgency,
+            settlement_id=settlement_id,
+            requester_name=requester_name,
+            contact_info=contact_info,
+            geom=geom,
+            notes=notes,
+            is_demo=inc.is_demo,
+        )
+        db.flush()
+        record_audit(
+            db,
+            action="evacuation_request_created",
+            entity_type="EvacuationRequest",
+            entity_id=req.id,
+            incident_id=incident_id,
+            actor_role=actor_role,
+            details={"people_count": people_count, "medical_urgency": medical_urgency},
+        )
+    db.refresh(req)
+    return {
+        "id": req.id,
+        "incident_id": req.incident_id,
+        "settlement_id": req.settlement_id,
+        "people_count": req.people_count,
+        "vulnerable_count": req.vulnerable_count,
+        "medical_urgency": req.medical_urgency,
+        "status": req.status,
+        "coordinates": geom_to_centroid_lonlat(req.geom),
+        "created_at": req.created_at.isoformat() if req.created_at else None,
+    }
+
+
+def list_evacuation_requests(
+    db: Session, incident_id: str, status: Optional[str] = None, limit: int = 100
+) -> List[Dict[str, Any]]:
+    rows = OperationsRepository(db).list_evacuation_requests(incident_id, status=status, limit=limit)
+    return [
+        {
+            "id": r.id,
+            "incident_id": r.incident_id,
+            "settlement_id": r.settlement_id,
+            "requester_name": r.requester_name,
+            "people_count": r.people_count,
+            "vulnerable_count": r.vulnerable_count,
+            "medical_urgency": r.medical_urgency,
+            "status": r.status,
+            "assigned_team_id": r.assigned_team_id,
+            "destination_shelter_id": r.destination_shelter_id,
+            "coordinates": geom_to_centroid_lonlat(r.geom),
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]
 
 
 def recommend_allocations(db: Session, incident_id: str) -> Dict[str, Any]:

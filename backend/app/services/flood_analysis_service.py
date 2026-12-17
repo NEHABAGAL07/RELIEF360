@@ -1,21 +1,22 @@
 from datetime import datetime, timezone
+import os
 from typing import Any, Dict, List, Optional
 from geoalchemy2.shape import from_shape, to_shape
-from shapely.geometry import MultiPolygon, Polygon, shape
 from shapely.ops import unary_union
-from sqlalchemy import desc, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models.geospatial import (
     FloodPolygon,
     FloodResult,
     InfrastructureAsset,
-    PopulationExposure,
     ProcessingJob,
     RoadSegment,
     Settlement,
 )
 from app.models.incident import DisasterIncident, new_id
+from app.repositories import GeospatialRepository, is_postgresql_session, transactional
 from app.services.geometry_utils import compute_geodesic_area_km2, validate_polygon_geojson
 from app.services.incident_service import record_audit
 from app.services.population_exposure_service import (
@@ -24,37 +25,13 @@ from app.services.population_exposure_service import (
 )
 
 
-def compute_exposure_intersections(
-    db: Session,
-    incident_id: str,
-    actor_role: str = "operator",
-) -> Dict[str, Any]:
-    """
-    Intersect mapped flood polygons (excluding validation_reference products) against
-    pre-event infrastructure, roads, settlements, and permitted population datasets.
-    Satellite exposure updates `exposure_status` / `flood_exposed` only, NEVER
-    overwriting `field_damage_status`.
-    """
-    inc = db.get(DisasterIncident, incident_id)
-    if not inc:
-        raise ValueError("Incident not found.")
-
+def _compute_flood_union_shape(db: Session, incident_id: str):
     flood_polys = db.execute(
         select(FloodPolygon).where(
             FloodPolygon.incident_id == incident_id,
-            FloodPolygon.data_role != "validation_reference",  # Structural validation guard
+            FloodPolygon.data_role != "validation_reference",
         )
     ).scalars().all()
-
-    if not flood_polys:
-        return {
-            "status": "not_analyzed",
-            "message": "No flood polygons available for exposure computation.",
-            "buildings_exposed": None,
-            "roads_exposed": None,
-            "settlements_exposed": None,
-        }
-
     geoms = []
     for fp in flood_polys:
         if fp.geom is None:
@@ -66,7 +43,70 @@ def compute_exposure_intersections(
             shp = make_valid(shp)
         if not shp.is_empty:
             geoms.append(shp)
-    if not geoms:
+    return unary_union(geoms) if geoms else None
+
+
+def compute_exposure_intersections(
+    db: Session,
+    incident_id: str,
+    actor_role: str = "operator",
+    auto_commit: bool = True,
+) -> Dict[str, Any]:
+    """
+    Intersect mapped flood polygons (excluding validation_reference products) against
+    pre-event infrastructure, roads, settlements, and permitted population datasets.
+
+    Executes intersections inside PostgreSQL/PostGIS using GiST spatial indexes when
+    backed by PostgreSQL, never overwriting ``field_damage_status``.
+    """
+    inc = db.get(DisasterIncident, incident_id)
+    if not inc:
+        raise ValueError("Incident not found.")
+
+    geo_repo = GeospatialRepository(db)
+    use_postgis = is_postgresql_session(db)
+
+    if use_postgis:
+        if not geo_repo.has_non_validation_flood_polygons(incident_id):
+            return {
+                "status": "not_analyzed",
+                "message": "No flood polygons available for exposure computation.",
+                "buildings_exposed": None,
+                "roads_exposed": None,
+                "settlements_exposed": None,
+            }
+        with transactional(db, auto_commit=auto_commit):
+            stats = geo_repo.update_flood_exposure_in_postgis(incident_id)
+            settings = get_settings()
+            raster_ready = (
+                settings.population_dataset_provider != "none"
+                and bool(settings.population_raster_path)
+                and os.path.exists(settings.population_raster_path)
+            )
+            flood_union = _compute_flood_union_shape(db, incident_id) if raster_ready else None
+            pop_rec = compute_population_exposure(db, inc, flood_union)
+            record_audit(
+                db,
+                action="exposure_recomputed",
+                entity_type="DisasterIncident",
+                entity_id=incident_id,
+                incident_id=incident_id,
+                actor_role=actor_role,
+                details={
+                    **stats,
+                    "population_status": pop_rec.status,
+                    "engine": "postgis",
+                },
+            )
+        return {
+            "status": "completed",
+            **stats,
+            "population": serialize_population_exposure(pop_rec),
+        }
+
+    # In-memory / mock fallback when not running against PostgreSQL/PostGIS
+    flood_union = _compute_flood_union_shape(db, incident_id)
+    if flood_union is None:
         return {
             "status": "not_analyzed",
             "message": "No valid non-empty flood polygons available for exposure computation.",
@@ -74,70 +114,69 @@ def compute_exposure_intersections(
             "roads_exposed": None,
             "settlements_exposed": None,
         }
-    flood_union = unary_union(geoms)
 
-    assets = db.execute(
-        select(InfrastructureAsset).where(InfrastructureAsset.incident_id == incident_id)
-    ).scalars().all()
-    exposed_assets = 0
-    for asset in assets:
-        if asset.geom is None:
-            continue
-        shp = to_shape(asset.geom)
-        if not shp.is_empty and flood_union.intersects(shp):
-            asset.exposure_status = "potentially_exposed"
-            exposed_assets += 1
-        else:
-            asset.exposure_status = "unexposed"
+    with transactional(db, auto_commit=auto_commit):
+        assets = db.execute(
+            select(InfrastructureAsset).where(InfrastructureAsset.incident_id == incident_id)
+        ).scalars().all()
+        exposed_assets = 0
+        for asset in assets:
+            if asset.geom is None:
+                continue
+            shp = to_shape(asset.geom)
+            if not shp.is_empty and flood_union.intersects(shp):
+                asset.exposure_status = "potentially_exposed"
+                exposed_assets += 1
+            else:
+                asset.exposure_status = "unexposed"
 
-    roads = db.execute(
-        select(RoadSegment).where(RoadSegment.incident_id == incident_id)
-    ).scalars().all()
-    exposed_roads = 0
-    exposed_road_km = 0.0
-    for rd in roads:
-        if rd.geom is None:
-            continue
-        shp = to_shape(rd.geom)
-        if not shp.is_empty and flood_union.intersects(shp):
-            rd.flood_exposed = True
-            exposed_roads += 1
-            exposed_road_km += (rd.length_m or 0.0) / 1000.0
-        else:
-            rd.flood_exposed = False
+        roads = db.execute(
+            select(RoadSegment).where(RoadSegment.incident_id == incident_id)
+        ).scalars().all()
+        exposed_roads = 0
+        exposed_road_km = 0.0
+        for rd in roads:
+            if rd.geom is None:
+                continue
+            shp = to_shape(rd.geom)
+            if not shp.is_empty and flood_union.intersects(shp):
+                rd.flood_exposed = True
+                exposed_roads += 1
+                exposed_road_km += (rd.length_m or 0.0) / 1000.0
+            else:
+                rd.flood_exposed = False
 
-    settlements = db.execute(
-        select(Settlement).where(Settlement.incident_id == incident_id)
-    ).scalars().all()
-    exposed_settlements = 0
-    for stl in settlements:
-        geom_col = stl.boundary_geom if stl.boundary_geom is not None else stl.geom
-        if geom_col is None:
-            continue
-        shp = to_shape(geom_col)
-        if not shp.is_empty and flood_union.intersects(shp):
-            stl.exposure_status = "potentially_exposed"
-            exposed_settlements += 1
-        else:
-            stl.exposure_status = "unexposed"
+        settlements = db.execute(
+            select(Settlement).where(Settlement.incident_id == incident_id)
+        ).scalars().all()
+        exposed_settlements = 0
+        for stl in settlements:
+            geom_col = stl.boundary_geom if stl.boundary_geom is not None else stl.geom
+            if geom_col is None:
+                continue
+            shp = to_shape(geom_col)
+            if not shp.is_empty and flood_union.intersects(shp):
+                stl.exposure_status = "potentially_exposed"
+                exposed_settlements += 1
+            else:
+                stl.exposure_status = "unexposed"
 
-    pop_rec = compute_population_exposure(db, inc, flood_union)
-
-    record_audit(
-        db,
-        action="exposure_recomputed",
-        entity_type="DisasterIncident",
-        entity_id=incident_id,
-        incident_id=incident_id,
-        actor_role=actor_role,
-        details={
-            "exposed_assets": exposed_assets,
-            "exposed_roads": exposed_roads,
-            "exposed_settlements": exposed_settlements,
-            "population_status": pop_rec.status,
-        },
-    )
-    db.commit()
+        pop_rec = compute_population_exposure(db, inc, flood_union)
+        record_audit(
+            db,
+            action="exposure_recomputed",
+            entity_type="DisasterIncident",
+            entity_id=incident_id,
+            incident_id=incident_id,
+            actor_role=actor_role,
+            details={
+                "exposed_assets": exposed_assets,
+                "exposed_roads": exposed_roads,
+                "exposed_settlements": exposed_settlements,
+                "population_status": pop_rec.status,
+                "engine": "shapely_fallback",
+            },
+        )
 
     return {
         "status": "completed",
@@ -163,7 +202,7 @@ def store_flood_geojson_result(
     actor_role: str = "operator",
 ) -> FloodResult:
     """
-    Persist flood analysis polygons with full provenance and immediately compute
+    Persist flood analysis polygons with full provenance and atomically compute
     GIS exposure intersections. Rejects validation_reference data_role here.
     """
     if data_role == "validation_reference":
@@ -173,75 +212,77 @@ def store_flood_geojson_result(
     if not inc:
         raise ValueError("Incident not found.")
 
-    now = datetime.now(timezone.utc)
-    job = ProcessingJob(
-        id=new_id("job"),
-        incident_id=incident_id,
-        job_type="flood_analysis",
-        status="completed",
-        progress_pct=100,
-        stage="completed",
-        pipeline_version=pipeline_version,
-        is_demo=is_demo or inc.is_demo,
-        started_at=now,
-        completed_at=now,
-    )
-    db.add(job)
-    db.flush()
-
-    total_area = 0.0
-    parsed_polys = []
-    for feat in features:
-        geom_dict = feat.get("geometry") or feat
-        shp = validate_polygon_geojson(geom_dict)
-        area_km2 = compute_geodesic_area_km2(shp)
-        total_area += area_km2
-        props = feat.get("properties") or {}
-        parsed_polys.append((shp, area_km2, props.get("severity_class", "moderate"), props.get("confidence", confidence)))
-
-    fres = FloodResult(
-        id=new_id("fld"),
-        incident_id=incident_id,
-        job_id=job.id,
-        source_data=source_data,
-        processing_timestamp=now,
-        status="completed",
-        pipeline_version=pipeline_version,
-        total_area_km2=round(total_area, 4),
-        confidence=confidence,
-        methodology=methodology,
-        limitations=limitations,
-        is_demo=is_demo or inc.is_demo,
-        data_role="demo" if (is_demo or inc.is_demo) else data_role,
-    )
-    db.add(fres)
-    db.flush()
-
-    for shp, area_km2, sev, conf in parsed_polys:
-        db.add(
-            FloodPolygon(
-                id=new_id("fpoly"),
-                flood_result_id=fres.id,
-                incident_id=incident_id,
-                geom=from_shape(shp, srid=4326),
-                area_km2=area_km2,
-                severity_class=sev,
-                confidence=conf,
-                source_data=source_data,
-                processing_timestamp=now,
-                pipeline_version=pipeline_version,
-                is_demo=fres.is_demo,
-                data_role=fres.data_role,
-            )
+    with transactional(db):
+        now = datetime.now(timezone.utc)
+        job = ProcessingJob(
+            id=new_id("job"),
+            incident_id=incident_id,
+            job_type="flood_analysis",
+            status="completed",
+            progress_pct=100,
+            stage="completed",
+            pipeline_version=pipeline_version,
+            is_demo=is_demo or inc.is_demo,
+            started_at=now,
+            completed_at=now,
         )
+        db.add(job)
+        db.flush()
 
-    inc.analysis_status = "completed"
-    avail = dict(inc.data_availability or {})
-    avail["analysis"] = "completed_demo" if fres.is_demo else "completed"
-    inc.data_availability = avail
+        total_area = 0.0
+        parsed_polys = []
+        for feat in features:
+            geom_dict = feat.get("geometry") or feat
+            shp = validate_polygon_geojson(geom_dict)
+            area_km2 = compute_geodesic_area_km2(shp)
+            total_area += area_km2
+            props = feat.get("properties") or {}
+            parsed_polys.append((shp, area_km2, props.get("severity_class", "moderate"), props.get("confidence", confidence)))
 
-    db.flush()
-    compute_exposure_intersections(db, incident_id, actor_role=actor_role)
+        fres = FloodResult(
+            id=new_id("fld"),
+            incident_id=incident_id,
+            job_id=job.id,
+            source_data=source_data,
+            processing_timestamp=now,
+            status="completed",
+            pipeline_version=pipeline_version,
+            total_area_km2=round(total_area, 4),
+            confidence=confidence,
+            methodology=methodology,
+            limitations=limitations,
+            is_demo=is_demo or inc.is_demo,
+            data_role="demo" if (is_demo or inc.is_demo) else data_role,
+        )
+        db.add(fres)
+        db.flush()
+
+        for shp, area_km2, sev, conf in parsed_polys:
+            db.add(
+                FloodPolygon(
+                    id=new_id("fpoly"),
+                    flood_result_id=fres.id,
+                    incident_id=incident_id,
+                    geom=from_shape(shp, srid=4326),
+                    area_km2=area_km2,
+                    severity_class=sev,
+                    confidence=conf,
+                    source_data=source_data,
+                    processing_timestamp=now,
+                    pipeline_version=pipeline_version,
+                    is_demo=fres.is_demo,
+                    data_role=fres.data_role,
+                )
+            )
+
+        inc.analysis_status = "completed"
+        avail = dict(inc.data_availability or {})
+        avail["analysis"] = "completed_demo" if fres.is_demo else "completed"
+        inc.data_availability = avail
+
+        db.flush()
+        compute_exposure_intersections(db, incident_id, actor_role=actor_role, auto_commit=False)
+
     db.refresh(fres)
     return fres
 

@@ -44,6 +44,7 @@ from app.schemas.incident import (
     ProcessingJobOut,
     TimelineEventOut,
 )
+from app.repositories import GeospatialRepository, IncidentRepository, transactional
 from app.services.geometry_utils import (
     compute_geodesic_area_km2,
     geom_to_bbox,
@@ -65,18 +66,17 @@ def record_audit(
     incident_id: Optional[str] = None,
     actor_role: str = "operator",
     details: Optional[dict] = None,
+    user_id: Optional[str] = None,
 ) -> AuditLog:
-    entry = AuditLog(
-        id=new_id("aud"),
-        incident_id=incident_id,
-        actor_role=actor_role,
+    return IncidentRepository(db).record_audit(
         action=action,
         entity_type=entity_type,
         entity_id=entity_id,
-        details=details or {},
+        incident_id=incident_id,
+        actor_role=actor_role,
+        user_id=user_id,
+        details=details,
     )
-    db.add(entry)
-    return entry
 
 
 def serialize_incident(inc: DisasterIncident) -> IncidentOut:
@@ -324,59 +324,23 @@ def list_incidents(
     page: int = 1,
     page_size: int = 20,
 ) -> IncidentListResponse:
-    stmt = select(DisasterIncident).options(joinedload(DisasterIncident.sources))
-    if not include_demo:
-        stmt = stmt.where(DisasterIncident.is_demo.is_(False))
-
-    if q:
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(
-            or_(
-                DisasterIncident.name.ilike(like),
-                DisasterIncident.description.ilike(like),
-                DisasterIncident.state.ilike(like),
-                DisasterIncident.district.ilike(like),
-            )
-        )
-    if hazard:
-        stmt = stmt.where(DisasterIncident.hazard_type == hazard)
-    if mode:
-        stmt = stmt.where(DisasterIncident.mode == mode)
-    if status:
-        stmt = stmt.where(DisasterIncident.status == status)
-    if state:
-        stmt = stmt.where(DisasterIncident.state.ilike(f"%{state.strip()}%"))
-    if district:
-        stmt = stmt.where(DisasterIncident.district.ilike(f"%{district.strip()}%"))
-    if severity:
-        stmt = stmt.where(DisasterIncident.severity == severity)
-    if start_date:
-        stmt = stmt.where(DisasterIncident.start_date >= start_date)
-    if end_date:
-        stmt = stmt.where(DisasterIncident.start_date <= end_date)
-    if bbox:
-        minx, miny, maxx, maxy = parse_bbox_param(bbox)
-        env = ST_MakeEnvelope(minx, miny, maxx, maxy, 4326)
-        stmt = stmt.where(
-            or_(
-                ST_Intersects(DisasterIncident.centroid_geom, env),
-                ST_Intersects(DisasterIncident.affected_area_geom, env),
-            )
-        )
-
-    count_stmt = select(func.count()).select_from(stmt.subquery())
-    total = db.execute(count_stmt).scalar() or 0
-
-    order_map = {
-        "updated_desc": desc(DisasterIncident.updated_at),
-        "start_desc": desc(DisasterIncident.start_date),
-        "start_asc": asc(DisasterIncident.start_date),
-        "name_asc": asc(DisasterIncident.name),
-    }
-    stmt = stmt.order_by(order_map.get(sort, desc(DisasterIncident.updated_at)))
-    stmt = stmt.offset((page - 1) * page_size).limit(page_size)
-
-    rows = db.execute(stmt).unique().scalars().all()
+    bbox_bounds = parse_bbox_param(bbox) if bbox else None
+    rows, total = IncidentRepository(db).list_filtered(
+        q=q,
+        hazard=hazard,
+        mode=mode,
+        status=status,
+        state=state,
+        district=district,
+        severity=severity,
+        start_date=start_date,
+        end_date=end_date,
+        bbox_bounds=bbox_bounds,
+        include_demo=include_demo,
+        sort=sort,
+        page=page,
+        page_size=page_size,
+    )
     return IncidentListResponse(
         items=[serialize_incident(r) for r in rows],
         total=total,
@@ -386,12 +350,7 @@ def list_incidents(
 
 
 def get_incident(db: Session, incident_id: str) -> Optional[IncidentOut]:
-    stmt = (
-        select(DisasterIncident)
-        .options(joinedload(DisasterIncident.sources))
-        .where(DisasterIncident.id == incident_id)
-    )
-    inc = db.execute(stmt).unique().scalar_one_or_none()
+    inc = IncidentRepository(db).get_with_sources(incident_id)
     if not inc:
         return None
     return serialize_incident(inc)
@@ -449,26 +408,13 @@ def get_incident_summary_stats(db: Session, incident_id: str) -> Optional[Incide
     if not inc:
         return None
 
-    flood_res = db.execute(
-        select(FloodResult)
-        .where(FloodResult.incident_id == incident_id)
-        .order_by(desc(FloodResult.processing_timestamp))
-    ).scalars().first()
+    geo_repo = GeospatialRepository(db)
+    flood_res = geo_repo.get_latest_flood_result(incident_id)
+    asset_counts = geo_repo.get_asset_summary_counts(incident_id)
+    road_counts = geo_repo.get_road_summary_counts(incident_id)
+    stl_counts = geo_repo.get_settlement_summary_counts(incident_id)
+    pop_res = geo_repo.get_latest_population_exposure(incident_id)
 
-    assets = db.execute(
-        select(InfrastructureAsset).where(InfrastructureAsset.incident_id == incident_id)
-    ).scalars().all()
-    roads = db.execute(
-        select(RoadSegment).where(RoadSegment.incident_id == incident_id)
-    ).scalars().all()
-    settlements = db.execute(
-        select(Settlement).where(Settlement.incident_id == incident_id)
-    ).scalars().all()
-    pop_res = db.execute(
-        select(PopulationExposure)
-        .where(PopulationExposure.incident_id == incident_id)
-        .order_by(desc(PopulationExposure.processing_timestamp))
-    ).scalars().first()
     missions_count = db.execute(
         select(func.count()).where(
             RescueMission.incident_id == incident_id,
@@ -479,26 +425,11 @@ def get_incident_summary_stats(db: Session, incident_id: str) -> Optional[Incide
         select(func.count()).where(FieldReport.incident_id == incident_id)
     ).scalar() or 0
 
-    buildings = [a for a in assets if a.asset_type == "building"]
-    hospitals = [a for a in assets if a.asset_type == "hospital"]
-    shelters = [a for a in assets if a.asset_type == "shelter"]
-    bridges = [a for a in assets if a.asset_type == "bridge"]
-
     has_flood = flood_res is not None and flood_res.status == "completed"
-    buildings_exposed = (
-        sum(1 for b in buildings if b.exposure_status == "potentially_exposed")
-        if has_flood
-        else None
-    )
-    roads_exposed = sum(1 for r in roads if r.flood_exposed) if has_flood else None
-    roads_blocked = sum(1 for r in roads if r.operational_status in ("blocked", "destroyed"))
-    bridges_blocked = sum(1 for b in bridges if b.operational_status in ("blocked", "destroyed"))
-
-    has_isolation = any(s.isolation_status != "not_analyzed" for s in settlements)
+    buildings_exposed = asset_counts["buildings_exposed"] if has_flood else None
+    roads_exposed = road_counts["roads_exposed"] if has_flood else None
     settlements_isolated = (
-        sum(1 for s in settlements if s.isolation_status == "isolated")
-        if has_isolation
-        else None
+        stl_counts["settlements_isolated"] if stl_counts["has_isolation"] else None
     )
 
     return IncidentSummaryStats(
@@ -508,17 +439,17 @@ def get_incident_summary_stats(db: Session, incident_id: str) -> Optional[Incide
         analysis_status=flood_res.status if flood_res else inc.analysis_status,
         flood_area_km2=flood_res.total_area_km2 if flood_res else None,
         flood_status=flood_res.status if flood_res else "Not analyzed",
-        buildings_total=len(buildings),
+        buildings_total=asset_counts["buildings_total"],
         buildings_exposed=buildings_exposed,
-        roads_total=len(roads),
+        roads_total=road_counts["roads_total"],
         roads_exposed=roads_exposed,
-        roads_blocked=roads_blocked,
-        bridges_total=len(bridges),
-        bridges_blocked=bridges_blocked,
-        settlements_total=len(settlements),
+        roads_blocked=road_counts["roads_blocked"],
+        bridges_total=asset_counts["bridges_total"],
+        bridges_blocked=asset_counts["bridges_blocked"],
+        settlements_total=stl_counts["settlements_total"],
         settlements_isolated=settlements_isolated,
-        hospitals_total=len(hospitals),
-        shelters_total=len(shelters),
+        hospitals_total=asset_counts["hospitals_total"],
+        shelters_total=asset_counts["shelters_total"],
         population_exposed=pop_res.total_exposed if pop_res and pop_res.status == "completed" else None,
         population_status=pop_res.status if pop_res else "Unavailable",
         population_methodology=pop_res.methodology if pop_res else None,
@@ -1098,6 +1029,7 @@ def mark_notification_read(db: Session, notification_id: str) -> Optional[Notifi
     if not obj:
         return None
     obj.is_read = True
+    obj.read_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(obj)
     return NotificationOut.model_validate(obj)

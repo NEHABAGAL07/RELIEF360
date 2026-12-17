@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.incident import AppNotification, DisasterIncident, new_id
 from app.models.operations import RescueMission, RescueTeam
+from app.repositories import OperationsRepository, transactional
 from app.services.geometry_utils import geom_to_centroid_lonlat
 from app.services.incident_service import record_audit
 from app.services.realtime_service import ws_hub
@@ -41,7 +42,7 @@ def _serialize_mission(m: RescueMission) -> Dict[str, Any]:
 
 
 def list_teams(db: Session, incident_id: str) -> List[Dict[str, Any]]:
-    rows = db.execute(select(RescueTeam).where(RescueTeam.incident_id == incident_id)).scalars().all()
+    rows = OperationsRepository(db).list_teams(incident_id)
     return [_serialize_team(t) for t in rows]
 
 
@@ -113,11 +114,7 @@ def update_team(
 
 
 def list_missions(db: Session, incident_id: str) -> List[Dict[str, Any]]:
-    rows = db.execute(
-        select(RescueMission)
-        .where(RescueMission.incident_id == incident_id)
-        .order_by(desc(RescueMission.updated_at))
-    ).scalars().all()
+    rows = OperationsRepository(db).list_missions(incident_id)
     return [_serialize_mission(m) for m in rows]
 
 

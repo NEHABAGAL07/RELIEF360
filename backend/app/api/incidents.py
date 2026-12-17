@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import UserRole, get_current_role, require_operator
 from app.schemas.incident import (
+    AoiCreate,
+    AoiOut,
     DataAvailabilityOut,
     FeatureDetailOut,
     GeoJSONFeatureCollection,
@@ -13,6 +15,8 @@ from app.schemas.incident import (
     IncidentListResponse,
     IncidentOut,
     IncidentSummaryStats,
+    NotificationOut,
+    TimelineEventOut,
 )
 from app.seeds.demo_seed import seed_demo_incident
 from app.services import incident_service
@@ -125,3 +129,44 @@ def get_incident_feature(
     if not detail:
         raise HTTPException(status_code=404, detail="Feature not found.")
     return detail
+
+
+@router.get("/{incident_id}/aois", response_model=list[AoiOut])
+def list_incident_aois(incident_id: str, db: Session = Depends(get_db)):
+    return incident_service.list_aois(db, incident_id)
+
+
+@router.post("/{incident_id}/aois", response_model=AoiOut, status_code=status.HTTP_201_CREATED)
+def create_incident_aoi(
+    incident_id: str,
+    payload: AoiCreate,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator(role)
+    aoi = incident_service.create_aoi(db, incident_id, payload, actor_role=role.value)
+    if not aoi:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    return aoi
+
+
+@router.get("/{incident_id}/timeline", response_model=list[TimelineEventOut])
+def get_incident_timeline(incident_id: str, db: Session = Depends(get_db)):
+    tl = incident_service.get_incident_timeline(db, incident_id)
+    if tl is None:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    return tl
+
+
+@router.get("/{incident_id}/notifications", response_model=list[NotificationOut])
+def get_incident_notifications(incident_id: str, db: Session = Depends(get_db)):
+    return incident_service.list_notifications(db, incident_id)
+
+
+@router.post("/notifications/{notification_id}/read", response_model=NotificationOut)
+def mark_notification_read(notification_id: str, db: Session = Depends(get_db)):
+    ntf = incident_service.mark_notification_read(db, notification_id)
+    if not ntf:
+        raise HTTPException(status_code=404, detail="Notification not found.")
+    return ntf
+

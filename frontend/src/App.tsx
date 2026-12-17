@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { IncidentProvider } from './context/IncidentContext';
 import { AppShell } from './components/AppShell';
 import { CommandCenterPage } from './pages/CommandCenterPage';
+import { DisasterMappingPage } from './pages/DisasterMappingPage';
 import { AreaStatusPage } from './pages/AreaStatusPage';
 
 export const App: React.FC = () => {
@@ -12,16 +13,7 @@ export const App: React.FC = () => {
         <Routes>
           <Route element={<AppShell />}>
             <Route path="/" element={<CommandCenterPage />} />
-            <Route
-              path="/mapping"
-              element={
-                <AreaStatusPage
-                  title="Disaster Mapping"
-                  phaseLabel="Phases 3 & 8"
-                  description="Satellite imagery discovery (Sentinel-1/Sentinel-2 via Copernicus Data Space), AOI drawing, flood extent polygons, and before/after comparison."
-                />
-              }
-            />
+            <Route path="/mapping" element={<DisasterMappingPage />} />
             <Route
               path="/impact"
               element={

@@ -1,6 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
-import { Compass, Globe, Layers, LocateFixed, Mountain } from 'lucide-react';
+import type { Geometry, Polygon } from 'geojson';
+import {
+  Check,
+  Compass,
+  Globe,
+  Layers,
+  LocateFixed,
+  Mountain,
+  PenTool,
+  SplitSquareHorizontal,
+  Square,
+  X,
+} from 'lucide-react';
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
 import { LayerPanel } from './LayerPanel';
@@ -25,11 +37,24 @@ const DEFAULT_VISIBLE_LAYERS: Record<string, boolean> = {
 interface ResqxMapProps {
   heightClass?: string;
   showLayerDrawerByDefault?: boolean;
+  allowAoiDraw?: boolean;
+  allowCompare?: boolean;
+  onAoiDrawn?: (geometry: Geometry) => void;
+  flyToTarget?: {
+    center?: [number, number];
+    zoom?: number;
+    bbox?: [number, number, number, number];
+    key?: string | number;
+  } | null;
 }
 
 export const ResqxMap: React.FC<ResqxMapProps> = ({
   heightClass = 'h-full',
   showLayerDrawerByDefault = false,
+  allowAoiDraw = false,
+  allowCompare = false,
+  onAoiDrawn,
+  flyToTarget,
 }) => {
   const { activeIncident, mapConfig, inspectFeature } = useIncident();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -45,6 +70,14 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
   const [floodOpacity, setFloodOpacity] = useState(0.5);
   const [layerCounts, setLayerCounts] = useState<Record<string, number>>({});
   const [layerStatus, setLayerStatus] = useState<Record<string, string>>({});
+
+  // AOI drawing state
+  const [drawMode, setDrawMode] = useState<'none' | 'polygon' | 'rectangle'>('none');
+  const [draftPoints, setDraftPoints] = useState<[number, number][]>([]);
+
+  // Before/After comparison state
+  const [compareMode, setCompareMode] = useState(false);
+  const [splitPct, setSplitPct] = useState(50);
 
   useEffect(() => {
     if (mapConfig?.default_basemap) {
@@ -123,7 +156,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
         type: isGlobe ? 'globe' : 'mercator',
       });
     } catch {
-      // Graceful fallback if projection unsupported
+      // Graceful fallback
     }
   }, [isGlobe, mapReady]);
 
@@ -144,14 +177,100 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
     }
   }, [activeIncident, mapReady]);
 
-  // Sync flood opacity
+  // External fly-to target (e.g. from Geocoding search or Disaster Mapping region presets)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !flyToTarget) return;
+    if (flyToTarget.bbox && flyToTarget.bbox.length === 4) {
+      map.fitBounds(
+        [
+          [flyToTarget.bbox[0], flyToTarget.bbox[1]],
+          [flyToTarget.bbox[2], flyToTarget.bbox[3]],
+        ],
+        { padding: 48, duration: 900, maxZoom: 13 }
+      );
+    } else if (flyToTarget.center) {
+      map.flyTo({ center: flyToTarget.center, zoom: flyToTarget.zoom || 10.5, duration: 900 });
+    }
+  }, [flyToTarget, mapReady]);
+
+  // Sync flood opacity (and before/after split visibility)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
     if (map.getLayer('resqx-flood-fill')) {
-      map.setPaintProperty('resqx-flood-fill', 'fill-opacity', floodOpacity);
+      map.setPaintProperty('resqx-flood-fill', 'fill-opacity', compareMode ? floodOpacity : floodOpacity);
     }
-  }, [floodOpacity, mapReady]);
+  }, [floodOpacity, compareMode, mapReady]);
+
+  // Handle AOI click drawing
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || drawMode === 'none') return;
+
+    const handleClick = (e: maplibregl.MapMouseEvent) => {
+      const pt: [number, number] = [Number(e.lngLat.lng.toFixed(6)), Number(e.lngLat.lat.toFixed(6))];
+      setDraftPoints((prev) => {
+        if (drawMode === 'rectangle' && prev.length === 1) {
+          const [x1, y1] = prev[0];
+          const [x2, y2] = pt;
+          const poly: Polygon = {
+            type: 'Polygon',
+            coordinates: [[[x1, y1], [x2, y1], [x2, y2], [x1, y2], [x1, y1]]],
+          };
+          onAoiDrawn?.(poly);
+          setDrawMode('none');
+          return [];
+        }
+        return [...prev, pt];
+      });
+    };
+
+    map.getCanvas().style.cursor = 'crosshair';
+    map.on('click', handleClick);
+    return () => {
+      map.off('click', handleClick);
+      map.getCanvas().style.cursor = '';
+    };
+  }, [drawMode, mapReady, onAoiDrawn]);
+
+  // Render draft AOI preview on map
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const srcId = 'src-aoi-draft';
+    const features: GeoJSON.Feature[] = [];
+    if (draftPoints.length >= 2) {
+      const ring = [...draftPoints, draftPoints[0]];
+      features.push({
+        type: 'Feature',
+        properties: {},
+        geometry:
+          draftPoints.length >= 3
+            ? { type: 'Polygon', coordinates: [ring] }
+            : { type: 'LineString', coordinates: draftPoints },
+      });
+    }
+    const fc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features };
+    const existing = map.getSource(srcId) as maplibregl.GeoJSONSource | undefined;
+    if (existing) {
+      existing.setData(fc);
+    } else {
+      map.addSource(srcId, { type: 'geojson', data: fc });
+      map.addLayer({
+        id: 'resqx-aoi-draft-fill',
+        type: 'fill',
+        source: srcId,
+        paint: { 'fill-color': '#22d3ee', 'fill-opacity': 0.18 },
+      });
+      map.addLayer({
+        id: 'resqx-aoi-draft-line',
+        type: 'line',
+        source: srcId,
+        paint: { 'line-color': '#22d3ee', 'line-width': 2, 'line-dasharray': [2, 2] },
+      });
+    }
+  }, [draftPoints, mapReady]);
 
   // Load & render GeoJSON layers from backend
   useEffect(() => {
@@ -208,6 +327,18 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
     };
   }, [activeIncident, visibleLayers, mapReady, inspectFeature, floodOpacity]);
 
+  const handleFinishPolygon = () => {
+    if (draftPoints.length >= 3) {
+      const poly: Polygon = {
+        type: 'Polygon',
+        coordinates: [[...draftPoints, draftPoints[0]]],
+      };
+      onAoiDrawn?.(poly);
+    }
+    setDraftPoints([]);
+    setDrawMode('none');
+  };
+
   const handleFlyIndia = () => {
     mapRef.current?.flyTo({ center: [78.9629, 22.5937], zoom: 4.3, duration: 800 });
   };
@@ -231,6 +362,38 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
     <div className={`relative w-full overflow-hidden bg-[#060d18] ${heightClass}`}>
       <div ref={containerRef} className="h-full w-full" data-testid="resqx-map-canvas" />
 
+      {/* Before/After Swipe Comparison Overlay */}
+      {compareMode && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex">
+          <div
+            style={{ width: `${splitPct}%` }}
+            className="h-full border-r-2 border-cyan-400 bg-slate-950/25 backdrop-grayscale-[0.4] relative"
+          >
+            <span className="absolute top-16 left-4 rounded border border-slate-500/60 bg-[#060d18]/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-200">
+              Pre-Event Baseline (No Flood Mask)
+            </span>
+          </div>
+          <div className="flex-1 relative">
+            <span className="absolute top-16 right-14 rounded border border-blue-500/60 bg-[#060d18]/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blue-200">
+              Post-Event Flood Extent
+            </span>
+          </div>
+          <div className="pointer-events-auto absolute bottom-12 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded border border-[#1d3250] bg-[#0b1526]/95 px-3 py-1.5 text-[11px] shadow-xl">
+            <span className="text-slate-300">Swipe Compare:</span>
+            <input
+              type="range"
+              min={10}
+              max={90}
+              value={splitPct}
+              onChange={(e) => setSplitPct(Number(e.target.value))}
+              aria-label="Before and after comparison swipe"
+              className="w-36 accent-cyan-400"
+            />
+            <span className="font-mono text-cyan-300">{splitPct}%</span>
+          </div>
+        </div>
+      )}
+
       {mapError && (
         <div className="absolute inset-0 flex items-center justify-center bg-[#060d18]/90 p-6 text-center text-xs text-slate-300">
           <div>
@@ -241,7 +404,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
       )}
 
       {/* Top-Left Map Controls */}
-      <div className="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5">
+      <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={() => setLayerDrawerOpen((v) => !v)}
@@ -317,7 +480,90 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
             Zoom Incident
           </button>
         )}
+
+        {allowAoiDraw && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setDraftPoints([]);
+                setDrawMode(drawMode === 'rectangle' ? 'none' : 'rectangle');
+              }}
+              className={`flex items-center gap-1 rounded border px-2 py-1.5 text-xs shadow-md ${
+                drawMode === 'rectangle'
+                  ? 'border-cyan-400 bg-cyan-950/80 text-cyan-200'
+                  : 'border-[#1d3250] bg-[#0b1526]/90 text-slate-200 hover:border-cyan-500/50'
+              }`}
+            >
+              <Square className="h-3.5 w-3.5 text-cyan-400" />
+              Draw Box AOI
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDraftPoints([]);
+                setDrawMode(drawMode === 'polygon' ? 'none' : 'polygon');
+              }}
+              className={`flex items-center gap-1 rounded border px-2 py-1.5 text-xs shadow-md ${
+                drawMode === 'polygon'
+                  ? 'border-cyan-400 bg-cyan-950/80 text-cyan-200'
+                  : 'border-[#1d3250] bg-[#0b1526]/90 text-slate-200 hover:border-cyan-500/50'
+              }`}
+            >
+              <PenTool className="h-3.5 w-3.5 text-cyan-400" />
+              Draw Polygon AOI
+            </button>
+          </>
+        )}
+
+        {allowCompare && (
+          <button
+            type="button"
+            onClick={() => setCompareMode((c) => !c)}
+            aria-pressed={compareMode}
+            className={`flex items-center gap-1 rounded border px-2 py-1.5 text-xs shadow-md ${
+              compareMode
+                ? 'border-cyan-400 bg-cyan-950/80 text-cyan-200'
+                : 'border-[#1d3250] bg-[#0b1526]/90 text-slate-200 hover:border-cyan-500/50'
+            }`}
+          >
+            <SplitSquareHorizontal className="h-3.5 w-3.5 text-cyan-400" />
+            Before/After
+          </button>
+        )}
       </div>
+
+      {/* AOI Drawing Instructions Bar */}
+      {drawMode !== 'none' && (
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded border border-cyan-400/60 bg-[#0b1526]/95 px-3 py-1.5 text-xs text-cyan-100 shadow-xl">
+          <span>
+            {drawMode === 'rectangle'
+              ? draftPoints.length === 0
+                ? 'Click first corner of AOI box on map'
+                : 'Click opposite corner to finish AOI box'
+              : `Click polygon vertices (${draftPoints.length} placed)`}
+          </span>
+          {drawMode === 'polygon' && draftPoints.length >= 3 && (
+            <button
+              type="button"
+              onClick={handleFinishPolygon}
+              className="flex items-center gap-1 rounded bg-cyan-600 px-2 py-0.5 text-[11px] font-medium text-white"
+            >
+              <Check className="h-3 w-3" /> Save AOI
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setDraftPoints([]);
+              setDrawMode('none');
+            }}
+            className="flex items-center gap-1 rounded border border-[#1d3250] px-2 py-0.5 text-[11px] text-slate-300"
+          >
+            <X className="h-3 w-3" /> Cancel
+          </button>
+        </div>
+      )}
 
       {/* Terrain unavailable honest notice */}
       {terrainEnabled && !mapConfig?.terrain.enabled && (
@@ -328,7 +574,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
 
       {/* Layer Drawer */}
       {layerDrawerOpen && (
-        <div className="absolute top-14 left-3 z-10 w-72 shadow-xl">
+        <div className="absolute top-14 left-3 z-20 w-72 shadow-xl">
           <LayerPanel
             visibleLayers={visibleLayers}
             layerCounts={layerCounts}

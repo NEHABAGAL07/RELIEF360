@@ -143,3 +143,43 @@ class GeoJSONFeatureCollection(BaseModel):
     status: str
     source_attribution: str
     features: List[Dict[str, Any]]
+
+
+class AoiCreate(BaseModel):
+    name: str = Field(..., min_length=2, max_length=255)
+    geometry: Dict[str, Any]
+
+
+class AoiOut(BaseModel):
+    id: str
+    incident_id: str
+    name: str
+    geometry: Dict[str, Any]
+    area_km2: float
+    source_data: str
+    is_demo: bool
+    created_at: datetime
+
+
+class TimelineEventOut(BaseModel):
+    id: str
+    kind: str  # scene | job | field_report | alert | audit
+    title: str
+    subtitle: Optional[str] = None
+    timestamp: datetime
+    status: str
+    is_demo: bool = False
+
+
+class NotificationOut(BaseModel):
+    id: str
+    incident_id: Optional[str] = None
+    target_role: str
+    severity: str
+    title: str
+    message: str
+    is_read: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+

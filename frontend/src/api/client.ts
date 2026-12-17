@@ -1,4 +1,6 @@
 import type {
+  AppNotification,
+  AoiRecord,
   DataAvailability,
   FeatureDetail,
   GeoJSONLayerResponse,
@@ -6,6 +8,7 @@ import type {
   Incident,
   IncidentSummaryStats,
   MapConfig,
+  TimelineEvent,
 } from '../types/resqx';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
@@ -56,4 +59,17 @@ export const apiClient = {
     ),
   getFeatureDetail: (id: string, featureType: string, featureId: string) =>
     requestJson<FeatureDetail>(`/api/incidents/${id}/features/${featureType}/${featureId}`),
+  listAois: (id: string) => requestJson<AoiRecord[]>(`/api/incidents/${id}/aois`),
+  createAoi: (id: string, name: string, geometry: unknown) =>
+    requestJson<AoiRecord>(`/api/incidents/${id}/aois`, {
+      method: 'POST',
+      body: JSON.stringify({ name, geometry }),
+    }),
+  getTimeline: (id: string) => requestJson<TimelineEvent[]>(`/api/incidents/${id}/timeline`),
+  getNotifications: (id: string) =>
+    requestJson<AppNotification[]>(`/api/incidents/${id}/notifications`),
+  markNotificationRead: (notificationId: string) =>
+    requestJson<AppNotification>(`/api/incidents/notifications/${notificationId}/read`, {
+      method: 'POST',
+    }),
 };

@@ -13,6 +13,7 @@ import { useIncident } from '../context/IncidentContext';
 import { FeatureDetailPanel } from '../components/FeatureDetailPanel';
 import { ResqxMap } from '../components/ResqxMap';
 import { EmptyOrUnavailableState, ProvenanceBadge } from '../components/StatusBadges';
+import { TimelineStrip } from '../components/TimelineStrip';
 
 export const CommandCenterPage: React.FC = () => {
   const {
@@ -251,6 +252,9 @@ export const CommandCenterPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Bottom Collapsible Imagery & Operations Timeline */}
+      <TimelineStrip incidentId={activeIncident?.id} />
 
       {/* Create Incident Modal */}
       {createOpen && (

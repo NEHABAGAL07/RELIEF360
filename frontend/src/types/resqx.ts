@@ -145,3 +145,36 @@ export interface HealthResponse {
   };
   providers: Record<string, string>;
 }
+
+export interface AoiRecord {
+  id: string;
+  incident_id: string;
+  name: string;
+  geometry: Geometry;
+  area_km2: number;
+  source_data: string;
+  is_demo: boolean;
+  created_at: string;
+}
+
+export interface TimelineEvent {
+  id: string;
+  kind: 'scene' | 'job' | 'field_report' | 'alert' | 'audit';
+  title: string;
+  subtitle?: string | null;
+  timestamp: string;
+  status: string;
+  is_demo: boolean;
+}
+
+export interface AppNotification {
+  id: string;
+  incident_id?: string | null;
+  target_role: string;
+  severity: string;
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
+

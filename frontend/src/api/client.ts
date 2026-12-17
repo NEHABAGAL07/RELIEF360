@@ -1,0 +1,59 @@
+import type {
+  DataAvailability,
+  FeatureDetail,
+  GeoJSONLayerResponse,
+  HealthResponse,
+  Incident,
+  IncidentSummaryStats,
+  MapConfig,
+} from '../types/resqx';
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers || {}),
+    },
+    ...init,
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(text || `HTTP ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const apiClient = {
+  getHealth: () => requestJson<HealthResponse>('/api/health'),
+  getMapConfig: () => requestJson<MapConfig>('/api/map/config'),
+  listIncidents: (params?: Record<string, string | number | undefined>) => {
+    const qs = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== '') qs.set(k, String(v));
+      });
+    }
+    const query = qs.toString();
+    return requestJson<{ items: Incident[]; total: number; page: number; page_size: number }>(
+      `/api/incidents${query ? `?${query}` : ''}`
+    );
+  },
+  getIncident: (id: string) => requestJson<Incident>(`/api/incidents/${id}`),
+  createIncident: (payload: Record<string, unknown>) =>
+    requestJson<Incident>('/api/incidents', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getIncidentSummary: (id: string) =>
+    requestJson<IncidentSummaryStats>(`/api/incidents/${id}/summary`),
+  getDataAvailability: (id: string) =>
+    requestJson<DataAvailability>(`/api/incidents/${id}/data-availability`),
+  getLayer: (id: string, layer: string, bbox?: string) =>
+    requestJson<GeoJSONLayerResponse>(
+      `/api/incidents/${id}/layers/${layer}${bbox ? `?bbox=${encodeURIComponent(bbox)}` : ''}`
+    ),
+  getFeatureDetail: (id: string, featureType: string, featureId: string) =>
+    requestJson<FeatureDetail>(`/api/incidents/${id}/features/${featureType}/${featureId}`),
+};

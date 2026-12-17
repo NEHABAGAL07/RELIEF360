@@ -1,0 +1,32 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+:root {
+  --resqx-bg: #060d18;
+  --resqx-panel: #0b1526;
+  --resqx-surface: #101e34;
+  --resqx-border: #1d3250;
+  --resqx-accent: #06b6d4;
+  --resqx-flood: #2563eb;
+  --resqx-flood-light: #38bdf8;
+  --resqx-critical: #ef4444;
+  --resqx-warning: #f59e0b;
+  --resqx-verified: #22c55e;
+  --resqx-demo: #c084fc;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #1e3a5f #060d18;
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(6, 13, 24, 0.88) !important;
+  color: #cbd5e1 !important;
+  font-size: 11px !important;
+  border-top-left-radius: 4px;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: #38bdf8 !important;
+}

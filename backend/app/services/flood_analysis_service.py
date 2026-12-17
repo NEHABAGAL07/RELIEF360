@@ -17,6 +17,7 @@ from app.models.geospatial import (
 )
 from app.models.incident import DisasterIncident, new_id
 from app.repositories import GeospatialRepository, is_postgresql_session, transactional
+from app.services.cache_service import invalidate_dashboard_cache
 from app.services.geometry_utils import compute_geodesic_area_km2, validate_polygon_geojson
 from app.services.incident_service import record_audit
 from app.services.population_exposure_service import (
@@ -283,6 +284,7 @@ def store_flood_geojson_result(
         db.flush()
         compute_exposure_intersections(db, incident_id, actor_role=actor_role, auto_commit=False)
 
+    invalidate_dashboard_cache()
     db.refresh(fres)
     return fres
 

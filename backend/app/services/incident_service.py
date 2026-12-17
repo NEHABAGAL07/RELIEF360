@@ -45,6 +45,7 @@ from app.schemas.incident import (
     TimelineEventOut,
 )
 from app.repositories import GeospatialRepository, IncidentRepository, transactional
+from app.services.cache_service import invalidate_dashboard_cache
 from app.services.geometry_utils import (
     compute_geodesic_area_km2,
     geom_to_bbox,
@@ -187,6 +188,7 @@ def create_incident(db: Session, payload: IncidentCreate, actor_role: str = "ope
         details={"name": inc.name, "mode": inc.mode, "is_demo": is_demo},
     )
     db.commit()
+    invalidate_dashboard_cache()
     db.refresh(inc)
     out = serialize_incident(inc)
     ws_hub.emit_sync(
@@ -267,6 +269,7 @@ def update_incident(
         )
 
     db.commit()
+    invalidate_dashboard_cache()
     db.refresh(inc)
     out = serialize_incident(inc)
     ws_hub.emit_sync(
@@ -303,6 +306,7 @@ def delete_incident(
         details={"deleted_incident_id": incident_id, "name": name},
     )
     db.commit()
+    invalidate_dashboard_cache()
     ws_hub.emit_sync("incident_deleted", {"id": incident_id, "name": name})
     return True
 

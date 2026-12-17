@@ -8,6 +8,7 @@ from app.models.geospatial import InfrastructureAsset, RoadSegment, Settlement
 from app.models.incident import AppNotification, DisasterIncident, new_id
 from app.models.operations import FieldReport, RescueMission
 from app.repositories import GeospatialRepository, OperationsRepository, transactional
+from app.services.cache_service import invalidate_dashboard_cache
 from app.services.connectivity_service import recompute_connectivity
 from app.services.geometry_utils import geom_to_centroid_lonlat
 from app.services.incident_service import record_audit
@@ -175,6 +176,7 @@ def submit_field_report_and_reroute(
             },
         )
 
+    invalidate_dashboard_cache()
     ws_hub.emit_sync(
         "field_report_created",
         {

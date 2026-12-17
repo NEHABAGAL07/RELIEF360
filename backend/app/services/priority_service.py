@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.geospatial import InfrastructureAsset, PopulationExposure, RoadSegment, Settlement, VulnerabilityAssessment
 from app.models.incident import DisasterIncident, new_id
 from app.models.operations import FieldReport, NewsItem, OfficialAlert, PriorityAssessment
+from app.repositories import DashboardRepository, is_postgresql_session
+from app.services.cache_service import dashboard_cache, invalidate_dashboard_cache
 from app.services.geometry_utils import geom_to_bbox, geom_to_centroid_lonlat
 
 DEFAULT_WEIGHTS = {
@@ -96,6 +98,7 @@ def compute_priority_scores(
         out.append({**item, "rank": idx, "is_demo": inc.is_demo})
 
     db.commit()
+    invalidate_dashboard_cache()
     return out
 
 
@@ -155,13 +158,33 @@ def compute_national_intelligence(
     db: Session,
     include_demo: bool = True,
     incident_id: Optional[str] = None,
+    use_cache: bool = True,
 ) -> Dict[str, Any]:
     """
     Deterministic multi-signal national disaster intelligence aggregator.
     Reuses PriorityAssessment scores, settlement isolation, blocked infrastructure,
     terrain susceptibility, official alerts, and unverified media signals while
-    strictly separating epistemic classes.
+    strictly separating epistemic classes. Uses PostgreSQL GROUP BY / DISTINCT ON
+    aggregations and bounded TTL caching when backed by PostgreSQL.
     """
+    pg_mode = is_postgresql_session(db)
+    cache_key = f"dashboard:intelligence:{int(include_demo)}:{incident_id or '*'}"
+    return dashboard_cache.get_or_compute(
+        cache_key,
+        ttl_seconds=15.0,
+        use_cache=bool(use_cache and pg_mode),
+        compute_fn=lambda: _compute_national_intelligence_uncached(
+            db, include_demo=include_demo, incident_id=incident_id, pg_mode=pg_mode
+        ),
+    )
+
+
+def _compute_national_intelligence_uncached(
+    db: Session,
+    include_demo: bool = True,
+    incident_id: Optional[str] = None,
+    pg_mode: bool = False,
+) -> Dict[str, Any]:
     now = datetime.now(timezone.utc)
     inc_stmt = (
         select(DisasterIncident)
@@ -240,26 +263,36 @@ def compute_national_intelligence(
     pop_by_inc: Dict[str, PopulationExposure] = {}
 
     if target_ids:
-        for rd in db.execute(select(RoadSegment).where(RoadSegment.incident_id.in_(target_ids))).scalars().all():
-            if rd.operational_status in ("blocked", "destroyed"):
-                roads_by_inc[rd.incident_id] = roads_by_inc.get(rd.incident_id, 0) + 1
-        for ast in db.execute(
-            select(InfrastructureAsset).where(
-                InfrastructureAsset.incident_id.in_(target_ids),
-                InfrastructureAsset.asset_type == "bridge",
-                InfrastructureAsset.operational_status.in_(["blocked", "destroyed"]),
-            )
-        ).scalars().all():
-            bridges_by_inc[ast.incident_id] = bridges_by_inc.get(ast.incident_id, 0) + 1
-        for fr in db.execute(select(FieldReport).where(FieldReport.incident_id.in_(target_ids))).scalars().all():
-            reports_by_inc[fr.incident_id] = reports_by_inc.get(fr.incident_id, 0) + 1
-        for pop in db.execute(
-            select(PopulationExposure)
-            .where(PopulationExposure.incident_id.in_(target_ids))
-            .order_by(desc(PopulationExposure.processing_timestamp))
-        ).scalars().all():
-            if pop.incident_id not in pop_by_inc:
+        if pg_mode:
+            dash_repo = DashboardRepository(db)
+            blockers = dash_repo.get_incident_blocker_counts(target_ids)
+            for inc_id, b in blockers.items():
+                roads_by_inc[inc_id] = b["blocked_roads"]
+                bridges_by_inc[inc_id] = b["blocked_bridges"]
+                reports_by_inc[inc_id] = b["field_reports"]
+            for pop in dash_repo.get_latest_population_per_incident(target_ids):
                 pop_by_inc[pop.incident_id] = pop
+        else:
+            for rd in db.execute(select(RoadSegment).where(RoadSegment.incident_id.in_(target_ids))).scalars().all():
+                if rd.operational_status in ("blocked", "destroyed"):
+                    roads_by_inc[rd.incident_id] = roads_by_inc.get(rd.incident_id, 0) + 1
+            for ast in db.execute(
+                select(InfrastructureAsset).where(
+                    InfrastructureAsset.incident_id.in_(target_ids),
+                    InfrastructureAsset.asset_type == "bridge",
+                    InfrastructureAsset.operational_status.in_(["blocked", "destroyed"]),
+                )
+            ).scalars().all():
+                bridges_by_inc[ast.incident_id] = bridges_by_inc.get(ast.incident_id, 0) + 1
+            for fr in db.execute(select(FieldReport).where(FieldReport.incident_id.in_(target_ids))).scalars().all():
+                reports_by_inc[fr.incident_id] = reports_by_inc.get(fr.incident_id, 0) + 1
+            for pop in db.execute(
+                select(PopulationExposure)
+                .where(PopulationExposure.incident_id.in_(target_ids))
+                .order_by(desc(PopulationExposure.processing_timestamp))
+            ).scalars().all():
+                if pop.incident_id not in pop_by_inc:
+                    pop_by_inc[pop.incident_id] = pop
 
     for inc in incidents:
         sev_key = (inc.severity or "moderate").lower()

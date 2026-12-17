@@ -34,6 +34,8 @@ from app.models.operations import (
     SituationReport,
 )
 from app.services import priority_service, resource_service
+from app.repositories import DashboardRepository, is_postgresql_session
+from app.services.cache_service import dashboard_cache
 from app.services.geometry_utils import geom_to_bbox, geom_to_centroid_lonlat, geom_to_geojson
 from app.services.incident_service import record_audit
 
@@ -122,6 +124,38 @@ def get_national_overview(
     db: Session,
     include_demo: bool = True,
     incident_id: Optional[str] = None,
+    use_cache: bool = True,
+) -> Dict[str, Any]:
+    pg_mode = is_postgresql_session(db)
+    cache_key = f"dashboard:overview:{int(include_demo)}:{incident_id or '*'}"
+    return dashboard_cache.get_or_compute(
+        cache_key,
+        ttl_seconds=15.0,
+        use_cache=bool(use_cache and pg_mode),
+        compute_fn=lambda: _get_national_overview_uncached(
+            db, include_demo=include_demo, incident_id=incident_id, pg_mode=pg_mode
+        ),
+    )
+
+
+def _format_bucket_trend(recent: int, prev: int) -> Tuple[str, str]:
+    if prev == 0 and recent == 0:
+        return "No prior 24h baseline", "unavailable"
+    if prev == 0:
+        return f"+{recent} in last 24h", "up"
+    delta = recent - prev
+    if delta > 0:
+        return f"+{delta} vs prior 24h", "up"
+    if delta < 0:
+        return f"{delta} vs prior 24h", "down"
+    return "Unchanged vs prior 24h", "neutral"
+
+
+def _get_national_overview_uncached(
+    db: Session,
+    include_demo: bool = True,
+    incident_id: Optional[str] = None,
+    pg_mode: bool = False,
 ) -> Dict[str, Any]:
     now = datetime.now(timezone.utc)
     all_inc_stmt = select(DisasterIncident)
@@ -149,28 +183,38 @@ def get_national_overview(
         else:
             severity_breakdown["unknown"] += 1
 
-    # Population exposure (latest record per active incident; never fabricated)
+    # Population exposure (latest record per active incident via DISTINCT ON on PostgreSQL)
     pop_total: Optional[int] = None
     pop_completed_count = 0
     pop_timestamps: List[Optional[datetime]] = []
     pop_is_demo = False
+    dash_repo = DashboardRepository(db) if pg_mode else None
     if active_ids:
-        pop_rows = db.execute(
-            select(PopulationExposure)
-            .where(PopulationExposure.incident_id.in_(active_ids))
-            .order_by(desc(PopulationExposure.processing_timestamp))
-        ).scalars().all()
-        seen_inc = set()
-        for row in pop_rows:
-            if row.incident_id in seen_inc:
-                continue
-            seen_inc.add(row.incident_id)
-            pop_timestamps.append(row.processing_timestamp)
-            if row.status == "completed" and row.total_exposed is not None:
-                pop_total = (pop_total or 0) + int(row.total_exposed)
-                pop_completed_count += 1
-                if row.is_demo:
-                    pop_is_demo = True
+        if dash_repo is not None:
+            for row in dash_repo.get_latest_population_per_incident(active_ids):
+                pop_timestamps.append(row.processing_timestamp)
+                if row.status == "completed" and row.total_exposed is not None:
+                    pop_total = (pop_total or 0) + int(row.total_exposed)
+                    pop_completed_count += 1
+                    if row.is_demo:
+                        pop_is_demo = True
+        else:
+            pop_rows = db.execute(
+                select(PopulationExposure)
+                .where(PopulationExposure.incident_id.in_(active_ids))
+                .order_by(desc(PopulationExposure.processing_timestamp))
+            ).scalars().all()
+            seen_inc = set()
+            for row in pop_rows:
+                if row.incident_id in seen_inc:
+                    continue
+                seen_inc.add(row.incident_id)
+                pop_timestamps.append(row.processing_timestamp)
+                if row.status == "completed" and row.total_exposed is not None:
+                    pop_total = (pop_total or 0) + int(row.total_exposed)
+                    pop_completed_count += 1
+                    if row.is_demo:
+                        pop_is_demo = True
 
     # Alerts (official alerts + critical notifications + critical active incidents)
     demo_ids: List[str] = []
@@ -203,31 +247,73 @@ def get_national_overview(
         + len(crit_incidents)
     )
 
-    # Rescue teams
-    team_stmt = select(RescueTeam)
-    if active_ids:
-        team_stmt = team_stmt.where(RescueTeam.incident_id.in_(active_ids))
-    elif incident_id:
-        team_stmt = team_stmt.where(RescueTeam.incident_id == incident_id)
-    if not include_demo:
-        team_stmt = team_stmt.where(RescueTeam.is_demo.is_(False))
-    teams = db.execute(team_stmt).scalars().all() if (active_ids or not incident_id) else []
-    active_teams = [t for t in teams if t.status in ("available", "deployed", "active")]
-    deployed_teams = [t for t in teams if t.status == "deployed"]
+    # Rescue teams & Hospitals/Shelters (SQL conditional aggregations on PostgreSQL)
+    if dash_repo is not None:
+        team_stats = dash_repo.get_team_overview_counts(
+            active_ids=active_ids, incident_id=incident_id, include_demo=include_demo, now=now
+        )
+        fac_stats = dash_repo.get_facility_overview_counts(
+            active_ids=active_ids, incident_id=incident_id, include_demo=include_demo
+        )
+        team_total = team_stats["total"]
+        active_team_cnt = team_stats["active"]
+        deployed_team_cnt = team_stats["deployed"]
+        avail_team_cnt = team_stats["available"]
+        team_has_demo = team_stats["has_demo"]
+        team_last_upd = _to_utc(team_stats["last_updated"]) or now
+        team_trend, team_dir = _format_bucket_trend(team_stats["recent_24h"], team_stats["prev_24h"])
 
-    # Hospitals & Shelters
-    asset_stmt = select(InfrastructureAsset).where(InfrastructureAsset.asset_type.in_(["hospital", "shelter"]))
-    if active_ids:
-        asset_stmt = asset_stmt.where(InfrastructureAsset.incident_id.in_(active_ids))
-    elif incident_id:
-        asset_stmt = asset_stmt.where(InfrastructureAsset.incident_id == incident_id)
-    if not include_demo:
-        asset_stmt = asset_stmt.where(InfrastructureAsset.is_demo.is_(False))
-    fac_rows = db.execute(asset_stmt).scalars().all() if (active_ids or not incident_id) else []
-    hospitals = [f for f in fac_rows if f.asset_type == "hospital"]
-    shelters = [f for f in fac_rows if f.asset_type == "shelter"]
-    operational_hospitals = [h for h in hospitals if h.operational_status not in ("blocked", "destroyed")]
-    active_shelters = [s for s in shelters if s.operational_status not in ("blocked", "destroyed")]
+        hosp_total = fac_stats["hospital"]["total"]
+        hosp_op = fac_stats["hospital"]["operational"]
+        hosp_open = fac_stats["hospital"]["confirmed_open"]
+        hosp_has_demo = fac_stats["hospital"]["has_demo"]
+        hosp_last_upd = _to_utc(fac_stats["hospital"]["last_updated"]) or now
+
+        shl_total = fac_stats["shelter"]["total"]
+        shl_active = fac_stats["shelter"]["operational"]
+        shl_has_demo = fac_stats["shelter"]["has_demo"]
+        shl_last_upd = _to_utc(fac_stats["shelter"]["last_updated"]) or now
+    else:
+        team_stmt = select(RescueTeam)
+        if active_ids:
+            team_stmt = team_stmt.where(RescueTeam.incident_id.in_(active_ids))
+        elif incident_id:
+            team_stmt = team_stmt.where(RescueTeam.incident_id == incident_id)
+        if not include_demo:
+            team_stmt = team_stmt.where(RescueTeam.is_demo.is_(False))
+        teams = db.execute(team_stmt).scalars().all() if (active_ids or not incident_id) else []
+        active_teams = [t for t in teams if t.status in ("available", "deployed", "active")]
+        deployed_teams = [t for t in teams if t.status == "deployed"]
+        team_total = len(teams)
+        active_team_cnt = len(active_teams)
+        deployed_team_cnt = len(deployed_teams)
+        avail_team_cnt = sum(1 for t in teams if t.status == "available")
+        team_has_demo = any(t.is_demo for t in teams)
+        team_last_upd = max((_to_utc(t.updated_at) for t in teams), default=now)
+        team_trend, team_dir = _compute_24h_trend([t.updated_at for t in teams], now)
+
+        asset_stmt = select(InfrastructureAsset).where(InfrastructureAsset.asset_type.in_(["hospital", "shelter"]))
+        if active_ids:
+            asset_stmt = asset_stmt.where(InfrastructureAsset.incident_id.in_(active_ids))
+        elif incident_id:
+            asset_stmt = asset_stmt.where(InfrastructureAsset.incident_id == incident_id)
+        if not include_demo:
+            asset_stmt = asset_stmt.where(InfrastructureAsset.is_demo.is_(False))
+        fac_rows = db.execute(asset_stmt).scalars().all() if (active_ids or not incident_id) else []
+        hospitals = [f for f in fac_rows if f.asset_type == "hospital"]
+        shelters = [f for f in fac_rows if f.asset_type == "shelter"]
+        operational_hospitals = [h for h in hospitals if h.operational_status not in ("blocked", "destroyed")]
+        active_shelters = [s for s in shelters if s.operational_status not in ("blocked", "destroyed")]
+        hosp_total = len(hospitals)
+        hosp_op = len(operational_hospitals)
+        hosp_open = sum(1 for h in hospitals if h.operational_status == "open")
+        hosp_has_demo = any(h.is_demo for h in hospitals)
+        hosp_last_upd = max((_to_utc(h.created_at) for h in hospitals), default=now)
+
+        shl_total = len(shelters)
+        shl_active = len(active_shelters)
+        shl_has_demo = any(s.is_demo for s in shelters)
+        shl_last_upd = max((_to_utc(s.created_at) for s in shelters), default=now)
 
     # Latest satellite observation (honest timestamp + demo marking)
     scene_stmt = select(SatelliteScene).order_by(desc(SatelliteScene.acquisition_time))
@@ -266,7 +352,6 @@ def get_national_overview(
         [a.issued_at or a.retrieved_at for a in official_alerts] + [n.created_at for n in crit_notifs],
         now,
     )
-    team_trend, team_dir = _compute_24h_trend([t.updated_at for t in teams], now)
 
     kpis = [
         {
@@ -339,82 +424,82 @@ def get_national_overview(
         {
             "id": "active_rescue_teams",
             "label": "Active Rescue Teams",
-            "value": len(active_teams) if teams else None,
-            "display_value": str(len(active_teams)) if teams else "N/A",
-            "unit": "teams" if teams else None,
+            "value": active_team_cnt if team_total else None,
+            "display_value": str(active_team_cnt) if team_total else "N/A",
+            "unit": "teams" if team_total else None,
             "description": (
-                f"{len(deployed_teams)} deployed · {len(active_teams) - len(deployed_teams)} standby "
-                f"(of {len(teams)} registered)"
-                if teams
+                f"{deployed_team_cnt} deployed · {active_team_cnt - deployed_team_cnt} standby "
+                f"(of {team_total} registered)"
+                if team_total
                 else "No rescue teams registered for current scope"
             ),
             "trend": team_trend,
             "trend_direction": team_dir,
-            "severity": "normal" if active_teams else "unavailable",
-            "status": "available" if teams else "unavailable",
-            "is_demo": any(t.is_demo for t in teams),
+            "severity": "normal" if active_team_cnt else "unavailable",
+            "status": "available" if team_total else "unavailable",
+            "is_demo": team_has_demo,
             "detail_route": "/rescue",
             "breakdown": {
-                "total": len(teams),
-                "deployed": len(deployed_teams),
-                "available": sum(1 for t in teams if t.status == "available"),
+                "total": team_total,
+                "deployed": deployed_team_cnt,
+                "available": avail_team_cnt,
             },
-            "last_updated": max((_to_utc(t.updated_at) for t in teams), default=now),
+            "last_updated": team_last_upd,
         },
         {
             "id": "operational_hospitals",
             "label": "Operational Hospitals",
-            "value": len(operational_hospitals) if hospitals else None,
-            "display_value": str(len(operational_hospitals)) if hospitals else "N/A",
-            "unit": "hospitals" if hospitals else None,
+            "value": hosp_op if hosp_total else None,
+            "display_value": str(hosp_op) if hosp_total else "N/A",
+            "unit": "hospitals" if hosp_total else None,
             "description": (
-                f"{sum(1 for h in hospitals if h.operational_status == 'open')} confirmed open · "
-                f"{len(hospitals) - len(operational_hospitals)} unavailable (of {len(hospitals)})"
-                if hospitals
+                f"{hosp_open} confirmed open · "
+                f"{hosp_total - hosp_op} unavailable (of {hosp_total})"
+                if hosp_total
                 else "No hospital records loaded (run OSM ingest on Impact page)"
             ),
-            "trend": f"{len(hospitals)} mapped" if hospitals else "No baseline",
-            "trend_direction": "neutral" if hospitals else "unavailable",
+            "trend": f"{hosp_total} mapped" if hosp_total else "No baseline",
+            "trend_direction": "neutral" if hosp_total else "unavailable",
             "severity": (
                 "high"
-                if hospitals and len(operational_hospitals) < len(hospitals)
+                if hosp_total and hosp_op < hosp_total
                 else "normal"
-                if hospitals
+                if hosp_total
                 else "unavailable"
             ),
-            "status": "available" if hospitals else "unavailable",
-            "is_demo": any(h.is_demo for h in hospitals),
+            "status": "available" if hosp_total else "unavailable",
+            "is_demo": hosp_has_demo,
             "detail_route": "/impact",
             "breakdown": {
-                "total": len(hospitals),
-                "operational": len(operational_hospitals),
-                "unavailable": len(hospitals) - len(operational_hospitals),
+                "total": hosp_total,
+                "operational": hosp_op,
+                "unavailable": hosp_total - hosp_op,
             },
-            "last_updated": max((_to_utc(h.created_at) for h in hospitals), default=now),
+            "last_updated": hosp_last_upd,
         },
         {
             "id": "active_relief_shelters",
             "label": "Active Relief Shelters",
-            "value": len(active_shelters) if shelters else None,
-            "display_value": str(len(active_shelters)) if shelters else "N/A",
-            "unit": "shelters" if shelters else None,
+            "value": shl_active if shl_total else None,
+            "display_value": str(shl_active) if shl_total else "N/A",
+            "unit": "shelters" if shl_total else None,
             "description": (
-                f"{len(active_shelters)} active of {len(shelters)} mapped shelter facilities"
-                if shelters
+                f"{shl_active} active of {shl_total} mapped shelter facilities"
+                if shl_total
                 else "No relief shelter records loaded in database"
             ),
-            "trend": f"{len(shelters)} mapped" if shelters else "No baseline",
-            "trend_direction": "neutral" if shelters else "unavailable",
-            "severity": "normal" if active_shelters else "unavailable",
-            "status": "available" if shelters else "unavailable",
-            "is_demo": any(s.is_demo for s in shelters),
+            "trend": f"{shl_total} mapped" if shl_total else "No baseline",
+            "trend_direction": "neutral" if shl_total else "unavailable",
+            "severity": "normal" if shl_active else "unavailable",
+            "status": "available" if shl_total else "unavailable",
+            "is_demo": shl_has_demo,
             "detail_route": "/rescue",
             "breakdown": {
-                "total": len(shelters),
-                "active": len(active_shelters),
-                "unavailable": len(shelters) - len(active_shelters),
+                "total": shl_total,
+                "active": shl_active,
+                "unavailable": shl_total - shl_active,
             },
-            "last_updated": max((_to_utc(s.created_at) for s in shelters), default=now),
+            "last_updated": shl_last_upd,
         },
     ]
 
@@ -441,11 +526,35 @@ def get_national_map_layers(
     severity: Optional[str] = None,
     state: Optional[str] = None,
     q: Optional[str] = None,
+    use_cache: bool = True,
 ) -> Dict[str, Any]:
     """
     Build unified GeoJSON FeatureCollections for the National Live Disaster Map.
-    Avoids N+1 calls on the frontend and strictly outputs real PostGIS geometries.
+    Uses bounded TTL caching and PostGIS server-side ST_AsGeoJSON simplification on PostgreSQL.
     """
+    pg_mode = is_postgresql_session(db)
+    cache_key = (
+        f"dashboard:map:{int(include_demo)}:{hazard or '*'}:{severity or '*'}:{state or '*'}:{q or '*'}"
+    )
+    return dashboard_cache.get_or_compute(
+        cache_key,
+        ttl_seconds=20.0,
+        use_cache=bool(use_cache and pg_mode),
+        compute_fn=lambda: _get_national_map_layers_uncached(
+            db, include_demo=include_demo, hazard=hazard, severity=severity, state=state, q=q, pg_mode=pg_mode
+        ),
+    )
+
+
+def _get_national_map_layers_uncached(
+    db: Session,
+    include_demo: bool = True,
+    hazard: Optional[str] = None,
+    severity: Optional[str] = None,
+    state: Optional[str] = None,
+    q: Optional[str] = None,
+    pg_mode: bool = False,
+) -> Dict[str, Any]:
     now = datetime.now(timezone.utc)
     incidents = _load_scoped_incidents(db, include_demo=include_demo, active_only=False)
 
@@ -581,33 +690,38 @@ def get_national_map_layers(
                     },
                 })
 
-    # Flood Risk: FloodPolygon (non-validation) + VulnerabilityAssessment
+    # Flood Risk: FloodPolygon (server-side PostGIS ST_SimplifyPreserveTopology on PostgreSQL) + VulnerabilityAssessment
     flood_features: List[Dict[str, Any]] = []
     if inc_ids:
-        for fp in db.execute(
-            select(FloodPolygon).where(
-                FloodPolygon.incident_id.in_(inc_ids),
-                FloodPolygon.data_role != "validation_reference",
+        if pg_mode:
+            flood_features.extend(
+                DashboardRepository(db).get_map_flood_features_simplified(inc_ids)
             )
-        ).scalars().all():
-            gj = geom_to_geojson(fp.geom)
-            if gj:
-                flood_features.append({
-                    "type": "Feature",
-                    "id": fp.id,
-                    "geometry": gj,
-                    "properties": {
+        else:
+            for fp in db.execute(
+                select(FloodPolygon).where(
+                    FloodPolygon.incident_id.in_(inc_ids),
+                    FloodPolygon.data_role != "validation_reference",
+                )
+            ).scalars().all():
+                gj = geom_to_geojson(fp.geom)
+                if gj:
+                    flood_features.append({
+                        "type": "Feature",
                         "id": fp.id,
-                        "incident_id": fp.incident_id,
-                        "feature_type": "flood_polygon",
-                        "name": f"Flood Extent ({fp.severity_class or 'mapped'})",
-                        "severity_class": fp.severity_class,
-                        "area_km2": fp.area_km2,
-                        "source_data": fp.source_data,
-                        "is_demo": fp.is_demo,
-                        "data_role": fp.data_role,
-                    },
-                })
+                        "geometry": gj,
+                        "properties": {
+                            "id": fp.id,
+                            "incident_id": fp.incident_id,
+                            "feature_type": "flood_polygon",
+                            "name": f"Flood Extent ({fp.severity_class or 'mapped'})",
+                            "severity_class": fp.severity_class,
+                            "area_km2": fp.area_km2,
+                            "source_data": fp.source_data,
+                            "is_demo": fp.is_demo,
+                            "data_role": fp.data_role,
+                        },
+                    })
 
     vuln_stmt = select(VulnerabilityAssessment)
     if not include_demo:

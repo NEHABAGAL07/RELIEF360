@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.incident import AppNotification, DisasterIncident, new_id
 from app.models.operations import RescueMission, RescueTeam
 from app.repositories import OperationsRepository, transactional
+from app.services.cache_service import invalidate_dashboard_cache
 from app.services.geometry_utils import geom_to_centroid_lonlat
 from app.services.incident_service import record_audit
 from app.services.realtime_service import ws_hub
@@ -73,6 +74,7 @@ def create_team(
     db.add(t)
     record_audit(db, "team_created", "RescueTeam", t.id, incident_id, actor_role, {"name": name})
     db.commit()
+    invalidate_dashboard_cache()
     db.refresh(t)
     return _serialize_team(t)
 
@@ -203,6 +205,7 @@ def update_mission(
             )
         )
     db.commit()
+    invalidate_dashboard_cache()
     db.refresh(m)
     out = _serialize_mission(m)
     ws_hub.emit_sync("mission_status_changed", out, incident_id=incident_id)

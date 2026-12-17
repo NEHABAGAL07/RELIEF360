@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
 from app.core.database import check_database_status
+from app.services.cache_service import dashboard_cache
 
 router = APIRouter(tags=["health"])
 
@@ -54,5 +55,6 @@ def database_readiness():
             "pool_timeout": settings.db_pool_timeout,
             "pool_recycle": settings.db_pool_recycle,
         },
+        "cache": dashboard_cache.stats(),
     }
     return JSONResponse(status_code=200 if is_healthy else 503, content=payload)

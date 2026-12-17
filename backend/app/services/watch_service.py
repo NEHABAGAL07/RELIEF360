@@ -9,6 +9,7 @@ from app.models.incident import new_id
 from app.models.operations import NewsItem, OfficialAlert, ProviderSyncStatus
 from app.providers.disaster_watch import get_watch_provider_registry, make_dedup_hash
 from app.repositories import IncidentRepository, OperationsRepository, transactional
+from app.services.cache_service import invalidate_dashboard_cache
 from app.services.geometry_utils import geom_to_centroid_lonlat
 from app.services.incident_service import record_audit
 from app.services.realtime_service import ws_hub
@@ -145,6 +146,7 @@ async def sync_provider(
             )
 
     if inserted > 0:
+        invalidate_dashboard_cache()
         ws_hub.emit_sync(
             "official_alerts_synced",
             {"provider": provider_name, "inserted": inserted},

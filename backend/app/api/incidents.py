@@ -21,6 +21,7 @@ from app.schemas.incident import (
     ProcessingJobOut,
     TimelineEventOut,
 )
+from app.repositories import IncidentRepository
 from app.seeds.demo_seed import seed_demo_incident
 from app.services import incident_service
 
@@ -120,25 +121,41 @@ def trigger_demo_seed(
     return {"seeded": created, "incident_id": "inc_demo_assam_2024"}
 
 
+@router.get("/nearby")
+def find_nearby_incidents(
+    lon: float = Query(..., ge=-180, le=180),
+    lat: float = Query(..., ge=-90, le=90),
+    radius_km: float = Query(default=100.0, gt=0, le=1000.0),
+    include_demo: bool = Query(default=True),
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """PostGIS ST_DWithin + KNN proximity lookup for incidents near a WGS84 point."""
+    try:
+        rows = IncidentRepository(db).find_within_radius(
+            lon=lon,
+            lat=lat,
+            radius_m=radius_km * 1000.0,
+            include_demo=include_demo,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return [
+        {
+            "incident": incident_service.serialize_incident(item["incident"]),
+            "distance_km": item["distance_km"],
+        }
+        for item in rows
+    ]
+
+
 @router.get("/{incident_id}", response_model=IncidentOut)
 def get_incident(incident_id: str, db: Session = Depends(get_db)):
     inc = incident_service.get_incident(db, incident_id)
     if not inc:
         raise HTTPException(status_code=404, detail="Incident not found.")
     return inc
-
-
-@router.delete("/{incident_id}", status_code=status.HTTP_200_OK)
-def delete_incident(
-    incident_id: str,
-    db: Session = Depends(get_db),
-    role: UserRole = Depends(get_current_role),
-):
-    require_operator(role)
-    deleted = incident_service.delete_incident(db=db, incident_id=incident_id, actor_role=role.value)
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Incident not found.")
-    return {"deleted": True, "incident_id": incident_id}
 
 
 @router.get("/{incident_id}/summary", response_model=IncidentSummaryStats)

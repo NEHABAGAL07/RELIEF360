@@ -177,7 +177,7 @@ async def discover_and_persist_incident_scenes(
     role: UserRole = Depends(get_current_role),
 ):
     require_operator(role)
-    _validate_iso_dates(payload.start_date, payload.end_date)
+    _validate_date_range(payload.start_date, payload.end_date)
     try:
         res = await satellite_pipeline_service.discover_and_save_scenes(
             db=db,

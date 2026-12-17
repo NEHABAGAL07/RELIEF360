@@ -23,6 +23,7 @@ from app.api import (
     reports,
     satellite,
     satellite_download,
+    telemetry,
     watch,
 )
 from app.core.config import get_settings
@@ -210,6 +211,7 @@ def create_app() -> FastAPI:
     app.include_router(preparedness.router)
     app.include_router(watch.router)
     app.include_router(copilot.router)
+    app.include_router(telemetry.router)
 
     return app
 

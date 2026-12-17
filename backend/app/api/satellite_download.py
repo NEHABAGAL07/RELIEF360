@@ -1,14 +1,15 @@
 """API endpoints for Sentinel-1 product download and preprocessing."""
 
-import asyncio
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import UserRole, get_current_role, require_operator
 from app.models.geospatial import (
+    ProcessingJob,
     SatelliteDownload,
     SatelliteDownloadStatus,
     SatelliteScene,
@@ -69,17 +70,19 @@ async def start_sentinel1_download(
     require_operator(role)
 
     # Check for existing download (duplicate prevention)
-    existing = db.query(SatelliteDownload).filter(
-        SatelliteDownload.product_id == request.product_id,
-        SatelliteDownload.status.in_([
-            SatelliteDownloadStatus.DISCOVERED.value,
-            SatelliteDownloadStatus.PENDING.value,
-            SatelliteDownloadStatus.DOWNLOADING.value,
-            SatelliteDownloadStatus.DOWNLOADED.value,
-            SatelliteDownloadStatus.PREPROCESSING.value,
-            SatelliteDownloadStatus.PROCESSED.value,
-        ])
-    ).first()
+    existing = db.execute(
+        select(SatelliteDownload).where(
+            SatelliteDownload.product_id == request.product_id,
+            SatelliteDownload.status.in_([
+                SatelliteDownloadStatus.DISCOVERED.value,
+                SatelliteDownloadStatus.PENDING.value,
+                SatelliteDownloadStatus.DOWNLOADING.value,
+                SatelliteDownloadStatus.DOWNLOADED.value,
+                SatelliteDownloadStatus.PREPROCESSING.value,
+                SatelliteDownloadStatus.PROCESSED.value,
+            ]),
+        )
+    ).scalars().first()
 
     if existing:
         return SatelliteDownloadResponse(
@@ -188,14 +191,15 @@ async def list_downloads(
     """List Sentinel-1 downloads with optional filters."""
     require_operator(role)
 
-    query = db.query(SatelliteDownload)
-
+    stmt = select(SatelliteDownload)
     if incident_id:
-        query = query.filter(SatelliteDownload.incident_id == incident_id)
+        stmt = stmt.where(SatelliteDownload.incident_id == incident_id)
     if status:
-        query = query.filter(SatelliteDownload.status == status)
+        stmt = stmt.where(SatelliteDownload.status == status)
 
-    downloads = query.order_by(SatelliteDownload.created_at.desc()).offset(offset).limit(limit).all()
+    downloads = db.execute(
+        stmt.order_by(desc(SatelliteDownload.created_at)).offset(offset).limit(limit)
+    ).scalars().all()
 
     return SatelliteDownloadListResponse(
         status="ok",
@@ -233,29 +237,31 @@ async def start_sentinel1_preprocessing(
     if not download.local_path or not download.local_path:
         raise HTTPException(status_code=400, detail="Download has no local file path")
 
-    # Check if already processed
-    existing_job = db.query(SatelliteScene).filter(
-        SatelliteScene.metadata_json.contains({"download_id": request.download_id})
-    ).first()
+    # Check if already processed (uses JSONB key extraction & valid SatelliteScene/ProcessingJob timestamps)
+    existing_scene = db.execute(
+        select(SatelliteScene).where(
+            SatelliteScene.metadata_json["download_id"].astext == request.download_id
+        )
+    ).scalars().first()
 
-    if existing_job and existing_job.metadata_json and existing_job.metadata_json.get("preprocessing_status") == "processed":
+    if existing_scene and existing_scene.metadata_json and existing_scene.metadata_json.get("preprocessing_status") == "processed":
+        completed_dt = getattr(existing_scene, "acquisition_time", None) or existing_scene.created_at
         return SARPreprocessingResponse(
             status="ok",
             preprocessing=SARPreprocessingOut(
-                id=existing_job.id,
+                id=existing_scene.id,
                 download_id=request.download_id,
                 status="processed",
-                output_path=existing_job.asset_url,
+                output_path=existing_scene.asset_url,
                 progress_pct=100,
-                metadata_json=existing_job.metadata_json,
-                created_at=existing_job.created_at.isoformat(),
-                completed_at=existing_job.completed_at.isoformat() if existing_job.completed_at else None,
+                metadata_json=existing_scene.metadata_json,
+                created_at=existing_scene.created_at.isoformat(),
+                completed_at=completed_dt.isoformat() if completed_dt else None,
             ),
             error="Already preprocessed",
         )
 
     # Create a processing job record for tracking
-    from app.models.geospatial import ProcessingJob
     job = ProcessingJob(
         incident_id=download.incident_id,
         job_type="sar_preprocessing",

@@ -1,15 +1,15 @@
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import UserRole, get_current_role, require_operator, require_operator_or_field_team
-from app.models.operations import ConnectivityResult, RescueRoute
+from app.repositories import OperationsRepository
 from app.services import (
     connectivity_service,
     field_report_service,
+    infrastructure_service,
     mission_service,
     priority_service,
     resource_service,
@@ -47,7 +47,30 @@ class ResourceAllocateRequest(BaseModel):
     resource_id: str
     quantity: int = Field(..., gt=0)
     target_settlement_id: Optional[str] = None
+    mission_id: Optional[str] = None
     notes: Optional[str] = None
+
+
+class ShelterStatusUpdateRequest(BaseModel):
+    capacity: Optional[int] = Field(default=None, ge=0)
+    current_occupancy: int = Field(default=0, ge=0)
+    status: str = Field(default="open", pattern="^(open|full|closed|damaged|evacuated)$")
+    water_available: Optional[bool] = None
+    medical_aid_available: Optional[bool] = None
+    power_backup: Optional[bool] = None
+    notes: Optional[str] = None
+
+
+class EvacuationCreateRequest(BaseModel):
+    people_count: int = Field(default=1, ge=1)
+    vulnerable_count: int = Field(default=0, ge=0)
+    medical_urgency: str = Field(default="medium", pattern="^(critical|high|medium|low)$")
+    settlement_id: Optional[str] = None
+    requester_name: Optional[str] = Field(default=None, max_length=128)
+    contact_info: Optional[str] = Field(default=None, max_length=128)
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lon: Optional[float] = Field(default=None, ge=-180, le=180)
+    notes: Optional[str] = Field(default=None, max_length=2000)
 
 
 class TeamCreateRequest(BaseModel):
@@ -103,11 +126,7 @@ class FieldReportUpdateRequest(BaseModel):
 
 @router.get("/connectivity")
 def get_connectivity(incident_id: str, db: Session = Depends(get_db)):
-    conn = db.execute(
-        select(ConnectivityResult)
-        .where(ConnectivityResult.incident_id == incident_id)
-        .order_by(desc(ConnectivityResult.computed_at))
-    ).scalars().first()
+    conn = OperationsRepository(db).get_latest_connectivity(incident_id)
     if not conn:
         return {"status": "not_analyzed", "incident_id": incident_id}
     return {
@@ -241,12 +260,118 @@ def allocate_resource(
             resource_id=payload.resource_id,
             quantity=payload.quantity,
             target_settlement_id=payload.target_settlement_id,
+            mission_id=payload.mission_id,
             notes=payload.notes,
             actor_role=role.value,
         )
     except ValueError as exc:
         msg = str(exc)
         raise HTTPException(status_code=404 if "not found" in msg.lower() else 400, detail=msg) from exc
+
+
+@router.get("/resources/allocations")
+def list_resource_allocations(
+    incident_id: str,
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    return resource_service.list_resource_allocations(
+        db, incident_id, status=status_filter, limit=limit
+    )
+
+
+@router.get("/shelters")
+def list_shelter_statuses(incident_id: str, db: Session = Depends(get_db)):
+    return resource_service.list_shelter_statuses(db, incident_id)
+
+
+@router.get("/shelters/nearby")
+def find_nearby_shelters(
+    incident_id: str,
+    lon: float = Query(..., ge=-180, le=180),
+    lat: float = Query(..., ge=-90, le=90),
+    radius_km: float = Query(default=25.0, gt=0, le=500.0),
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    try:
+        return infrastructure_service.find_nearby_shelters(
+            db,
+            incident_id=incident_id,
+            lon=lon,
+            lat=lat,
+            radius_m=radius_km * 1000.0,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.put("/shelters/{asset_id}/status")
+def update_shelter_status(
+    incident_id: str,
+    asset_id: str,
+    payload: ShelterStatusUpdateRequest,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator_or_field_team(role)
+    try:
+        return resource_service.upsert_shelter_status(
+            db,
+            incident_id=incident_id,
+            asset_id=asset_id,
+            capacity=payload.capacity,
+            current_occupancy=payload.current_occupancy,
+            status=payload.status,
+            water_available=payload.water_available,
+            medical_aid_available=payload.medical_aid_available,
+            power_backup=payload.power_backup,
+            notes=payload.notes,
+            actor_role=role.value,
+        )
+    except ValueError as exc:
+        _raise_http_for_value_error(exc)
+
+
+@router.get("/evacuations")
+def list_evacuation_requests(
+    incident_id: str,
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    return resource_service.list_evacuation_requests(
+        db, incident_id, status=status_filter, limit=limit
+    )
+
+
+@router.post("/evacuations", status_code=status.HTTP_201_CREATED)
+def create_evacuation_request(
+    incident_id: str,
+    payload: EvacuationCreateRequest,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator_or_field_team(role)
+    try:
+        return resource_service.create_evacuation_request(
+            db,
+            incident_id=incident_id,
+            people_count=payload.people_count,
+            vulnerable_count=payload.vulnerable_count,
+            medical_urgency=payload.medical_urgency,
+            settlement_id=payload.settlement_id,
+            requester_name=payload.requester_name,
+            contact_info=payload.contact_info,
+            lat=payload.lat,
+            lon=payload.lon,
+            notes=payload.notes,
+            actor_role=role.value,
+        )
+    except ValueError as exc:
+        _raise_http_for_value_error(exc)
 
 
 @router.get("/teams")

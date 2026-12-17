@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
 from app.core.database import check_database_status
@@ -31,3 +32,27 @@ def health_check():
             "dem": settings.dem_provider,
         },
     }
+
+
+@router.get("/api/health/db")
+def database_readiness():
+    """Dedicated database/PostGIS readiness probe returning HTTP 503 when unhealthy."""
+    settings = get_settings()
+    db_status = check_database_status()
+    is_healthy = bool(
+        db_status.get("connected")
+        and db_status.get("postgis")
+        and db_status.get("schema_ready", True)
+    )
+    payload = {
+        "status": "ok" if is_healthy else "unhealthy",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "database": db_status,
+        "pool": {
+            "pool_size": settings.db_pool_size,
+            "max_overflow": settings.db_max_overflow,
+            "pool_timeout": settings.db_pool_timeout,
+            "pool_recycle": settings.db_pool_recycle,
+        },
+    }
+    return JSONResponse(status_code=200 if is_healthy else 503, content=payload)

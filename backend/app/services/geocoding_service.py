@@ -291,10 +291,14 @@ def rank_candidates(
     return ranked
 
 
+def _contains_non_latin_script(text: Optional[str]) -> bool:
+    return any(ord(ch) > 0x024F and ch not in "°—–·" for ch in (text or ""))
+
+
 async def search_places(
     db: Session,
     q: str,
-    country_codes: str = "in",
+    country_codes: str = "",
     limit: int = 8,
     context_state: Optional[str] = None,
     context_district: Optional[str] = None,
@@ -311,16 +315,21 @@ async def search_places(
             "error": "Enter at least 2 characters.",
         }
 
-    norm = _norm_text(cleaned)
+    norm_base = _norm_text(cleaned)
+    cc = country_codes.strip().lower()
+    norm = f"{norm_base}|cc={cc}"[:250] if cc else norm_base[:250]
     settings = get_settings()
 
-    # Check cache first to respect Nominatim rate limits, then deduplicate & context-rank
+    # Check cache first to respect Nominatim rate limits; skip stale non-Latin cache entries
     cached = db.execute(
         select(Place)
         .where(Place.normalized_query == norm, Place.provider == settings.geocoding_provider)
         .limit(max(limit * 4, 24))
     ).scalars().all()
-    if cached:
+    if cached and not any(
+        _contains_non_latin_script(c.name) or _contains_non_latin_script(c.display_name)
+        for c in cached
+    ):
         raw_cached = [_serialize_place(c) for c in cached]
         deduped = deduplicate_candidates(raw_cached)
         ranked = rank_candidates(

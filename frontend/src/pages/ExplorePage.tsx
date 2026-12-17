@@ -158,7 +158,7 @@ export function ExplorePage() {
               minLength={2}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Town, district or river (e.g. Wagholi, Pune)"
+              placeholder="City, district, state or country (e.g. Pune, Tokyo, Paris)"
               aria-label="Place name"
             />
             {q && (
@@ -190,7 +190,7 @@ export function ExplorePage() {
 
         {placesLoading && (
           <div role="status" className="text-[11px] text-[var(--text-muted)]">
-            Searching distinct Indian locations...
+            Searching global locations in English...
           </div>
         )}
 
@@ -229,11 +229,10 @@ export function ExplorePage() {
                       key: Date.now(),
                     });
                   }}
-                  className={`r360-panel w-full rounded-lg p-2.5 text-left transition-colors ${
-                    selected
+                  className={`r360-panel w-full rounded-lg p-2.5 text-left transition-colors ${selected
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)]'
                       : 'hover:border-[var(--border-strong)]'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
@@ -354,13 +353,7 @@ export function ExplorePage() {
           </div>
         ))}
       </div>
-<<<<<<< HEAD
       <div className="relative flex-1 h-72 md:h-full min-h-64"><Relief360Map heightClass="h-full" flyToTarget={target} /></div>
-=======
-      <div className="flex-1 min-h-64">
-        <Relief360Map heightClass="h-full" flyToTarget={target} />
-      </div>
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
     </div>
   );
 }

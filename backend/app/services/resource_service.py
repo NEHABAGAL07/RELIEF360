@@ -122,21 +122,7 @@ def upsert_resource(
     )
     db.commit()
     db.refresh(rec)
-<<<<<<< HEAD
     return _serialize_resource(rec)
-=======
-    return {
-        "id": rec.id,
-        "resource_type": rec.resource_type,
-        "unit": rec.unit,
-        "available_quantity": rec.available_quantity,
-        "allocated_quantity": rec.allocated_quantity,
-        "remaining_quantity": max(0, rec.available_quantity - rec.allocated_quantity),
-        "location_name": rec.location_name,
-        "is_decision_support": rec.is_decision_support,
-        "requires_human_review": rec.requires_human_review,
-        "is_demo": rec.is_demo,
-    }
 
 
 def allocate_resource(
@@ -174,16 +160,7 @@ def allocate_resource(
     )
     db.commit()
     db.refresh(rec)
-    return {
-        "id": rec.id,
-        "resource_type": rec.resource_type,
-        "unit": rec.unit,
-        "available_quantity": rec.available_quantity,
-        "allocated_quantity": rec.allocated_quantity,
-        "remaining_quantity": max(0, rec.available_quantity - rec.allocated_quantity),
-        "location_name": rec.location_name,
-    }
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
+    return _serialize_resource(rec)
 
 
 def recommend_allocations(db: Session, incident_id: str) -> Dict[str, Any]:

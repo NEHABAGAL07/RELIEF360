@@ -1,9 +1,14 @@
 import logging
 from fastapi import APIRouter, HTTPException, Response
+from fastapi.responses import JSONResponse
 import httpx
 
 from app.core.config import get_settings
-from app.providers.basemap import get_map_config
+from app.providers.basemap import (
+    BasemapStyleUpstreamError,
+    get_english_vector_style,
+    get_map_config,
+)
 
 logger = logging.getLogger("relief360.map")
 
@@ -13,6 +18,22 @@ router = APIRouter(prefix="/api/map", tags=["map"])
 @router.get("/config")
 def read_map_config():
     return get_map_config()
+
+
+@router.get("/styles/{style_id}")
+async def read_english_vector_style(style_id: str):
+    """Serve OpenFreeMap vector styles with enforced English (name:en -> name:latin) labels."""
+    try:
+        style = await get_english_vector_style(style_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except BasemapStyleUpstreamError as exc:
+        logger.warning("Failed to fetch upstream vector style %s: %s", style_id, exc)
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return JSONResponse(
+        content=style,
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
 
 
 @router.get("/tiles/{z}/{x}/{y}")

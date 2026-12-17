@@ -21,12 +21,9 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { apiClient } from '../api/client';
+import { API_BASE, apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
-<<<<<<< HEAD
-=======
 import { useTheme } from '../context/ThemeContext';
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
 import type {
   BasemapOption,
   CommandCenterMapLayersResponse,
@@ -34,32 +31,44 @@ import type {
   NationalMapLayerCollection,
   PlaceSearchResult,
 } from '../types/relief360';
+import {
+  OPENFREEMAP_DIRECT_STYLES,
+  applyEnglishLabelsToMapInstance,
+  enforceEnglishVectorStyle,
+  formatCoordinatePair,
+  isValidMapStyle,
+} from '../utils/mapLanguage';
 import { COMMAND_CENTER_LAYERS, LayerPanel, MAP_LAYERS } from './LayerPanel';
 import { ProvenanceBadge, SeverityBadge } from './StatusBadges';
+import {
+  subscribeCopilotMapActions,
+  updateMapViewportSnapshot,
+} from './copilot/copilotMapBridge';
 
 const FALLBACK_BASEMAP: BasemapOption = {
   id: 'osm_dark',
-  label: 'OSM Dark Mode (Operational)',
-<<<<<<< HEAD
-=======
-  kind: 'raster',
-  tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-  attribution: '© OpenStreetMap contributors',
+  label: 'OpenFreeMap Dark (English Vector)',
+  kind: 'vector',
+  style_url: '/api/map/styles/dark',
+  tiles: ['https://tiles.openfreemap.org/planet'],
+  attribution: '© OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors (ODbL)',
   max_zoom: 19,
   is_satellite: false,
-  notice: 'Basemap for geographic orientation only.',
+  notice:
+    'English vector basemap (name:en → name:latin fallback). Geographic context only.',
 };
 
 const FALLBACK_LIGHT_BASEMAP: BasemapOption = {
   id: 'osm_standard',
-  label: 'OSM Light Mode (Standard)',
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
-  kind: 'raster',
-  tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-  attribution: '© OpenStreetMap contributors',
+  label: 'OpenFreeMap Liberty (English Light)',
+  kind: 'vector',
+  style_url: '/api/map/styles/liberty',
+  tiles: ['https://tiles.openfreemap.org/planet'],
+  attribution: '© OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors (ODbL)',
   max_zoom: 19,
   is_satellite: false,
-  notice: 'Basemap for geographic orientation only.',
+  notice:
+    'English light vector basemap with terrain relief (name:en → name:latin fallback).',
 };
 
 const DEFAULT_VISIBLE_LAYERS: Record<string, boolean> = {
@@ -182,13 +191,6 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
 
   useEffect(() => {
     if (mapConfig?.default_basemap) {
-<<<<<<< HEAD
-      setBasemapId(mapConfig.default_basemap);
-    }
-  }, [mapConfig?.default_basemap]);
-
-  const activeBasemap = mapConfig?.basemaps.find((b) => b.id === basemapId) || FALLBACK_BASEMAP;
-=======
       if (resolvedTheme === 'light' && mapConfig.default_basemap === 'osm_dark') {
         const hasLight = mapConfig.basemaps.some((b) => b.id === 'osm_standard');
         setBasemapId(hasLight ? 'osm_standard' : mapConfig.default_basemap);
@@ -211,41 +213,64 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
   const activeBasemap =
     mapConfig?.basemaps.find((b) => b.id === basemapId) ||
     (basemapId === 'osm_standard' ? FALLBACK_LIGHT_BASEMAP : FALLBACK_BASEMAP);
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
-  const isDarkBasemap = activeBasemap.id === 'osm_dark';
-  const tilesKey = activeBasemap.tiles.join('|');
+  const isVectorBasemap = activeBasemap.kind === 'vector' || Boolean(activeBasemap.style_url);
+  const useRasterDarkFilter = activeBasemap.id === 'osm_dark' && !isVectorBasemap;
+  const tilesKey = activeBasemap.style_url
+    ? `${activeBasemap.kind}:${activeBasemap.style_url}`
+    : `${activeBasemap.kind}:${activeBasemap.tiles.join('|')}`;
+  const isGlobeRef = useRef(isGlobe);
+  isGlobeRef.current = isGlobe;
 
-  // Initialize synchronized basemap tile layer (for isolated CSS dark-mode filter)
-  // and foreground interactive vector/GeoJSON overlay map.
+  // Initialize synchronized basemap layer (English OpenFreeMap vector styles by
+  // default, or isolated raster tiles for satellite/custom providers) and foreground
+  // interactive GeoJSON overlay map.
   useEffect(() => {
     if (!containerRef.current || !basemapContainerRef.current) return;
+    let disposed = false;
+    const styleAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
     try {
       const initialCenter = mapConfig?.default_center || [78.9629, 22.5937];
       const initialZoom = mapConfig?.default_zoom || 4.3;
+
+      const initialBasemapStyle: maplibregl.StyleSpecification = isVectorBasemap
+        ? {
+            version: 8,
+            sources: {},
+            layers: [
+              {
+                id: 'basemap-background',
+                type: 'background',
+                paint: {
+                  'background-color': activeBasemap.id === 'osm_dark' ? '#070f1d' : '#f8fafc',
+                },
+              },
+            ],
+          }
+        : {
+            version: 8,
+            sources: {
+              basemap: {
+                type: 'raster',
+                tiles: activeBasemap.tiles,
+                tileSize: 256,
+                attribution: activeBasemap.attribution,
+                maxzoom: activeBasemap.max_zoom,
+              },
+            },
+            layers: [
+              {
+                id: 'basemap-layer',
+                type: 'raster',
+                source: 'basemap',
+              },
+            ],
+          };
 
       const basemapMap = new maplibregl.Map({
         container: basemapContainerRef.current,
         interactive: false,
         attributionControl: false,
-        style: {
-          version: 8,
-          sources: {
-            basemap: {
-              type: 'raster',
-              tiles: activeBasemap.tiles,
-              tileSize: 256,
-              attribution: activeBasemap.attribution,
-              maxzoom: activeBasemap.max_zoom,
-            },
-          },
-          layers: [
-            {
-              id: 'basemap-layer',
-              type: 'raster',
-              source: 'basemap',
-            },
-          ],
-        },
+        style: initialBasemapStyle,
         center: initialCenter,
         zoom: initialZoom,
       });
@@ -295,11 +320,38 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
         }
       };
 
+      const syncViewportContext = () => {
+        if (typeof map.getBounds !== 'function') return;
+        const b = map.getBounds();
+        updateMapViewportSnapshot({
+          map_bounds: {
+            min_lon: Number(b.getWest().toFixed(4)),
+            min_lat: Number(b.getSouth().toFixed(4)),
+            max_lon: Number(b.getEast().toFixed(4)),
+            max_lat: Number(b.getNorth().toFixed(4)),
+          },
+        });
+      };
+
       map.on('move', syncBasemap);
+      map.on('moveend', syncViewportContext);
       map.on('resize', handleResize);
       map.on('mousemove', handleMouseMove);
       basemapMap.on('load', syncBasemap);
       if (typeof basemapMap.on === 'function') {
+        if (isVectorBasemap) {
+          basemapMap.on('style.load', () => {
+            applyEnglishLabelsToMapInstance(basemapMap);
+            try {
+              (basemapMap as unknown as { setProjection?: (p: { type: string }) => void }).setProjection?.({
+                type: isGlobeRef.current ? 'globe' : 'mercator',
+              });
+            } catch {
+              // Ignore if setProjection is unavailable during style switch
+            }
+            syncBasemap();
+          });
+        }
         basemapMap.on('error', () => {
           setTileWarning(
             `Basemap tiles failed to load (${activeBasemap.label}). Check tile connectivity or switch provider.`
@@ -310,6 +362,59 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
             setTileWarning(null);
           }
         });
+      }
+
+      if (isVectorBasemap && typeof fetch === 'function') {
+        const styleCandidates: string[] = [];
+        if (activeBasemap.style_url) {
+          styleCandidates.push(
+            activeBasemap.style_url.startsWith('/')
+              ? `${API_BASE}${activeBasemap.style_url}`
+              : activeBasemap.style_url
+          );
+        }
+        const upstreamFallback =
+          OPENFREEMAP_DIRECT_STYLES[activeBasemap.id] ||
+          (activeBasemap.id === 'osm_standard'
+            ? OPENFREEMAP_DIRECT_STYLES.liberty
+            : OPENFREEMAP_DIRECT_STYLES.dark);
+        if (upstreamFallback && !styleCandidates.includes(upstreamFallback)) {
+          styleCandidates.push(upstreamFallback);
+        }
+
+        const loadVectorStyle = async () => {
+          let networkOrHttpError = false;
+          for (const candidateUrl of styleCandidates) {
+            if (disposed) return;
+            try {
+              const resp = await fetch(candidateUrl, { signal: styleAbort?.signal });
+              if (!resp.ok) {
+                networkOrHttpError = true;
+                continue;
+              }
+              const parsed = await resp.json();
+              if (!isValidMapStyle(parsed)) {
+                continue;
+              }
+              const englishStyle = enforceEnglishVectorStyle(parsed, activeBasemap.id);
+              if (!disposed && typeof basemapMap.setStyle === 'function') {
+                basemapMap.setStyle(englishStyle);
+                setTileWarning(null);
+              }
+              return;
+            } catch (err) {
+              if (err instanceof DOMException && err.name === 'AbortError') return;
+              networkOrHttpError = true;
+            }
+          }
+          if (!disposed && networkOrHttpError) {
+            setTileWarning(
+              `Unable to load English vector basemap style (${activeBasemap.label}). Check connectivity or switch basemap provider.`
+            );
+          }
+        };
+
+        void loadVectorStyle();
       }
       map.on('load', () => {
         if (commandCenterMode) {
@@ -331,11 +436,14 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       basemapMapRef.current = basemapMap;
       mapRef.current = map;
       return () => {
+        disposed = true;
+        styleAbort?.abort();
         setMapReady(false);
         setTileWarning(null);
         ro?.disconnect();
         if (typeof map.off === 'function') {
           map.off('move', syncBasemap);
+          map.off('moveend', syncViewportContext);
           map.off('resize', handleResize);
           map.off('mousemove', handleMouseMove);
         }
@@ -349,6 +457,49 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [basemapId, tilesKey]);
+
+  // Sync active visible layers and respond to validated Copilot map actions
+  useEffect(() => {
+    const activeLayerIds = Object.entries(visibleLayers)
+      .filter(([, on]) => Boolean(on))
+      .map(([id]) => id);
+    updateMapViewportSnapshot({ active_layers: activeLayerIds });
+  }, [visibleLayers]);
+
+  useEffect(() => {
+    return subscribeCopilotMapActions((action) => {
+      const map = mapRef.current;
+      if (action.action_type === 'focus_location' && map) {
+        if (action.bbox && action.bbox.length === 4) {
+          map.fitBounds(
+            [
+              [action.bbox[0], action.bbox[1]],
+              [action.bbox[2], action.bbox[3]],
+            ],
+            { padding: 48, duration: 750, maxZoom: 13 }
+          );
+        } else if (action.center && action.center.length === 2) {
+          map.flyTo({ center: action.center, zoom: action.zoom || 10.5, duration: 750 });
+        }
+      } else if (action.action_type === 'toggle_layer' && action.layer_id) {
+        const lid = action.layer_id;
+        setVisibleLayers((prev) => ({
+          ...prev,
+          [lid]: action.layer_visible !== undefined && action.layer_visible !== null ? action.layer_visible : !prev[lid],
+        }));
+      } else if (action.action_type === 'show_rescue_route') {
+        setVisibleLayers((prev) => ({
+          ...prev,
+          rescue_routes: true,
+          alternate_routes: true,
+          rescue_locations: true,
+        }));
+        if (map && action.center && action.center.length === 2) {
+          map.flyTo({ center: action.center, zoom: action.zoom || 11.5, duration: 750 });
+        }
+      }
+    });
+  }, []);
 
   // Projection toggle (2D mercator / globe)
   useEffect(() => {
@@ -403,11 +554,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-<<<<<<< HEAD
-    ['relief360-flood-fill', 'cc-flood_risk-fill'].forEach((lid) => {
-=======
     ['relief360-flood-fill', 'resqx-flood-fill', 'cc-flood_risk-fill'].forEach((lid) => {
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
       if (map.getLayer(lid)) {
         map.setPaintProperty(lid, 'fill-opacity', compareMode ? floodOpacity : floodOpacity);
       }
@@ -727,16 +874,12 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
   };
 
   return (
-<<<<<<< HEAD
-    <div className={`relative w-full overflow-hidden bg-[#060d18] ${heightClass}`}>
-=======
     <div className={`relative w-full overflow-hidden bg-[var(--bg-canvas)] ${heightClass}`}>
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
       <div
         aria-hidden="true"
         data-testid="resqx-basemap-tiles"
         className={`pointer-events-none absolute inset-0 z-0 h-full w-full ${
-          isDarkBasemap ? 'resqx-dark-tile-layer' : ''
+          useRasterDarkFilter ? 'resqx-dark-tile-layer' : ''
         }`}
       >
         <div ref={basemapContainerRef} className="h-full w-full" />
@@ -748,7 +891,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
         <div className="pointer-events-none absolute inset-0 z-10 flex">
           <div
             style={{ width: `${splitPct}%` }}
-            className="relative h-full border-r-2 border-sky-500 bg-slate-950/20 backdrop-grayscale-[0.4]"
+            className="relative h-full border-r-2 border-sky-500 bg-slate-900/10 backdrop-grayscale-[0.4] dark:bg-slate-950/25"
           >
             <span className="r360-panel absolute top-16 left-4 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)]">
               Pre-Event Baseline (No Flood Mask)
@@ -776,11 +919,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       )}
 
       {mapError && (
-<<<<<<< HEAD
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#02060f]/90 p-6 text-center text-xs text-slate-300">
-=======
-        <div className="absolute inset-0 flex items-center justify-center bg-[var(--bg-canvas)]/92 p-6 text-center text-xs text-[var(--text-secondary)]">
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-[var(--bg-canvas)]/92 p-6 text-center text-xs text-[var(--text-secondary)]">
           <div>
             <div className="font-semibold text-amber-600 dark:text-amber-300">
               Interactive Map Fallback
@@ -791,7 +930,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       )}
 
       {tileWarning && !mapError && (
-        <div className="pointer-events-auto absolute top-14 left-3 z-20 max-w-sm rounded border border-amber-500/40 bg-[#081126]/95 px-2.5 py-1.5 text-[11px] text-amber-200 shadow-lg">
+        <div className="pointer-events-auto absolute top-14 left-3 z-20 max-w-sm rounded border border-amber-300 bg-amber-50/95 px-2.5 py-1.5 text-[11px] text-amber-900 shadow-lg dark:border-amber-500/40 dark:bg-[#081126]/95 dark:text-amber-200">
           {tileWarning}
         </div>
       )}
@@ -917,7 +1056,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
                       setSearchInput(e.target.value);
                       if (e.target.value.trim().length >= 2) setSearchOpen(true);
                     }}
-                    placeholder="Search state, district, place..."
+                    placeholder="Search city, state, country..."
                     aria-label="Search state, district, or location"
                     className="r360-input w-48 rounded-l-md py-1.5 pl-7 pr-6 text-xs sm:w-56"
                   />
@@ -1141,11 +1280,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
 
       {/* Layer Drawer */}
       {layerDrawerOpen && (
-<<<<<<< HEAD
-        <div className="absolute top-14 left-3 z-20 w-64 shadow-xl layerbox">
-=======
-        <div className="layerbox r360-drawer-enter absolute top-3 left-32 z-20 w-64">
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
+        <div className="layerbox r360-drawer-enter absolute top-14 left-3 z-20 w-64 shadow-xl">
           <LayerPanel
             layers={commandCenterMode ? COMMAND_CENTER_LAYERS : MAP_LAYERS}
             visibleLayers={visibleLayers}
@@ -1307,20 +1442,14 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       {/* Live Cursor Coordinate Readout */}
       {hoverCoords && (
         <div className="r360-panel pointer-events-none absolute bottom-2 left-28 z-10 hidden rounded-md px-2 py-0.5 font-mono-data text-[10px] text-[var(--text-secondary)] backdrop-blur-md sm:block">
-          {hoverCoords[1].toFixed(4)}° N, {hoverCoords[0].toFixed(4)}° E
+          {formatCoordinatePair(hoverCoords[1], hoverCoords[0])}
         </div>
       )}
 
       {/* Visible Basemap Attribution & Non-Analysis Disclaimer */}
-<<<<<<< HEAD
-      <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 max-w-[55%] truncate rounded border border-[#1d3250] bg-[#060d18]/90 px-2.5 py-1 text-[10px] text-slate-300 shadow">
-        <span className="font-medium text-slate-200">Basemap:</span> {activeBasemap.attribution} ·{' '}
-        <span className="text-slate-400">{activeBasemap.notice}</span>
-=======
       <div className="r360-panel pointer-events-none absolute bottom-2 left-1/2 z-10 max-w-[55%] -translate-x-1/2 truncate rounded-md px-2.5 py-1 text-[10px] text-[var(--text-muted)] backdrop-blur-md">
         <span className="font-medium text-[var(--text-primary)]">Basemap:</span>{' '}
         {activeBasemap.attribution} · <span>{activeBasemap.notice}</span>
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
       </div>
     </div>
   );

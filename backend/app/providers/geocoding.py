@@ -1,6 +1,6 @@
 import asyncio
 import time
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 import httpx
 
 from app.core.config import get_settings
@@ -19,29 +19,34 @@ def _pick_first(addr: Dict[str, Any], keys: tuple[str, ...]) -> Optional[str]:
 
 async def query_nominatim(
     query: str,
-    country_codes: str = "in",
+    country_codes: str = "",
     limit: int = 8,
 ) -> Dict[str, Any]:
     """
-    Query configured Nominatim geocoder respecting usage policy:
-    valid User-Agent, >=1.1s rate limit between upstream calls, and explicit error reporting.
+    Query configured Nominatim geocoder in English globally while respecting
+    usage policy (valid User-Agent, >=1.1s rate limit, explicit error reporting).
     Fetches an expanded candidate pool so downstream deduplication preserves top unique matches.
     """
     global _LAST_NOMINATIM_TS
     settings = get_settings()
     base_url = settings.nominatim_base_url.rstrip("/")
-    headers = {"User-Agent": settings.nominatim_user_agent}
+    headers = {
+        "User-Agent": settings.nominatim_user_agent,
+        "Accept-Language": "en",
+    }
 
     fetch_limit = min(40, max(limit * 4, 20))
     params = {
         "q": query,
         "format": "jsonv2",
         "addressdetails": 1,
+        "namedetails": 1,
+        "accept-language": "en",
         "dedupe": 1,
         "limit": fetch_limit,
     }
-    if country_codes:
-        params["countrycodes"] = country_codes
+    if country_codes.strip():
+        params["countrycodes"] = country_codes.strip()
 
     async with _LOCK:
         elapsed = time.monotonic() - _LAST_NOMINATIM_TS
@@ -70,13 +75,19 @@ async def query_nominatim(
     results: List[Dict[str, Any]] = []
     for item in items:
         addr = item.get("address") or {}
+        namedetails = item.get("namedetails") or {}
         bbox_raw = item.get("boundingbox")  # Nominatim: [south, north, west, east]
         bbox = None
         if bbox_raw and len(bbox_raw) == 4:
             south, north, west, east = [float(x) for x in bbox_raw]
             bbox = [west, south, east, north]
 
-        name = item.get("name") or item.get("display_name", "").split(",")[0]
+        english_name = (
+            _pick_first(namedetails, ("name:en", "int_name", "name:latin", "name"))
+            or item.get("name")
+            or item.get("display_name", "").split(",")[0]
+        )
+        name = str(english_name).strip()
         district = _pick_first(addr, ("state_district", "district", "city", "county"))
         state = _pick_first(addr, ("state", "region"))
         city_or_town = _pick_first(
@@ -89,7 +100,7 @@ async def query_nominatim(
             raw_subdistrict
             if raw_subdistrict
             and (not district or raw_subdistrict.lower() != district.lower())
-            and raw_subdistrict.lower() != name.strip().lower()
+            and raw_subdistrict.lower() != name.lower()
             else None
         )
 

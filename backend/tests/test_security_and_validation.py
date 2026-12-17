@@ -71,6 +71,15 @@ def test_security_token_comparison_and_production_config_guard():
     assert "def validate_production_security" in cfg_src
 
     # Verify sanitize_db_error redacts credentials without leaking passwords
+    if "app.core.database" in sys.modules:
+        db_mod = sys.modules["app.core.database"]
+        redacted = db_mod.sanitize_db_error(
+            "OperationalError: postgresql+psycopg2://relief360:SuperSecretPwd123@db.internal:5432/relief360"
+        )
+        assert "SuperSecretPwd123" not in redacted
+        assert "relief360:***@" in redacted
+        return
+
     stubs: dict[str, ModuleType] = {}
     if "app.core.config" not in sys.modules:
         stub = ModuleType("app.core.config")

@@ -18,25 +18,23 @@ from app.providers.sar_preprocessing import PreprocessingResult
 
 
 @pytest.mark.asyncio
-async def test_download_provider_check_existing():
+async def test_download_provider_check_existing(tmp_path):
     """Test checking for existing downloaded file."""
     from app.providers.satellite_download import SatelliteDownloadProvider
 
-    provider = SatelliteDownloadProvider(download_dir="/tmp/test_downloads")
+    provider = SatelliteDownloadProvider(download_dir=str(tmp_path / "test_downloads"))
     # No file exists yet
     result = provider.check_existing_download("NONEXISTENT_ID")
     assert result is None
 
 
 @pytest.mark.asyncio
-async def test_download_provider_duplicate_prevention():
+async def test_download_provider_duplicate_prevention(tmp_path):
     """Test that duplicate downloads are prevented at provider level."""
     from app.providers.satellite_download import SatelliteDownloadProvider
 
-    provider = SatelliteDownloadProvider(download_dir="/tmp/test_downloads")
-    # First check returns None (not downloaded)
-    # Second check would return the file if it existed
-    # This test verifies the logic exists
+    provider = SatelliteDownloadProvider(download_dir=str(tmp_path / "test_downloads"))
+    assert provider.check_existing_download("NONEXISTENT_ID") is None
 
 
 # --- API-level tests ---
@@ -54,12 +52,8 @@ def test_start_download_endpoint_success(client, mock_download_provider, db_sess
 
     # Mock db_session.get to return None (no existing download)
     db_session.get.return_value = None
-    # Mock db_session.query().filter().first() to return None
-    mock_query = MagicMock()
-    mock_filter = MagicMock()
-    mock_filter.first.return_value = None
-    mock_query.filter.return_value = mock_filter
-    db_session.query.return_value = mock_query
+    # Mock db_session.execute().scalars().first() to return None (SQLAlchemy 2.0 select())
+    db_session.execute.return_value.scalars.return_value.first.return_value = None
 
     # Mock db_session.add, commit, refresh to simulate creating a new download record
     # The refresh should populate created_at/updated_at from database defaults
@@ -105,12 +99,8 @@ def test_start_download_duplicate_prevention(client, mock_download_provider, db_
         updated_at=now,
     )
 
-    # Mock db_session.query().filter().first() to return existing
-    mock_query = MagicMock()
-    mock_filter = MagicMock()
-    mock_filter.first.return_value = existing
-    mock_query.filter.return_value = mock_filter
-    db_session.query.return_value = mock_query
+    # Mock db_session.execute().scalars().first() to return existing
+    db_session.execute.return_value.scalars.return_value.first.return_value = existing
 
     resp = client.post(
         "/api/satellite/download/sentinel1",
@@ -186,33 +176,9 @@ def test_list_downloads(client, db_session):
         for i in range(3)
     ]
 
-    # Create a mock chain that returns itself for filter/order_by/offset/limit and returns downloads for all()
-    def create_mock_chain(return_downloads):
-        mock_query = MagicMock()
-        mock_filter = MagicMock()
-        mock_order = MagicMock()
-        mock_offset = MagicMock()
-        mock_limit = MagicMock()
-
-        # Chain: query -> (filter ->)* order_by -> offset -> limit -> all
-        mock_limit.all.return_value = return_downloads
-        mock_offset.limit.return_value = mock_limit
-        mock_order.offset.return_value = mock_offset
-
-        # Both query and filter should have order_by that returns mock_order
-        mock_query.order_by.return_value = mock_order
-        mock_filter.order_by.return_value = mock_order
-
-        # filter() on query returns filter
-        mock_query.filter.return_value = mock_filter
-        # filter() on filter returns filter (for chained filters)
-        mock_filter.filter.return_value = mock_filter
-
-        return mock_query
-
-    # Test 1: List all (no filters, order_by called directly on query)
-    mock_query = create_mock_chain(all_downloads)
-    db_session.query.return_value = mock_query
+    # Mock db_session.execute().scalars().all() cleanly across filter combinations
+    # Test 1: List all
+    db_session.execute.return_value.scalars.return_value.all.return_value = all_downloads
 
     resp = client.get("/api/satellite/download/sentinel1")
     assert resp.status_code == 200
@@ -220,10 +186,9 @@ def test_list_downloads(client, db_session):
     assert data["status"] == "ok"
     assert len(data["downloads"]) == 3
 
-    # Test 2: Filter by incident (filter called, then order_by on filter)
+    # Test 2: Filter by incident
     incident_downloads = [d for d in all_downloads if d.incident_id == "inc_123"]
-    mock_query_incident = create_mock_chain(incident_downloads)
-    db_session.query.return_value = mock_query_incident
+    db_session.execute.return_value.scalars.return_value.all.return_value = incident_downloads
 
     resp = client.get("/api/satellite/download/sentinel1?incident_id=inc_123")
     assert resp.status_code == 200
@@ -232,8 +197,7 @@ def test_list_downloads(client, db_session):
 
     # Test 3: Filter by status
     failed_downloads = [d for d in all_downloads if d.status == SatelliteDownloadStatus.FAILED.value]
-    mock_query_status = create_mock_chain(failed_downloads)
-    db_session.query.return_value = mock_query_status
+    db_session.execute.return_value.scalars.return_value.all.return_value = failed_downloads
 
     resp = client.get("/api/satellite/download/sentinel1?status=failed")
     assert resp.status_code == 200
@@ -263,12 +227,8 @@ def test_start_preprocessing_success(client, db_session):
     # Mock db_session.get for download
     db_session.get.return_value = download
 
-    # Mock query for existing scene
-    mock_query = MagicMock()
-    mock_filter = MagicMock()
-    mock_filter.first.return_value = None
-    mock_query.filter.return_value = mock_filter
-    db_session.query.return_value = mock_query
+    # Mock execute().scalars().first() for existing scene
+    db_session.execute.return_value.scalars.return_value.first.return_value = None
 
     # Mock db_session.add, commit, refresh to simulate creating a new ProcessingJob record
     def mock_refresh(obj):

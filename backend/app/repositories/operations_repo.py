@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Sequence
 from sqlalchemy import asc, desc, select, update
 from sqlalchemy.orm import Session
 
-from app.models.geospatial import InfrastructureAsset
+from app.models.geospatial import InfrastructureAsset, ShelterStatus
 from app.models.incident import new_id
 from app.models.operations import (
     ConnectivityResult,
@@ -23,7 +23,6 @@ from app.models.operations import (
     RescueTeam,
     ResourceAllocation,
     ResourceInventory,
-    ShelterStatus,
     SituationReport,
 )
 from app.repositories.base import BaseRepository, is_postgresql_session

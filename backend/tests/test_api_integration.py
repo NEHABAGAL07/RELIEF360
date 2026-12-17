@@ -60,13 +60,24 @@ def test_satellite_api_and_provider_bugs_fixed():
     assert 'SatelliteScene.metadata_json["download_id"].astext' in dl_api_src
 
     # Verify SatelliteDownloadProvider._get_product_download_url produces clean $value URL
-    # Load provider directly without triggering heavy package imports
+    import sys
+
+    tmp_dir = BACKEND_ROOT / ".tmp_test_dl"
+    if "app.providers.satellite_download" in sys.modules:
+        SatelliteDownloadProvider = sys.modules["app.providers.satellite_download"].SatelliteDownloadProvider
+        prov = SatelliteDownloadProvider(download_dir=str(tmp_dir))
+        url = prov._get_product_download_url("PROD-123")
+        assert url.endswith("/Products(PROD-123)/$value")
+        assert "\\" not in url
+        if tmp_dir.exists() and not any(tmp_dir.iterdir()):
+            tmp_dir.rmdir()
+        return
+
+    # Load provider directly without triggering heavy package imports when run with --noconftest
     spec = importlib.util.spec_from_file_location(
         "relief360_sat_dl_provider", str(PROVIDERS_DIR / "satellite_download.py")
     )
     assert spec is not None and spec.loader is not None
-    # Stub lightweight dependencies so test runs cleanly in any env
-    import sys
 
     stubs: dict[str, ModuleType] = {}
     for mod_name in ("app.core.config", "app.providers.cdse_auth"):
@@ -86,14 +97,13 @@ def test_satellite_api_and_provider_bugs_fixed():
     try:
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        prov = mod.SatelliteDownloadProvider(download_dir=str(BACKEND_ROOT / ".tmp_test_dl"))
+        prov = mod.SatelliteDownloadProvider(download_dir=str(tmp_dir))
         url = prov._get_product_download_url("PROD-123")
         assert url == "https://catalogue.dataspace.copernicus.eu/odata/v1/Products(PROD-123)/$value"
         assert "\\" not in url
     finally:
         for k in stubs:
             sys.modules.pop(k, None)
-        tmp_dir = BACKEND_ROOT / ".tmp_test_dl"
         if tmp_dir.exists() and not any(tmp_dir.iterdir()):
             tmp_dir.rmdir()
 

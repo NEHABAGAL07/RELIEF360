@@ -65,7 +65,7 @@ def test_seed_scripts_guard_plaintext_passwords_and_demo_isolation():
     assert "seed_all(" in main_src
 
 
-def test_seed_all_orchestrator_repeatable_execution():
+def test_seed_all_orchestrator_repeatable_execution(monkeypatch):
     import importlib.util
     import sys
     from types import ModuleType
@@ -96,6 +96,14 @@ def test_seed_all_orchestrator_repeatable_execution():
         assert spec is not None and spec.loader is not None
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
+
+        # Ensure deterministic mocks even when conftest.py pre-loaded real app modules
+        monkeypatch.setattr(mod, "seed_default_knowledge_base", MagicMock(side_effect=[2, 0]))
+        monkeypatch.setattr(mod, "seed_reference_geography_and_orgs", MagicMock(return_value={"regions": {}, "organizations": {}}))
+        monkeypatch.setattr(mod, "seed_historical_reference_records", MagicMock(side_effect=[4, 0]))
+        monkeypatch.setattr(mod, "seed_demo_incident", MagicMock(side_effect=[True, False]))
+        monkeypatch.setattr(mod, "seed_demo_extended_entities", MagicMock(side_effect=[{"stations": 2}, {"stations": 0}]))
+        monkeypatch.setattr(mod, "invalidate_dashboard_cache", MagicMock())
 
         db = MagicMock()
         first = mod.seed_all(db, include_demo=True)

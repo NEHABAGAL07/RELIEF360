@@ -18,9 +18,9 @@ from app.models.geospatial import (
     SatelliteDownload,
     SatelliteScene,
     Settlement,
+    ShelterStatus,
     VulnerabilityAssessment,
 )
-from app.models.operations import ShelterStatus
 from app.repositories.base import BaseRepository, is_postgresql_session
 from app.services.spatial_queries import (
     geography_distance_m,

@@ -1,0 +1,185 @@
+from typing import Any, Dict, List, Optional
+from geoalchemy2.shape import from_shape, to_shape
+from shapely.geometry import Point
+from sqlalchemy import desc, select
+from sqlalchemy.orm import Session
+
+from app.models.geospatial import InfrastructureAsset, RoadSegment, Settlement
+from app.models.incident import AppNotification, DisasterIncident, new_id
+from app.models.operations import FieldReport, RescueMission
+from app.services.connectivity_service import recompute_connectivity
+from app.services.incident_service import record_audit
+from app.services.route_service import compute_and_save_route
+
+
+def list_field_reports(db: Session, incident_id: str) -> List[Dict[str, Any]]:
+    rows = db.execute(
+        select(FieldReport)
+        .where(FieldReport.incident_id == incident_id)
+        .order_by(desc(FieldReport.created_at))
+    ).scalars().all()
+    return [
+        {
+            "id": r.id,
+            "team_id": r.team_id,
+            "reporter_name": r.reporter_name,
+            "report_type": r.report_type,
+            "target_feature_type": r.target_feature_type,
+            "target_feature_id": r.target_feature_id,
+            "operational_status": r.operational_status,
+            "summary": r.summary,
+            "verification_status": r.verification_status,
+            "data_role": r.data_role,
+            "is_demo": r.is_demo,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in rows
+    ]
+
+
+def submit_field_report_and_reroute(
+    db: Session,
+    incident_id: str,
+    reporter_name: str,
+    report_type: str,
+    summary: str,
+    target_feature_type: Optional[str] = None,
+    target_feature_id: Optional[str] = None,
+    operational_status: Optional[str] = None,
+    team_id: Optional[str] = None,
+    lat: Optional[float] = None,
+    lon: Optional[float] = None,
+    actor_role: str = "field_team",
+) -> Dict[str, Any]:
+    """
+    Implements the 7-step field-report-triggered dynamic rerouting workflow:
+    1. Record confirmed field report & update target road/bridge operational status.
+    2. Rebuild road graph excluding blocked/destroyed segments.
+    3. Recompute connectivity & isolated settlements.
+    4. Identify affected rescue missions.
+    5. Recalculate primary/alternate routes (or mark 'no_route_available').
+    6. Update mission route_status & incident state.
+    7. Emit in-app notification & AuditLog entry.
+    """
+    inc = db.get(DisasterIncident, incident_id)
+    if not inc:
+        raise ValueError("Incident not found.")
+
+    geom = from_shape(Point(lon, lat), srid=4326) if (lat is not None and lon is not None) else None
+    fr = FieldReport(
+        id=new_id("frp"),
+        incident_id=incident_id,
+        team_id=team_id,
+        reporter_name=reporter_name,
+        report_type=report_type,
+        target_feature_type=target_feature_type,
+        target_feature_id=target_feature_id,
+        operational_status=operational_status,
+        geom=geom,
+        summary=summary,
+        verification_status="field_confirmed",
+        data_role="demo" if inc.is_demo else "field_confirmed",
+        is_demo=inc.is_demo,
+    )
+    db.add(fr)
+    db.flush()
+
+    updated_features: List[str] = []
+    if target_feature_id and operational_status:
+        if target_feature_type == "road":
+            rd = db.get(RoadSegment, target_feature_id)
+            if rd and rd.incident_id == incident_id:
+                rd.operational_status = operational_status
+                updated_features.append(rd.id)
+        elif target_feature_type in ("bridge", "building", "hospital", "shelter"):
+            asset = db.get(InfrastructureAsset, target_feature_id)
+            if asset and asset.incident_id == incident_id:
+                asset.operational_status = operational_status
+                if operational_status in ("blocked", "destroyed"):
+                    asset.field_damage_status = "destroyed" if operational_status == "destroyed" else "damaged"
+                elif operational_status == "open":
+                    asset.field_damage_status = "intact"
+                updated_features.append(asset.id)
+                # Also update matching bridge RoadSegment if a bridge asset is reported blocked/destroyed
+                if asset.asset_type == "bridge":
+                    bridge_pt = to_shape(asset.geom).centroid
+                    bridge_roads = db.execute(
+                        select(RoadSegment).where(
+                            RoadSegment.incident_id == incident_id,
+                            RoadSegment.is_bridge.is_(True),
+                        )
+                    ).scalars().all()
+                    for br in bridge_roads:
+                        if br.name == asset.name or to_shape(br.geom).distance(bridge_pt) < 0.01:
+                            br.operational_status = operational_status
+                            updated_features.append(br.id)
+
+    db.flush()
+
+    # Step 2-3: Recompute connectivity on updated road graph
+    conn = recompute_connectivity(db, incident_id)
+
+    # Step 4-6: Identify missions & recalculate routes from staging hub/hospital to target settlement
+    missions = db.execute(
+        select(RescueMission).where(RescueMission.incident_id == incident_id)
+    ).scalars().all()
+    settlements = db.execute(
+        select(Settlement).where(Settlement.incident_id == incident_id)
+    ).scalars().all()
+    stl_by_id = {s.id: s for s in settlements}
+    hub_stl = next((s for s in settlements if s.isolation_status == "connected"), settlements[0] if settlements else None)
+
+    affected_missions = []
+    for msn in missions:
+        if not msn.target_settlement_id or msn.target_settlement_id not in stl_by_id:
+            continue
+        target_stl = stl_by_id[msn.target_settlement_id]
+        if target_stl.isolation_status == "isolated":
+            msn.route_status = "no_route_available"
+            affected_missions.append({"mission_id": msn.id, "route_status": "no_route_available"})
+        elif hub_stl and hub_stl.id != target_stl.id:
+            routes = compute_and_save_route(db, incident_id, hub_stl.id, target_stl.id, mission_id=msn.id)
+            p_status = routes["primary"]["status"]
+            msn.route_status = "rerouted" if p_status == "feasible" else "no_route_available"
+            affected_missions.append({"mission_id": msn.id, "route_status": msn.route_status})
+
+    # Step 7: Notify operator & field team
+    isolated_count = conn.isolated_settlements if conn else 0
+    ntf = AppNotification(
+        id=new_id("ntf"),
+        incident_id=incident_id,
+        target_role="operator",
+        severity="critical" if isolated_count > 0 else "warning",
+        title=f"Field Update: {report_type.replace('_', ' ').title()}",
+        message=f"{reporter_name}: {summary} | Isolated settlements: {isolated_count}. Affected missions recalculated: {len(affected_missions)}.",
+        metadata_json={"field_report_id": fr.id, "affected_missions": affected_missions},
+    )
+    db.add(ntf)
+
+    record_audit(
+        db,
+        action="field_report_submitted_and_rerouted",
+        entity_type="FieldReport",
+        entity_id=fr.id,
+        incident_id=incident_id,
+        actor_role=actor_role,
+        details={
+            "report_type": report_type,
+            "updated_features": updated_features,
+            "isolated_settlements": isolated_count,
+            "affected_missions": affected_missions,
+        },
+    )
+    db.commit()
+
+    return {
+        "field_report_id": fr.id,
+        "updated_features": updated_features,
+        "connectivity": {
+            "total_settlements": conn.total_settlements if conn else 0,
+            "isolated_settlements": isolated_count,
+            "details": conn.details if conn else {},
+        },
+        "affected_missions": affected_missions,
+        "notification_id": ntf.id,
+    }

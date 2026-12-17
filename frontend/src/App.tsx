@@ -5,6 +5,7 @@ import { AppShell } from './components/AppShell';
 import { CommandCenterPage } from './pages/CommandCenterPage';
 import { DisasterMappingPage } from './pages/DisasterMappingPage';
 import { ImpactAssessmentPage } from './pages/ImpactAssessmentPage';
+import { RescueOperationsPage } from './pages/RescueOperationsPage';
 import { AreaStatusPage } from './pages/AreaStatusPage';
 
 export const App: React.FC = () => {
@@ -16,16 +17,7 @@ export const App: React.FC = () => {
             <Route path="/" element={<CommandCenterPage />} />
             <Route path="/mapping" element={<DisasterMappingPage />} />
             <Route path="/impact" element={<ImpactAssessmentPage />} />
-            <Route
-              path="/rescue"
-              element={
-                <AreaStatusPage
-                  title="Rescue Operations"
-                  phaseLabel="Phases 6 & 11"
-                  description="NetworkX/OSMnx road connectivity graph, isolated settlement detection, primary & alternate rescue routes, explainable priority scoring, teams, missions, and field reports."
-                />
-              }
-            />
+            <Route path="/rescue" element={<RescueOperationsPage />} />
             <Route
               path="/copilot"
               element={

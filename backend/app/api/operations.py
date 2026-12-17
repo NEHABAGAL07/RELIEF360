@@ -1,0 +1,291 @@
+from typing import Dict, Optional
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy import desc, select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.security import UserRole, get_current_role, require_operator, require_operator_or_field_team
+from app.models.operations import ConnectivityResult, RescueRoute
+from app.services import (
+    connectivity_service,
+    field_report_service,
+    mission_service,
+    priority_service,
+    resource_service,
+    route_service,
+)
+
+router = APIRouter(prefix="/api/incidents/{incident_id}", tags=["rescue-operations"])
+
+
+class RouteComputeRequest(BaseModel):
+    origin_settlement_id: str
+    dest_settlement_id: str
+    mission_id: Optional[str] = None
+
+
+class PriorityWeightsRequest(BaseModel):
+    weights: Optional[Dict[str, float]] = None
+
+
+class ResourceCreateRequest(BaseModel):
+    resource_type: str = Field(..., min_length=2, max_length=64)
+    unit: str = Field(default="units", max_length=32)
+    available_quantity: int = Field(..., ge=0)
+    allocated_quantity: int = Field(default=0, ge=0)
+    location_name: str = Field(..., min_length=2, max_length=255)
+
+
+class TeamCreateRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=128)
+    team_type: str = Field(default="NDRF/SDRF")
+    capacity: Optional[int] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+
+
+class MissionCreateRequest(BaseModel):
+    title: str = Field(..., min_length=2, max_length=255)
+    target_settlement_id: Optional[str] = None
+    assigned_team_id: Optional[str] = None
+    priority_level: str = Field(default="high")
+    notes: Optional[str] = None
+
+
+class FieldReportRequest(BaseModel):
+    reporter_name: str = Field(..., min_length=2, max_length=128)
+    report_type: str = Field(..., min_length=2, max_length=64)
+    summary: str = Field(..., min_length=3)
+    target_feature_type: Optional[str] = None
+    target_feature_id: Optional[str] = None
+    operational_status: Optional[str] = None
+    team_id: Optional[str] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+
+
+@router.get("/connectivity")
+def get_connectivity(incident_id: str, db: Session = Depends(get_db)):
+    conn = db.execute(
+        select(ConnectivityResult)
+        .where(ConnectivityResult.incident_id == incident_id)
+        .order_by(desc(ConnectivityResult.computed_at))
+    ).scalars().first()
+    if not conn:
+        return {"status": "not_analyzed", "incident_id": incident_id}
+    return {
+        "id": conn.id,
+        "status": "completed",
+        "incident_id": conn.incident_id,
+        "total_settlements": conn.total_settlements,
+        "isolated_settlements": conn.isolated_settlements,
+        "reachable_hospitals": conn.reachable_hospitals,
+        "reachable_shelters": conn.reachable_shelters,
+        "graph_version": conn.graph_version,
+        "algorithm_version": conn.algorithm_version,
+        "details": conn.details,
+        "is_demo": conn.is_demo,
+        "computed_at": conn.computed_at.isoformat(),
+    }
+
+
+@router.post("/connectivity/recompute")
+def recompute_connectivity(
+    incident_id: str,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator(role)
+    conn = connectivity_service.recompute_connectivity(db, incident_id)
+    if not conn:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    return {
+        "id": conn.id,
+        "total_settlements": conn.total_settlements,
+        "isolated_settlements": conn.isolated_settlements,
+        "reachable_hospitals": conn.reachable_hospitals,
+        "reachable_shelters": conn.reachable_shelters,
+        "details": conn.details,
+    }
+
+
+@router.get("/routes")
+def list_routes(incident_id: str, db: Session = Depends(get_db)):
+    rows = db.execute(
+        select(RescueRoute)
+        .where(RescueRoute.incident_id == incident_id)
+        .order_by(desc(RescueRoute.created_at))
+    ).scalars().all()
+    return [
+        {
+            "id": r.id,
+            "mission_id": r.mission_id,
+            "origin_name": r.origin_name,
+            "destination_name": r.destination_name,
+            "route_kind": r.route_kind,
+            "status": r.status,
+            "distance_km": r.distance_km,
+            "estimated_time_min": r.estimated_time_min,
+            "assumptions": r.assumptions,
+            "algorithm_version": r.algorithm_version,
+            "graph_version": r.graph_version,
+            "is_demo": r.is_demo,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/routes/compute")
+def compute_route(
+    incident_id: str,
+    payload: RouteComputeRequest,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator(role)
+    try:
+        return route_service.compute_and_save_route(
+            db,
+            incident_id,
+            payload.origin_settlement_id,
+            payload.dest_settlement_id,
+            mission_id=payload.mission_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/priority")
+def list_priority(incident_id: str, db: Session = Depends(get_db)):
+    return priority_service.list_priority_assessments(db, incident_id)
+
+
+@router.post("/priority/compute")
+def compute_priority(
+    incident_id: str,
+    payload: Optional[PriorityWeightsRequest] = None,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator(role)
+    try:
+        return priority_service.compute_priority_scores(
+            db, incident_id, weights=payload.weights if payload else None
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/resources")
+def list_resources(incident_id: str, db: Session = Depends(get_db)):
+    return resource_service.list_resources(db, incident_id)
+
+
+@router.post("/resources", status_code=status.HTTP_201_CREATED)
+def add_resource(
+    incident_id: str,
+    payload: ResourceCreateRequest,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator(role)
+    try:
+        return resource_service.upsert_resource(
+            db,
+            incident_id,
+            payload.resource_type,
+            payload.unit,
+            payload.available_quantity,
+            payload.allocated_quantity,
+            payload.location_name,
+            actor_role=role.value,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/resources/recommendations")
+def resource_recommendations(incident_id: str, db: Session = Depends(get_db)):
+    return resource_service.recommend_allocations(db, incident_id)
+
+
+@router.get("/teams")
+def list_teams(incident_id: str, db: Session = Depends(get_db)):
+    return mission_service.list_teams(db, incident_id)
+
+
+@router.post("/teams", status_code=status.HTTP_201_CREATED)
+def create_team(
+    incident_id: str,
+    payload: TeamCreateRequest,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator(role)
+    try:
+        return mission_service.create_team(
+            db, incident_id, payload.name, payload.team_type, payload.capacity, payload.lat, payload.lon, role.value
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/missions")
+def list_missions(incident_id: str, db: Session = Depends(get_db)):
+    return mission_service.list_missions(db, incident_id)
+
+
+@router.post("/missions", status_code=status.HTTP_201_CREATED)
+def create_mission(
+    incident_id: str,
+    payload: MissionCreateRequest,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator(role)
+    try:
+        return mission_service.create_mission(
+            db,
+            incident_id,
+            payload.title,
+            payload.target_settlement_id,
+            payload.assigned_team_id,
+            payload.priority_level,
+            payload.notes,
+            role.value,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/field-reports")
+def list_field_reports(incident_id: str, db: Session = Depends(get_db)):
+    return field_report_service.list_field_reports(db, incident_id)
+
+
+@router.post("/field-reports", status_code=status.HTTP_201_CREATED)
+def submit_field_report(
+    incident_id: str,
+    payload: FieldReportRequest,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator_or_field_team(role)
+    try:
+        return field_report_service.submit_field_report_and_reroute(
+            db,
+            incident_id,
+            reporter_name=payload.reporter_name,
+            report_type=payload.report_type,
+            summary=payload.summary,
+            target_feature_type=payload.target_feature_type,
+            target_feature_id=payload.target_feature_id,
+            operational_status=payload.operational_status,
+            team_id=payload.team_id,
+            lat=payload.lat,
+            lon=payload.lon,
+            actor_role=role.value,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

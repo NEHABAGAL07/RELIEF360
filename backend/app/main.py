@@ -3,7 +3,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health, impact, incidents, map_config
+from app.api import health, impact, incidents, map_config, operations
 from app.core.config import get_settings
 from app.core.database import SessionLocal, check_database_status
 from app.seeds.demo_seed import seed_demo_incident
@@ -46,6 +46,7 @@ def create_app() -> FastAPI:
     app.include_router(map_config.router)
     app.include_router(incidents.router)
     app.include_router(impact.router)
+    app.include_router(operations.router)
 
     return app
 

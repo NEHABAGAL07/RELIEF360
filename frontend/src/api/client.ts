@@ -92,4 +92,40 @@ export const apiClient = {
   },
   getImpactSettlements: (id: string) =>
     requestJson<Array<Record<string, any>>>(`/api/incidents/${id}/impact/settlements`),
+  getConnectivity: (id: string) =>
+    requestJson<Record<string, any>>(`/api/incidents/${id}/connectivity`),
+  recomputeConnectivity: (id: string) =>
+    requestJson<Record<string, any>>(`/api/incidents/${id}/connectivity/recompute`, { method: 'POST' }),
+  listRoutes: (id: string) =>
+    requestJson<Array<Record<string, any>>>(`/api/incidents/${id}/routes`),
+  computeRoute: (id: string, originSettlementId: string, destSettlementId: string) =>
+    requestJson<Record<string, any>>(`/api/incidents/${id}/routes/compute`, {
+      method: 'POST',
+      body: JSON.stringify({
+        origin_settlement_id: originSettlementId,
+        dest_settlement_id: destSettlementId,
+      }),
+    }),
+  listPriorities: (id: string) =>
+    requestJson<Array<Record<string, any>>>(`/api/incidents/${id}/priority`),
+  computePriorities: (id: string, weights?: Record<string, number>) =>
+    requestJson<Array<Record<string, any>>>(`/api/incidents/${id}/priority/compute`, {
+      method: 'POST',
+      body: JSON.stringify({ weights }),
+    }),
+  listResources: (id: string) =>
+    requestJson<Array<Record<string, any>>>(`/api/incidents/${id}/resources`),
+  getResourceRecommendations: (id: string) =>
+    requestJson<Record<string, any>>(`/api/incidents/${id}/resources/recommendations`),
+  listTeams: (id: string) =>
+    requestJson<Array<Record<string, any>>>(`/api/incidents/${id}/teams`),
+  listMissions: (id: string) =>
+    requestJson<Array<Record<string, any>>>(`/api/incidents/${id}/missions`),
+  listFieldReports: (id: string) =>
+    requestJson<Array<Record<string, any>>>(`/api/incidents/${id}/field-reports`),
+  submitFieldReport: (id: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, any>>(`/api/incidents/${id}/field-reports`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };

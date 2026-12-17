@@ -511,3 +511,117 @@ export interface GeocodingSearchResponse {
   error?: string;
 }
 
+export interface CopilotStatusResponse {
+  provider: string;
+  model: string | null;
+  configured: boolean;
+  supported_providers: string[];
+  fallback_mode: string;
+}
+
+export interface CopilotSourceRef {
+  type: string;
+  name: string;
+  incident_id?: string;
+  is_demo?: boolean;
+  organization?: string;
+}
+
+export interface CopilotResponse {
+  status: string;
+  mode: string;
+  incident_id?: string;
+  is_demo?: boolean;
+  answer: string;
+  verified_facts: string[];
+  estimates: string[];
+  unavailable_information: string[];
+  sources: CopilotSourceRef[];
+  llm: CopilotStatusResponse;
+  llm_error?: string | null;
+  timestamp?: string;
+}
+
+export interface WatchSource {
+  provider: string;
+  label?: string;
+  status: string;
+  configured?: boolean;
+  last_synced_at?: string | null;
+  items_fetched?: number;
+  last_error?: string | null;
+  notice?: string | null;
+}
+
+export interface WatchAlert {
+  id: string;
+  provider: string;
+  external_id?: string | null;
+  hazard_type: string;
+  severity: string;
+  title: string;
+  summary?: string | null;
+  location_name?: string | null;
+  state?: string | null;
+  district?: string | null;
+  issued_at?: string | null;
+  expires_at?: string | null;
+  source_url?: string | null;
+  incident_id?: string | null;
+  is_demo?: boolean;
+}
+
+export interface WatchNewsItem {
+  id: string;
+  provider: string;
+  title: string;
+  summary?: string | null;
+  hazard_type?: string | null;
+  published_at?: string | null;
+  source_url?: string | null;
+  incident_id?: string | null;
+}
+
+export interface ReportRecord {
+  id: string;
+  incident_id: string;
+  title: string;
+  report_status: string;
+  report_kind: string;
+  incident_version?: number;
+  content_json: Record<string, unknown>;
+  generated_at: string;
+  reviewed_by?: string | null;
+  is_demo?: boolean;
+}
+
+export interface VulnerabilityZone {
+  id: string;
+  incident_id: string;
+  zone_name?: string;
+  susceptibility_level?: string;
+  score?: number | null;
+  elevation_mean_m?: number | null;
+  slope_deg?: number | null;
+  status?: string;
+  methodology?: string;
+  is_demo?: boolean;
+  computed_at?: string;
+}
+
+export interface SatelliteScene {
+  id: string;
+  incident_id: string;
+  scene_id: string;
+  product_name?: string;
+  sensor: string;
+  polarisation?: string | null;
+  orbit_direction?: string | null;
+  acquisition_time: string;
+  download_status?: string | null;
+  local_path?: string | null;
+  availability_status?: string | null;
+  role?: string | null;
+  is_demo?: boolean;
+}
+

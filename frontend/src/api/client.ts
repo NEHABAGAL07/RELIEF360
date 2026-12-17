@@ -353,9 +353,49 @@ export const apiClient = {
       `/api/watch/sync${provider ? `?provider=${encodeURIComponent(provider)}` : ''}`,
       { method: 'POST' }
     ),
-  getCopilotStatus: () => requestJson<Record<string, any>>('/api/copilot/status'),
+  createTeam: (incidentId: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, unknown>>(`/api/incidents/${incidentId}/teams`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  createMission: (incidentId: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, unknown>>(`/api/incidents/${incidentId}/missions`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  createResource: (incidentId: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, unknown>>(`/api/incidents/${incidentId}/resources`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  downloadScene: (incidentId: string, sceneId: string) =>
+    requestJson<Record<string, unknown>>(
+      `/api/satellite/incidents/${incidentId}/scenes/${sceneId}/download`,
+      { method: 'POST' }
+    ),
+  listValidationRuns: (incidentId: string) =>
+    requestJson<Array<Record<string, unknown>>>(
+      `/api/satellite/incidents/${incidentId}/validation`
+    ),
+  createValidationRun: (incidentId: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, unknown>>(
+      `/api/satellite/incidents/${incidentId}/validation`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+  seedHistoricalArchive: () =>
+    requestJson<Record<string, unknown>>('/api/archive/seed-historical', { method: 'POST' }),
+  ingestUsgsArchive: (minMagnitude = 4.5) =>
+    requestJson<Record<string, unknown>>(
+      `/api/archive/ingest/usgs?min_magnitude=${encodeURIComponent(String(minMagnitude))}`,
+      { method: 'POST' }
+    ),
+  getCopilotStatus: () =>
+    requestJson<import('../types/relief360').CopilotStatusResponse>('/api/copilot/status'),
   queryCopilot: (question: string, incidentId?: string) =>
-    requestJson<Record<string, any>>('/api/copilot/query', {
+    requestJson<import('../types/relief360').CopilotResponse>('/api/copilot/query', {
       method: 'POST',
       body: JSON.stringify({ question, incident_id: incidentId }),
     }),

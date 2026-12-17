@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
@@ -8,13 +8,20 @@ import {
   FileText,
   Layers,
   Menu,
+  Monitor,
+  Moon,
   Radio,
   Route,
   Search,
+  Send,
   ShieldAlert,
+  Sun,
   X,
 } from 'lucide-react';
+import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
+import { useTheme, type ThemePreference } from '../context/ThemeContext';
+import type { CopilotResponse, CopilotStatusResponse } from '../types/relief360';
 import { HazardBadge, ProvenanceBadge } from './StatusBadges';
 
 const NAV_ITEMS = [
@@ -29,6 +36,13 @@ const NAV_ITEMS = [
   { to: '/explore', label: 'Explore Disasters', icon: Compass },
 ];
 
+const QUICK_PROMPTS = [
+  'Summarize the current disaster situation',
+  'Which settlements are isolated?',
+  'Which roads are currently inaccessible?',
+  'Where should rescue resources be prioritized?',
+];
+
 export const AppShell: React.FC = () => {
   const {
     health,
@@ -38,8 +52,48 @@ export const AppShell: React.FC = () => {
     copilotOpen,
     setCopilotOpen,
   } = useIncident();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Persistent Copilot Drawer State
+  const [copilotStatus, setCopilotStatus] = useState<CopilotStatusResponse | null>(null);
+  const [copilotInput, setCopilotInput] = useState('');
+  const [copilotLoading, setCopilotLoading] = useState(false);
+  const [copilotError, setCopilotError] = useState<string | null>(null);
+  const [copilotReply, setCopilotReply] = useState<CopilotResponse | null>(null);
+
+  useEffect(() => {
+    if (!copilotOpen || copilotStatus) return;
+    apiClient
+      .getCopilotStatus()
+      .then(setCopilotStatus)
+      .catch(() => {
+        setCopilotStatus(null);
+      });
+  }, [copilotOpen, copilotStatus]);
+
+  const askCopilot = async (question: string) => {
+    const trimmed = question.trim();
+    if (!trimmed) return;
+    setCopilotLoading(true);
+    setCopilotError(null);
+    try {
+      const res = await apiClient.queryCopilot(trimmed, activeIncident?.id);
+      setCopilotReply(res);
+    } catch (err) {
+      setCopilotError(err instanceof Error ? err.message : 'Copilot query failed.');
+    } finally {
+      setCopilotLoading(false);
+    }
+  };
+
+  const cycleTheme = () => {
+    const order: ThemePreference[] = ['light', 'dark', 'system'];
+    const idx = order.indexOf(theme);
+    setTheme(order[(idx + 1) % order.length]);
+  };
 
   const dbConnected = health?.database.connected ?? false;
   const schemaReady = health?.database.schema_ready ?? true;
@@ -58,201 +112,342 @@ export const AppShell: React.FC = () => {
     ? 'Migration Failed'
     : !schemaReady
     ? 'Schema Pending'
-    : 'PostGIS Online';
-  const dbOnlineAndReady = dbConnected && health?.database.postgis && schemaReady;
+    : 'PostGIS Connected';
+  const dbHealthy = dbConnected && Boolean(health?.database.postgis) && schemaReady;
+  const dbWarning = dbConnected && !dbHealthy;
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#02060f] text-slate-100">
-      {/* Top Bar */}
-      <header className="flex h-12 shrink-0 items-center justify-between border-b border-[#1c2c5c] bg-[#050b1a] px-3 gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* Top Global Incident Bar */}
+      <header className="r360-shell z-30 flex h-12 shrink-0 items-center justify-between border-b px-3">
+        <div className="flex min-w-0 items-center gap-2.5">
           <button
-            type="button"
+            className="rounded-md p-1.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] lg:hidden"
             onClick={() => setMobileNavOpen((v) => !v)}
             aria-label="Toggle navigation"
-            className="rounded p-1 text-slate-300 hover:bg-[#132542] md:hidden"
           >
-            {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            <Menu className="h-4 w-4" />
           </button>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-cyan-500/20 border border-cyan-400/50 text-xs font-bold text-cyan-300">
+          <NavLink
+            to="/command"
+            className="flex items-center gap-2 rounded-md pr-2 transition-opacity hover:opacity-90"
+          >
+            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-sky-500 to-blue-600 text-[11px] font-bold tracking-tight text-white shadow-sm">
               R3
-            </span>
-            <span className="text-sm font-bold tracking-wider text-white">RELIEF360</span>
-            <span className="hidden sm:inline text-[10px] uppercase tracking-widest text-slate-400">
-              India Disaster Intel
-            </span>
-          </div>
+            </div>
+            <div className="leading-none">
+              <div className="text-xs font-bold tracking-wider text-[var(--text-primary)]">
+                RELIEF360
+              </div>
+              <div className="hidden text-[9px] font-medium uppercase tracking-widest text-[var(--text-muted)] sm:block">
+                Geospatial Ops
+              </div>
+            </div>
+          </NavLink>
 
-          <div className="h-5 w-px bg-[#1c2c5c] hidden sm:block" />
-
-          {/* Incident Selector */}
-          <div className="flex items-center gap-2 min-w-0">
-            <label htmlFor="incident-selector" className="sr-only">
-              Active Incident
-            </label>
+          {/* Incident selector */}
+          <div className="flex items-center gap-2 border-l border-[var(--border-subtle)] pl-2.5">
             <select
-              id="incident-selector"
+              aria-label="Active incident"
               value={activeIncident?.id || ''}
               onChange={(e) => selectIncident(e.target.value)}
-              className="max-w-[260px] md:max-w-sm truncate rounded border border-[#1c2c5c] bg-[#0c1836] px-2 py-1 text-xs text-slate-100 focus:border-cyan-400 focus:outline-none"
+              className="r360-input max-w-[200px] truncate rounded-md px-2 py-1 text-xs font-medium sm:max-w-[270px]"
             >
               {incidents.length === 0 ? (
                 <option value="">No incidents loaded</option>
               ) : (
                 incidents.map((inc) => (
                   <option key={inc.id} value={inc.id}>
-                    {inc.is_demo ? '[DEMO] ' : ''}
-                    {inc.name}
+                    {inc.name} ({inc.hazard_type})
                   </option>
                 ))
               )}
             </select>
-
             {activeIncident && (
-              <div className="hidden lg:flex items-center gap-1.5 shrink-0">
+              <div className="hidden items-center gap-1.5 md:flex">
+                <HazardBadge hazard={activeIncident.hazard_type} />
                 <ProvenanceBadge
                   isDemo={activeIncident.is_demo}
                   mode={activeIncident.mode}
                   dataRole={activeIncident.data_role}
                 />
-                <HazardBadge hazard={activeIncident.hazard_type} />
               </div>
             )}
           </div>
         </div>
 
-        {/* Right Top Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2">
           <button
-            type="button"
             onClick={() => navigate('/explore')}
-            className="hidden sm:flex items-center gap-1.5 rounded border border-[#1c2c5c] bg-[#0c1836] px-2.5 py-1 text-xs text-slate-300 hover:border-cyan-500/50 hover:text-white"
+            className="hidden items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] md:flex"
           >
-            <Search className="h-3.5 w-3.5 text-cyan-400" />
-            Find Place / Archive
+            <Search className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            <span>Find Place / Archive</span>
           </button>
 
-          <div
-            className={`hidden md:flex items-center gap-1.5 rounded border px-2 py-1 text-[10px] font-medium ${
-              dbOnlineAndReady
-                ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-300'
-                : 'border-amber-500/40 bg-amber-950/30 text-amber-300'
+          <span
+            className={`hidden items-center gap-1.5 rounded-md border px-2 py-1 text-[10px] font-semibold uppercase tracking-wide sm:inline-flex ${
+              dbHealthy
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300'
+                : dbWarning
+                ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300'
+                : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300'
             }`}
             title={
-              dbOnlineAndReady
-                ? `PostGIS ${health?.database.postgis_version || 'connected'}`
-                : health?.database.error ||
-                  (dbErrorCode === 'schema_not_migrated'
-                    ? "Run 'alembic upgrade head' inside backend/"
-                    : 'Database offline or missing PostGIS')
+              health?.database.error ||
+              (health?.database.postgis
+                ? 'PostgreSQL + PostGIS ready'
+                : 'PostGIS extension required')
             }
           >
             <span
               className={`h-1.5 w-1.5 rounded-full ${
-                dbOnlineAndReady ? 'bg-emerald-400' : 'bg-amber-400'
+                dbHealthy ? 'bg-emerald-500' : dbWarning ? 'bg-amber-500' : 'bg-red-500'
               }`}
             />
             {dbLabel}
-          </div>
+          </span>
 
+          {/* Theme Switcher */}
           <button
             type="button"
+            onClick={cycleTheme}
+            aria-label={`Switch color theme (current: ${theme})`}
+            title={`Theme: ${theme} (resolved: ${resolvedTheme}). Click to cycle Light / Dark / System`}
+            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+          >
+            {theme === 'light' ? (
+              <Sun className="h-3.5 w-3.5 text-amber-500" />
+            ) : theme === 'dark' ? (
+              <Moon className="h-3.5 w-3.5 text-sky-400" />
+            ) : (
+              <Monitor className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            )}
+            <span className="hidden capitalize xl:inline">{theme}</span>
+          </button>
+
+          <button
             onClick={() => setCopilotOpen(!copilotOpen)}
-            aria-expanded={copilotOpen}
-            className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium transition-colors ${
+            className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
               copilotOpen
-                ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
-                : 'border-[#1c2c5c] bg-[#0c1836] text-slate-200 hover:border-cyan-500/50'
+                ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-primary)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Bot className="h-3.5 w-3.5 text-cyan-400" />
-            <span>Copilot</span>
+            <Bot className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Copilot</span>
           </button>
         </div>
       </header>
 
-      {/* Main Body: Left Nav Rail + Workspace + Collapsible Copilot */}
-      <div className="relative flex flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Left Navigation Rail */}
-        <nav
-          aria-label="Primary navigation"
-          className={`${
-            mobileNavOpen ? 'flex' : 'hidden'
-          } md:flex absolute md:static inset-y-0 left-0 z-30 w-52 md:w-48 shrink-0 flex-col border-r border-[#1c2c5c] bg-[#050b1a] p-2 gap-0.5`}
+        <aside
+          className={`r360-shell z-20 shrink-0 flex-col border-r py-2.5 ${
+            mobileNavOpen
+              ? 'fixed inset-y-12 left-0 flex w-60 shadow-xl'
+              : 'r360-sidebar hidden lg:flex'
+          }`}
         >
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                onClick={() => setMobileNavOpen(false)}
-                className={({ isActive }) =>
-                  `flex items-center gap-2.5 rounded px-2.5 py-2 text-xs font-medium transition-colors ${
-                    isActive
-                      ? 'bg-cyan-500/15 text-cyan-300 border-l-2 border-cyan-400'
-                      : 'text-slate-400 hover:bg-[#0e1a38] hover:text-slate-100'
-                  }`
-                }
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </NavLink>
-            );
-          })}
+          <nav className="flex flex-1 flex-col gap-0.5 px-2" aria-label="Main navigation">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  onClick={() => setMobileNavOpen(false)}
+                  title={item.label}
+                  className={({ isActive }) =>
+                    `group flex items-center gap-3 rounded-md px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
+                      isActive
+                        ? 'bg-[var(--accent-surface)] text-[var(--accent-primary)] ring-1 ring-inset ring-[var(--accent-primary)]/25'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                    }`
+                  }
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span
+                    className={
+                      mobileNavOpen ? 'inline opacity-100' : 'nav-text truncate'
+                    }
+                  >
+                    {item.label}
+                  </span>
+                </NavLink>
+              );
+            })}
+          </nav>
 
-          <div className="mt-auto border-t border-[#1c2c5c] pt-2 px-1 text-[10px] text-slate-500">
-            <div>India-First Geospatial Ops</div>
-            <div className="mt-0.5 text-slate-600">Modular Monolith · v0.1</div>
+          <div className="border-t border-[var(--border-subtle)] px-2.5 pt-2 text-[10px] text-[var(--text-muted)]">
+            <div className="flex items-center justify-center gap-1.5 lg:justify-start">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+              <span className={mobileNavOpen ? 'inline' : 'nav-text truncate'}>
+                {health?.environment ? `${health.environment.toUpperCase()} · Live API` : 'Live System'}
+              </span>
+            </div>
           </div>
-        </nav>
+        </aside>
 
-        {/* Active Workspace */}
-        <main className="flex-1 overflow-hidden relative">
-          <Outlet />
+        {/* Main Active View */}
+        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+          <div key={location.pathname} className="r360-page-enter flex min-h-0 flex-1 flex-col">
+            <Outlet />
+          </div>
         </main>
 
-        {/* Collapsible Persistent Copilot Drawer */}
+        {/* Persistent Copilot Drawer */}
         {copilotOpen && (
-          <aside
-            aria-label="RELIEF360 Copilot Drawer"
-            className="w-80 shrink-0 border-l border-[#1c2c5c] bg-[#081126] flex flex-col"
-          >
-            <div className="flex items-center justify-between border-b border-[#1c2c5c] px-3 py-2.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-cyan-300">
-                <Bot className="h-4 w-4" />
+          <aside className="r360-shell r360-drawer-enter z-20 flex w-80 shrink-0 flex-col border-l shadow-xl sm:w-96">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3.5 py-2.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                <Bot className="h-4 w-4 text-[var(--accent-primary)]" />
                 <span>RELIEF360 Copilot</span>
               </div>
               <button
-                type="button"
                 onClick={() => setCopilotOpen(false)}
-                aria-label="Close Copilot"
-                className="rounded p-1 text-slate-400 hover:bg-[#132542] hover:text-white"
+                className="rounded-md p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                aria-label="Close Copilot drawer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="p-3 text-xs space-y-2.5 overflow-y-auto flex-1">
-              <div className="rounded border border-[#1c2c5c] bg-[#0e1a38] p-2.5">
-                <div className="text-[10px] uppercase tracking-wider text-slate-400">
-                  Active Incident Context
+
+            <div className="flex-1 space-y-3 overflow-y-auto p-3.5 text-xs">
+              <div className="r360-surface rounded-lg p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    Grounded Intelligence
+                  </span>
+                  <span className="font-mono-data text-[10px] text-[var(--text-muted)]">
+                    {copilotStatus?.configured
+                      ? `${copilotStatus.provider}${copilotStatus.model ? ` · ${copilotStatus.model}` : ''}`
+                      : 'Deterministic Grounding'}
+                  </span>
                 </div>
-                <div className="mt-1 font-medium text-slate-100">
-                  {activeIncident ? activeIncident.name : 'No incident selected'}
-                </div>
-              </div>
-              <div className="rounded border border-amber-500/40 bg-amber-950/25 p-2.5 text-amber-100">
-                <div className="font-semibold">Copilot LLM not configured</div>
-                <p className="mt-1 text-[11px] text-amber-200/80">
-                  Set <code className="text-amber-300">LLM_PROVIDER</code> and{' '}
-                  <code className="text-amber-300">LLM_API_KEY</code> in <code className="text-amber-300">.env</code>{' '}
-                  to enable RAG + tool-backed disaster queries. Full Copilot tools &amp; knowledge base arrive in Phase 9.
+                <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                  Answers use verified PostGIS, routing, watch, and incident records for{' '}
+                  <strong className="text-[var(--text-secondary)]">
+                    {activeIncident ? activeIncident.name : 'the active workspace'}
+                  </strong>
+                  . Unavailable metrics are never fabricated.
                 </p>
               </div>
+
+              <div className="space-y-1">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Quick Operational Prompts
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_PROMPTS.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      disabled={copilotLoading}
+                      onClick={() => {
+                        setCopilotInput(q);
+                        void askCopilot(q);
+                      }}
+                      className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-left text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-50"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {copilotError && (
+                <div className="rounded-lg border border-red-300 bg-red-50 p-2.5 text-[11px] text-red-700 dark:border-red-500/40 dark:bg-red-950/30 dark:text-red-300">
+                  {copilotError}
+                </div>
+              )}
+
+              {copilotLoading && (
+                <div className="space-y-2">
+                  <div className="r360-skeleton h-4 w-3/4 rounded" />
+                  <div className="r360-skeleton h-20 rounded" />
+                </div>
+              )}
+
+              {copilotReply && !copilotLoading && (
+                <div className="space-y-2.5">
+                  <div className="r360-panel rounded-lg p-3">
+                    <div className="mb-1 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                      <span>Provider: {copilotReply.llm?.provider || 'grounded'}</span>
+                      <span className="font-mono-data">{copilotReply.mode}</span>
+                    </div>
+                    <p className="whitespace-pre-wrap leading-relaxed text-[var(--text-primary)]">
+                      {copilotReply.answer}
+                    </p>
+                  </div>
+
+                  {copilotReply.verified_facts.length > 0 && (
+                    <div className="rounded-lg border border-emerald-300 bg-emerald-50/70 p-2.5 dark:border-emerald-500/35 dark:bg-emerald-950/20">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                        Verified Facts
+                      </div>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-emerald-900 dark:text-emerald-200">
+                        {copilotReply.verified_facts.map((fact, idx) => (
+                          <li key={idx}>{fact}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {copilotReply.estimates.length > 0 && (
+                    <div className="rounded-lg border border-sky-300 bg-sky-50/70 p-2.5 dark:border-sky-500/35 dark:bg-sky-950/20">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                        Estimates
+                      </div>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-sky-900 dark:text-sky-200">
+                        {copilotReply.estimates.map((est, idx) => (
+                          <li key={idx}>{est}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {copilotReply.unavailable_information.length > 0 && (
+                    <div className="rounded-lg border border-amber-300 bg-amber-50/70 p-2.5 dark:border-amber-500/35 dark:bg-amber-950/20">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                        Unavailable Information
+                      </div>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-amber-900 dark:text-amber-200">
+                        {copilotReply.unavailable_information.map((unav, idx) => (
+                          <li key={idx}>{unav}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void askCopilot(copilotInput);
+              }}
+              className="flex items-center gap-2 border-t border-[var(--border-subtle)] p-2.5"
+            >
+              <input
+                type="text"
+                value={copilotInput}
+                onChange={(e) => setCopilotInput(e.target.value)}
+                placeholder="Ask about isolated zones, routes, teams..."
+                className="r360-input flex-1 rounded-md px-2.5 py-1.5 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={copilotLoading || !copilotInput.trim()}
+                className="inline-flex items-center justify-center rounded-md bg-[var(--accent-primary)] px-2.5 py-1.5 text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                aria-label="Send Copilot prompt"
+              >
+                <Send className="h-3.5 w-3.5" />
+              </button>
+            </form>
           </aside>
         )}
       </div>

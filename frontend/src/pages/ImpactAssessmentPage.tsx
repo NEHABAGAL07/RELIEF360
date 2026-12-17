@@ -96,8 +96,8 @@ export const ImpactAssessmentPage: React.FC = () => {
       header: 'Asset',
       render: (r) => (
         <div>
-          <div className="font-medium text-slate-100">{r.name}</div>
-          <div className="text-[10px] text-slate-400 uppercase">{r.asset_type}</div>
+          <div className="font-medium text-[var(--text-primary)]">{r.name}</div>
+          <div className="text-[10px] text-[var(--text-muted)] uppercase">{r.asset_type}</div>
         </div>
       ),
     },
@@ -108,10 +108,10 @@ export const ImpactAssessmentPage: React.FC = () => {
         <span
           className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
             r.exposure_status === 'potentially_exposed'
-              ? 'bg-amber-500/20 text-amber-300'
+              ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
               : r.exposure_status === 'unexposed'
-              ? 'bg-slate-700/40 text-slate-300'
-              : 'bg-slate-800 text-slate-400'
+              ? 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'
+              : 'bg-[var(--bg-muted)] text-[var(--text-muted)]'
           }`}
         >
           {r.exposure_status.replace(/_/g, ' ')}
@@ -125,10 +125,10 @@ export const ImpactAssessmentPage: React.FC = () => {
         <span
           className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
             r.field_damage_status === 'damaged' || r.field_damage_status === 'destroyed'
-              ? 'bg-red-500/20 text-red-300'
+              ? 'bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-300'
               : r.field_damage_status === 'intact'
-              ? 'bg-emerald-500/20 text-emerald-300'
-              : 'bg-slate-800 text-slate-400'
+              ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+              : 'bg-[var(--bg-muted)] text-[var(--text-muted)]'
           }`}
         >
           {r.field_damage_status}
@@ -143,10 +143,10 @@ export const ImpactAssessmentPage: React.FC = () => {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1c2c5c] bg-[#081126] px-4 py-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-2 text-xs">
         <div className="flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-amber-400" />
-          <h1 className="text-sm font-semibold text-white">Impact Assessment</h1>
+          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          <h1 className="text-sm font-semibold text-[var(--text-primary)]">Impact Assessment</h1>
           {activeIncident && (
             <ProvenanceBadge
               isDemo={activeIncident.is_demo}
@@ -161,24 +161,24 @@ export const ImpactAssessmentPage: React.FC = () => {
             type="button"
             onClick={handleIngestOsm}
             disabled={!activeIncident}
-            className="flex items-center gap-1 rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-500/50 disabled:opacity-50"
+            className="flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] disabled:opacity-50"
           >
-            <Server className="h-3.5 w-3.5 text-cyan-400" />
+            <Server className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
             Fetch OSM Infrastructure
           </button>
           <button
             type="button"
             onClick={handleRecompute}
             disabled={!activeIncident}
-            className="flex items-center gap-1 rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-500/50 disabled:opacity-50"
+            className="flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] disabled:opacity-50"
           >
-            <RefreshCw className="h-3.5 w-3.5 text-cyan-400" />
+            <RefreshCw className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
             Recompute Exposure
           </button>
           {activeIncident && (
             <a
               href={`/api/incidents/${activeIncident.id}/impact/export`}
-              className="flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] text-cyan-200 hover:bg-cyan-500/25"
+              className="flex items-center gap-1 rounded border border-sky-300 dark:border-cyan-500/40 bg-sky-50 dark:bg-cyan-500/15 px-2.5 py-1 text-[11px] text-sky-800 dark:text-cyan-200 hover:bg-sky-100 dark:hover:bg-cyan-500/25"
             >
               <Download className="h-3.5 w-3.5" />
               Export CSV
@@ -189,9 +189,9 @@ export const ImpactAssessmentPage: React.FC = () => {
 
       <div className="flex flex-1 overflow-hidden">
         {/* Left Analytical Panel */}
-        <div className="w-full md:w-[480px] shrink-0 overflow-y-auto border-r border-[#1c2c5c] bg-[#050b1a] p-3 text-xs space-y-3">
+        <div className="w-full md:w-[480px] shrink-0 overflow-y-auto border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs space-y-3">
           {actionNotice && (
-            <div className="rounded border border-cyan-500/40 bg-cyan-950/30 p-2 text-[11px] text-cyan-100">
+            <div className="rounded border border-sky-300 dark:border-cyan-500/40 bg-sky-50 dark:bg-cyan-950/30 p-2 text-[11px] text-sky-900 dark:text-cyan-100">
               {actionNotice}
             </div>
           )}
@@ -203,43 +203,43 @@ export const ImpactAssessmentPage: React.FC = () => {
             />
           ) : (
             <>
-              <div className="rounded border border-amber-500/30 bg-amber-950/20 p-2 text-[11px] text-amber-200">
+              <div className="rounded border border-amber-300 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/20 p-2 text-[11px] text-amber-800 dark:text-amber-200">
                 <strong>Exposure vs. Confirmed Damage:</strong> Satellite intersection identifies{' '}
                 <em>potentially exposed</em> assets only. Structural damage requires field confirmation.
               </div>
 
               {/* Compact Metrics */}
               <div className="grid grid-cols-2 gap-2">
-                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
-                  <div className="text-[10px] uppercase text-slate-400">Buildings Exposed</div>
-                  <div className="mt-0.5 font-mono text-sm font-semibold text-amber-300">
+                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
+                  <div className="text-[10px] uppercase text-[var(--text-muted)]">Buildings Exposed</div>
+                  <div className="mt-0.5 font-mono-data text-sm font-semibold text-amber-700 dark:text-amber-300">
                     {infra?.buildings?.potentially_exposed ?? 'Not analyzed'} /{' '}
                     {infra?.buildings?.total ?? 0}
                   </div>
                 </div>
-                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
-                  <div className="text-[10px] uppercase text-slate-400">Exposed Road Length</div>
-                  <div className="mt-0.5 font-mono text-sm font-semibold text-blue-300">
+                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
+                  <div className="text-[10px] uppercase text-[var(--text-muted)]">Exposed Road Length</div>
+                  <div className="mt-0.5 font-mono-data text-sm font-semibold text-blue-700 dark:text-blue-300">
                     {roads?.exposed_length_km !== null && roads?.exposed_length_km !== undefined
                       ? `${roads.exposed_length_km} km`
                       : 'Not analyzed'}
                   </div>
                 </div>
-                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
-                  <div className="text-[10px] uppercase text-slate-400">Bridges (Exposed / Damaged)</div>
-                  <div className="mt-0.5 font-mono text-sm font-semibold text-cyan-300">
+                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
+                  <div className="text-[10px] uppercase text-[var(--text-muted)]">Bridges (Exposed / Damaged)</div>
+                  <div className="mt-0.5 font-mono-data text-sm font-semibold text-sky-700 dark:text-cyan-300">
                     {infra?.bridges?.potentially_exposed ?? 'N/A'} /{' '}
                     {infra?.bridges?.field_damaged_or_destroyed ?? 0}
                   </div>
                 </div>
-                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
-                  <div className="text-[10px] uppercase text-slate-400">Population Exposure</div>
-                  <div className="mt-0.5 font-mono text-sm font-semibold text-slate-200">
+                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
+                  <div className="text-[10px] uppercase text-[var(--text-muted)]">Population Exposure</div>
+                  <div className="mt-0.5 font-mono-data text-sm font-semibold text-[var(--text-secondary)]">
                     {pop?.status === 'completed' && pop.total_exposed !== null
                       ? pop.total_exposed.toLocaleString()
                       : 'Unavailable'}
                   </div>
-                  <div className="mt-0.5 text-[10px] text-slate-400 truncate" title={pop?.methodology || ''}>
+                  <div className="mt-0.5 text-[10px] text-[var(--text-muted)] truncate" title={pop?.methodology || ''}>
                     {pop?.methodology || 'Requires WorldPop/GPW raster'}
                   </div>
                 </div>
@@ -251,7 +251,7 @@ export const ImpactAssessmentPage: React.FC = () => {
                   aria-label="Filter by asset type"
                   value={assetTypeFilter}
                   onChange={(e) => setAssetTypeFilter(e.target.value)}
-                  className="flex-1 rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-xs text-slate-100"
+                  className="flex-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-xs text-[var(--text-primary)]"
                 >
                   <option value="">All Asset Types</option>
                   <option value="building">Buildings</option>
@@ -263,7 +263,7 @@ export const ImpactAssessmentPage: React.FC = () => {
                   aria-label="Filter by exposure status"
                   value={exposureFilter}
                   onChange={(e) => setExposureFilter(e.target.value)}
-                  className="flex-1 rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-xs text-slate-100"
+                  className="flex-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-xs text-[var(--text-primary)]"
                 >
                   <option value="">All Exposure States</option>
                   <option value="potentially_exposed">Potentially Exposed</option>
@@ -273,7 +273,7 @@ export const ImpactAssessmentPage: React.FC = () => {
               </div>
 
               {loading ? (
-                <div className="text-slate-400">Loading infrastructure records...</div>
+                <div className="text-[var(--text-muted)]">Loading infrastructure records...</div>
               ) : (
                 <DataTable
                   columns={columns}

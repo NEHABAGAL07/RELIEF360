@@ -1,30 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import './motion.css';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 
-/** Intercepts internal link clicks: cover, swap route, reveal. */
+/**
+ * Subtle non-blocking route transition indicator.
+ * Never intercepts clicks or delays emergency navigation.
+ */
 export function Curtain() {
-  const navigate = useNavigate();
   const { pathname } = useLocation();
-  const [phase, setPhase] = useState<'idle' | 'in' | 'out'>('idle');
-  const busy = useRef(false);
-  const path = useRef(pathname);
-  path.current = pathname;
+  const [active, setActive] = useState(false);
+
   useEffect(() => {
-    const onClick = (e: MouseEvent) => {
-      const a = (e.target as Element).closest?.('a[href^="/"]');
-      const href = a?.getAttribute('href');
-      if (!href || href.startsWith('/api') || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-      e.preventDefault();
-      if (busy.current || href === path.current) return;
-      busy.current = true;
-      setPhase('in');
-      setTimeout(() => { navigate(href); window.scrollTo(0, 0); setPhase('out'); }, 650);
-      setTimeout(() => { setPhase('idle'); busy.current = false; }, 1400);
-    };
-    document.addEventListener('click', onClick, true);
-    return () => document.removeEventListener('click', onClick, true);
-  }, [navigate]);
-  return <div className={`curtain ${phase}`} aria-hidden="true"><i /><i /><i /></div>;
+    setActive(true);
+    const timer = window.setTimeout(() => setActive(false), 220);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none fixed inset-x-0 top-0 z-[2000] h-[2px] origin-left bg-gradient-to-r from-sky-500 via-cyan-400 to-sky-500 transition-opacity duration-200 ${
+        active ? 'opacity-90' : 'opacity-0'
+      }`}
+    />
+  );
 }

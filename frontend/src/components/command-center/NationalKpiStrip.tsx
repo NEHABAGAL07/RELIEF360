@@ -23,12 +23,12 @@ interface NationalKpiStripProps {
 }
 
 const KPI_ICONS: Record<string, React.ReactNode> = {
-  active_disasters: <AlertTriangle className="h-4 w-4 text-red-400" />,
-  people_affected: <Users className="h-4 w-4 text-amber-400" />,
-  critical_alerts: <Bell className="h-4 w-4 text-orange-400" />,
-  active_rescue_teams: <Shield className="h-4 w-4 text-cyan-400" />,
-  operational_hospitals: <Building2 className="h-4 w-4 text-emerald-400" />,
-  active_relief_shelters: <Home className="h-4 w-4 text-teal-400" />,
+  active_disasters: <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400" />,
+  people_affected: <Users className="h-4 w-4 text-amber-600 dark:text-amber-400" />,
+  critical_alerts: <Bell className="h-4 w-4 text-orange-600 dark:text-orange-400" />,
+  active_rescue_teams: <Shield className="h-4 w-4 text-sky-600 dark:text-cyan-400" />,
+  operational_hospitals: <Building2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />,
+  active_relief_shelters: <Home className="h-4 w-4 text-teal-600 dark:text-teal-400" />,
 };
 
 const SEVERITY_ACCENTS: Record<string, string> = {
@@ -48,7 +48,7 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
 }) => {
   if (error) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded border border-red-500/40 bg-red-950/25 px-3 py-2 text-xs">
+      <div className="flex items-center justify-between gap-3 rounded border border-red-300 dark:border-red-500/40 bg-red-50/80 dark:bg-red-950/25 px-3 py-2 text-xs">
         <EmptyOrUnavailableState
           title="National Situation Overview Unavailable"
           description={error}
@@ -58,7 +58,7 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
           <button
             type="button"
             onClick={onRetry}
-            className="shrink-0 rounded border border-red-400/50 bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-200 hover:bg-red-500/25"
+            className="shrink-0 rounded border border-red-300 dark:border-red-400/50 bg-red-50 dark:bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-500/25"
           >
             Retry
           </button>
@@ -73,11 +73,11 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
         {Array.from({ length: 6 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-28 animate-pulse rounded border border-[#1d3250] bg-[#0b1526]/80 p-3"
+            className="h-28 animate-pulse rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3"
           >
-            <div className="h-3 w-24 rounded bg-[#132542]" />
-            <div className="mt-3 h-6 w-16 rounded bg-[#132542]" />
-            <div className="mt-3 h-2.5 w-full rounded bg-[#101e34]" />
+            <div className="h-3 w-24 rounded bg-[var(--bg-muted)]" />
+            <div className="mt-3 h-6 w-16 rounded bg-[var(--bg-muted)]" />
+            <div className="mt-3 h-2.5 w-full rounded bg-[var(--bg-muted)]" />
           </div>
         ))}
       </div>
@@ -96,15 +96,15 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
 
   return (
     <section aria-label="National Situation Overview" className="space-y-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
         <div className="flex items-center gap-2">
-          <Activity className="h-3.5 w-3.5 text-cyan-400" />
-          <span className="font-semibold uppercase tracking-wider text-slate-200">
+          <Activity className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
+          <span className="font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
             National Situation Overview
           </span>
           {overview?.data_scope.has_demo_data && <ProvenanceBadge isDemo />}
         </div>
-        <div className="flex flex-wrap items-center gap-3 font-mono text-[10px]">
+        <div className="flex flex-wrap items-center gap-3 font-mono-data text-[10px]">
           {overview && (
             <span>
               Severity: {overview.severity_breakdown.critical || 0} crit ·{' '}
@@ -127,22 +127,22 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
               type="button"
               disabled={!clickable}
               onClick={() => clickable && onCardClick?.(card)}
-              className={`group flex flex-col justify-between rounded border border-[#1d3250] bg-[#0b1526]/90 p-2.5 text-left backdrop-blur-sm transition-colors ${
+              className={`group flex flex-col justify-between rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2.5 text-left backdrop-blur-sm transition-colors ${
                 SEVERITY_ACCENTS[card.severity] || SEVERITY_ACCENTS.normal
               } ${
                 clickable
-                  ? 'cursor-pointer hover:border-cyan-500/60 hover:bg-[#0f1d33]'
+                  ? 'cursor-pointer hover:border-[var(--accent-primary)] hover:bg-[var(--bg-hover)]'
                   : 'cursor-default'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
-                  {KPI_ICONS[card.id] || <Activity className="h-4 w-4 text-cyan-400" />}
+                <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                  {KPI_ICONS[card.id] || <Activity className="h-4 w-4 text-sky-600 dark:text-cyan-400" />}
                   <span>{card.label}</span>
                 </span>
                 <div className="flex items-center gap-1 shrink-0">
                   {card.is_demo && (
-                    <span className="rounded bg-purple-500/20 px-1 py-0.5 text-[9px] font-semibold text-purple-200">
+                    <span className="rounded bg-purple-100 dark:bg-purple-500/20 px-1 py-0.5 text-[9px] font-semibold text-purple-800 dark:text-purple-200">
                       DEMO
                     </span>
                   )}
@@ -151,17 +151,17 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
               </div>
 
               <div className="my-2 flex items-baseline justify-between gap-2">
-                <div className="font-mono text-2xl font-bold tracking-tight text-white">
+                <div className="font-mono-data text-2xl font-bold tracking-tight text-[var(--text-primary)]">
                   {card.display_value}
                 </div>
                 {card.trend && (
                   <span
                     className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${
                       card.trend_direction === 'up'
-                        ? 'text-amber-300'
+                        ? 'text-amber-700 dark:text-amber-300'
                         : card.trend_direction === 'down'
-                        ? 'text-emerald-300'
-                        : 'text-slate-400'
+                        ? 'text-emerald-700 dark:text-emerald-300'
+                        : 'text-[var(--text-muted)]'
                     }`}
                   >
                     {card.trend_direction === 'up' && <ArrowUpRight className="h-3 w-3" />}
@@ -175,17 +175,17 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
               </div>
 
               <div className="space-y-1">
-                <p className="line-clamp-2 text-[11px] leading-snug text-slate-400">
+                <p className="line-clamp-2 text-[11px] leading-snug text-[var(--text-muted)]">
                   {card.description}
                 </p>
-                <div className="flex items-center justify-between border-t border-[#1d3250]/60 pt-1 text-[10px] text-slate-500">
-                  <span className="font-mono">
+                <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-1 text-[10px] text-[var(--text-muted)]">
+                  <span className="font-mono-data">
                     {card.last_updated
                       ? new Date(card.last_updated).toLocaleTimeString()
                       : 'No timestamp'}
                   </span>
                   {clickable && (
-                    <span className="text-cyan-400 group-hover:underline">Inspect →</span>
+                    <span className="text-sky-600 dark:text-cyan-400 group-hover:underline">Inspect →</span>
                   )}
                 </div>
               </div>

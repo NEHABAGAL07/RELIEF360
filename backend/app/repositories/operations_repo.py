@@ -3,21 +3,18 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, List, Optional, Sequence
 
 from sqlalchemy import asc, desc, select, update
 from sqlalchemy.orm import Session
 
 from app.models.geospatial import InfrastructureAsset, ShelterStatus
-from app.models.incident import new_id
 from app.models.operations import (
     ConnectivityResult,
     EvacuationRequest,
     FieldReport,
     NewsItem,
     OfficialAlert,
-    PriorityAssessment,
-    ProviderSyncStatus,
     RescueMission,
     RescueRoute,
     RescueTeam,

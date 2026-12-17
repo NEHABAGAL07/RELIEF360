@@ -6,7 +6,6 @@ from datetime import datetime, timedelta, timezone
 import json
 from typing import Any, Dict, List, Optional, Sequence
 
-from geoalchemy2 import functions as geo_func
 from sqlalchemy import case, desc, func, select
 from sqlalchemy.orm import Session
 
@@ -15,12 +14,10 @@ from app.models.geospatial import (
     InfrastructureAsset,
     PopulationExposure,
     RoadSegment,
-    SatelliteScene,
-    VulnerabilityAssessment,
 )
-from app.models.incident import AppNotification, DisasterIncident, Place
-from app.models.operations import FieldReport, OfficialAlert, RescueTeam
-from app.models.telemetry import HydroWeatherObservation, MonitoringStation
+from app.models.incident import DisasterIncident
+from app.models.operations import FieldReport, RescueTeam
+from app.models.telemetry import HydroWeatherObservation
 from app.repositories.base import BaseRepository
 from app.services.spatial_queries import geojson_expr
 

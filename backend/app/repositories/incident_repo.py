@@ -213,7 +213,7 @@ class IncidentRepository(BaseRepository[DisasterIncident]):
         stmt = (
             select(Place)
             .where(Place.normalized_query == normalized_query)
-            .order_by(desc(Place.created_at))
+            .order_by(desc(Place.cached_at))
             .limit(limit)
         )
         return list(self.db.execute(stmt).scalars().all())

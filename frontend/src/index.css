@@ -31,7 +31,6 @@
   color: #38bdf8 !important;
 }
 
-<<<<<<< HEAD
 @theme{--color-amber-100:#ede9fe;--color-amber-200:#ddd6fe;--color-amber-300:#c4b5fd;--color-amber-400:#a78bfa;--color-amber-500:#8b5cf6;--color-amber-600:#6d4ae0;--color-amber-950:#1e1546}
 header.h-12{background:linear-gradient(90deg,#071433,#050b18)!important}
 nav a{transition:translate .25s,background .25s}nav a:hover{translate:5px 0}
@@ -78,9 +77,8 @@ div:has(>.kpis){width:100%}
 @media(max-width:1000px){.kpis{grid-template-columns:repeat(2,1fr)}}
 .maplibregl-map::after{content:'';position:absolute;inset:0;pointer-events:none;background:#0a1638;mix-blend-mode:lighten}
 .maplibregl-control-container{position:relative;z-index:1}
-=======
+
 /* Dark mode styling scoped strictly to the basemap tile canvas container */
 .resqx-dark-tile-layer {
   filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
 }
->>>>>>> 050708e (command center)

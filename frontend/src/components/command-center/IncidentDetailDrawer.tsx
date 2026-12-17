@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Clock, Database, MapPin, Shield, Users, X } from 'lucide-react';
-import type { NationalIncidentMarkerDetail } from '../../types/resqx';
+import type { NationalIncidentMarkerDetail } from '../../types/relief360';
 import { HazardBadge, ProvenanceBadge, SeverityBadge } from '../StatusBadges';
 
 interface IncidentDetailDrawerProps {

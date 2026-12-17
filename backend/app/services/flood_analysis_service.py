@@ -16,7 +16,7 @@ from app.models.geospatial import (
     Settlement,
 )
 from app.models.incident import DisasterIncident, new_id
-from app.services.geometry_utils import compute_geodesic_area_km2
+from app.services.geometry_utils import compute_geodesic_area_km2, validate_polygon_geojson
 from app.services.incident_service import record_audit
 from app.services.population_exposure_service import (
     compute_population_exposure,
@@ -168,9 +168,7 @@ def store_flood_geojson_result(
     parsed_polys = []
     for feat in features:
         geom_dict = feat.get("geometry") or feat
-        shp = shape(geom_dict)
-        if isinstance(shp, Polygon):
-            shp = MultiPolygon([shp])
+        shp = validate_polygon_geojson(geom_dict)
         area_km2 = compute_geodesic_area_km2(shp)
         total_area += area_km2
         props = feat.get("properties") or {}
@@ -270,15 +268,25 @@ def get_detailed_impact_summary(db: Session, incident_id: str) -> Optional[Dict[
             "total_area_km2": flood_res.total_area_km2 if flood_res else None,
             "confidence": flood_res.confidence if flood_res else None,
             "pipeline_version": flood_res.pipeline_version if flood_res else None,
+            "processing_method": flood_res.processing_method if flood_res else None,
             "source_data": flood_res.source_data if flood_res else None,
+            "acquisition_date": flood_res.acquisition_date.isoformat() if flood_res and flood_res.acquisition_date else None,
             "processing_timestamp": flood_res.processing_timestamp.isoformat() if flood_res else None,
+            "methodology": flood_res.methodology if flood_res else None,
+            "uncertainty_notes": flood_res.uncertainty_notes if flood_res else None,
+            "provenance": flood_res.provenance if flood_res else None,
             "limitations": flood_res.limitations if flood_res else "Flood analysis not yet executed.",
+            "is_demo": flood_res.is_demo if flood_res else inc.is_demo,
+            "data_role": flood_res.data_role if flood_res else inc.data_role,
         },
         "infrastructure": {
             "buildings": _count_type("building"),
             "bridges": _count_type("bridge"),
             "hospitals": _count_type("hospital"),
             "shelters": _count_type("shelter"),
+            "schools": _count_type("school"),
+            "government_buildings": _count_type("government"),
+            "critical_infrastructure": _count_type("critical_infra"),
         },
         "roads": {
             "total_segments": len(roads),
@@ -293,4 +301,52 @@ def get_detailed_impact_summary(db: Session, incident_id: str) -> Optional[Dict[
             "isolated": sum(1 for s in settlements if s.isolation_status == "isolated") if any(s.isolation_status != "not_analyzed" for s in settlements) else None,
         },
         "population": serialize_population_exposure(pop_res),
+    }
+
+
+def get_flood_progression(db: Session, incident_id: str) -> Optional[Dict[str, Any]]:
+    """Return chronological flood analysis results for temporal progression tracking."""
+    inc = db.get(DisasterIncident, incident_id)
+    if not inc:
+        return None
+    results = (
+        db.execute(
+            select(FloodResult)
+            .where(FloodResult.incident_id == incident_id, FloodResult.data_role != "validation_reference")
+            .order_by(FloodResult.acquisition_date.asc().nulls_last(), FloodResult.processing_timestamp.asc())
+        )
+        .scalars()
+        .all()
+    )
+    timeline = []
+    prev_area: Optional[float] = None
+    for r in results:
+        delta = (
+            round(r.total_area_km2 - prev_area, 4)
+            if (r.total_area_km2 is not None and prev_area is not None)
+            else None
+        )
+        if r.total_area_km2 is not None:
+            prev_area = r.total_area_km2
+        timeline.append(
+            {
+                "id": r.id,
+                "status": r.status,
+                "source_data": r.source_data,
+                "acquisition_date": r.acquisition_date.isoformat() if r.acquisition_date else None,
+                "processing_timestamp": r.processing_timestamp.isoformat(),
+                "processing_method": r.processing_method or r.pipeline_version,
+                "total_area_km2": r.total_area_km2,
+                "area_delta_km2": delta,
+                "confidence": r.confidence,
+                "provenance": r.provenance,
+                "is_demo": r.is_demo,
+                "data_role": r.data_role,
+            }
+        )
+    return {
+        "incident_id": inc.id,
+        "is_demo": inc.is_demo,
+        "count": len(timeline),
+        "progression": timeline,
     }

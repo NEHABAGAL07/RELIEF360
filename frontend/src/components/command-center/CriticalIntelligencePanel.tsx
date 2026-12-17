@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Brain, Crosshair, RefreshCw } from 'lucide-react';
-import type { CriticalIntelligenceResponse, IntelligenceItem } from '../../types/resqx';
+import type { CriticalIntelligenceResponse, IntelligenceItem } from '../../types/relief360';
 import {
   EmptyOrUnavailableState,
   EpistemicBadge,

@@ -149,6 +149,7 @@ class FieldReport(Base):
         Geometry(geometry_type="POINT", srid=4326, spatial_index=True), nullable=True
     )
     summary: Mapped[str] = mapped_column(Text, nullable=False)
+    attachments: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     verification_status: Mapped[str] = mapped_column(String(32), nullable=False, default="field_confirmed")
     data_role: Mapped[str] = mapped_column(String(32), nullable=False, default="field_confirmed")
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -188,7 +189,26 @@ class OfficialAlert(Base):
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     verification_status: Mapped[str] = mapped_column(String(32), nullable=False, default="official_verified")
     dedup_hash: Mapped[str] = mapped_column(String(128), nullable=False, unique=True)
+    external_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    geom: Mapped[Optional[object]] = mapped_column(
+        Geometry(geometry_type="POINT", srid=4326, spatial_index=True), nullable=True
+    )
     raw_payload: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+
+
+class ProviderSyncStatus(Base):
+    __tablename__ = "provider_sync_statuses"
+
+    provider_name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    display_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    feed_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="not_configured")
+    last_attempt_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_success_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    records_fetched: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    records_inserted: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
 
 class KnowledgeDocument(Base):

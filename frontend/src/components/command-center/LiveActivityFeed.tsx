@@ -13,7 +13,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
-import type { ActivityEvent } from '../../types/resqx';
+import type { ActivityEvent } from '../../types/relief360';
 import { EmptyOrUnavailableState, ProvenanceBadge, SeverityBadge } from '../StatusBadges';
 
 interface LiveActivityFeedProps {

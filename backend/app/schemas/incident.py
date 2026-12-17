@@ -41,6 +41,24 @@ class IncidentCreate(BaseModel):
     official_verification_status: str = "unverified"
 
 
+class IncidentUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2, max_length=255)
+    hazard_type: Optional[str] = Field(default=None, max_length=64)
+    status: Optional[str] = Field(default=None, max_length=64)
+    end_date: Optional[datetime] = None
+    date_notes: Optional[str] = None
+    state: Optional[str] = Field(default=None, max_length=128)
+    district: Optional[str] = Field(default=None, max_length=128)
+    place_names: Optional[List[str]] = None
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lon: Optional[float] = Field(default=None, ge=-180, le=180)
+    affected_area_geojson: Optional[Dict[str, Any]] = None
+    description: Optional[str] = None
+    severity: Optional[str] = Field(default=None, max_length=64)
+    severity_evidence: Optional[str] = None
+    limitations: Optional[str] = None
+
+
 class IncidentOut(BaseModel):
     id: str
     name: str
@@ -179,6 +197,38 @@ class NotificationOut(BaseModel):
     title: str
     message: str
     is_read: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ProcessingJobOut(BaseModel):
+    id: str
+    incident_id: str
+    job_type: str
+    status: str
+    progress_pct: int
+    stage: str
+    parameters: Optional[Dict[str, Any]] = None
+    result_summary: Optional[Dict[str, Any]] = None
+    error_message: Optional[str] = None
+    pipeline_version: str
+    is_demo: bool
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class AuditLogOut(BaseModel):
+    id: str
+    incident_id: Optional[str] = None
+    actor_role: str
+    action: str
+    entity_type: str
+    entity_id: Optional[str] = None
+    details: Optional[Dict[str, Any]] = None
     created_at: datetime
 
     model_config = {"from_attributes": True}

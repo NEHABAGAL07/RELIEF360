@@ -1,8 +1,8 @@
 from typing import Any, Dict, List, Optional, Tuple
 from geoalchemy2.shape import from_shape, to_shape
 import networkx as nx
-from shapely.geometry import LineString
-from sqlalchemy import select
+from shapely.geometry import LineString, mapping
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.models.geospatial import RoadSegment, Settlement
@@ -14,23 +14,28 @@ from app.services.connectivity_service import (
     build_road_graph,
     snap_point_to_node,
 )
+from app.services.geometry_utils import geom_to_geojson
+from app.services.incident_service import record_audit
+
+FLOOD_ROUTE_PENALTY = 3.0
 
 
 def _path_to_metrics_and_coords(
     g: nx.Graph,
     node_path: List[str],
-) -> Tuple[List[Tuple[float, float]], Optional[float], Optional[float], bool]:
+) -> Tuple[List[Tuple[float, float]], Optional[float], Optional[float], bool, int, int]:
     coords: List[Tuple[float, float]] = []
     total_m = 0.0
     total_min = 0.0
     all_have_length = True
     all_have_speed = True
+    flood_exposed_count = 0
+    bridges_crossed = 0
 
     for i in range(len(node_path) - 1):
         u, v = node_path[i], node_path[i + 1]
         edge = g[u][v]
         seg_coords = list(edge["coords"])
-        # Align segment orientation to u -> v
         u_coord = g.nodes[u]["coord"]
         if abs(seg_coords[0][0] - u_coord[0]) + abs(seg_coords[0][1] - u_coord[1]) > 1e-4:
             seg_coords.reverse()
@@ -39,30 +44,41 @@ def _path_to_metrics_and_coords(
         else:
             coords.extend(seg_coords[1:])
 
+        if edge.get("flood_exposed"):
+            flood_exposed_count += 1
+        if edge.get("is_bridge"):
+            bridges_crossed += 1
+
         if edge.get("length_m") is not None:
             total_m += float(edge["length_m"])
         else:
             all_have_length = False
         if edge.get("has_speed"):
-            total_min += float(edge["weight_min"])
+            total_min += float(edge.get("base_time_min", edge["weight_min"]))
         else:
             all_have_speed = False
 
     dist_km = round(total_m / 1000.0, 2) if all_have_length else None
     est_min = round(total_min, 1) if (all_have_length and all_have_speed) else None
-    return coords, dist_km, est_min, all_have_speed
+    return coords, dist_km, est_min, all_have_speed, flood_exposed_count, bridges_crossed
 
 
 def compute_routes_between_points(
     roads: List[RoadSegment],
     origin_pt: Tuple[float, float],
     dest_pt: Tuple[float, float],
+    flood_penalty_factor: float = FLOOD_ROUTE_PENALTY,
 ) -> Dict[str, Any]:
     """
-    Compute primary shortest route and penalized/edge-disjoint alternate route.
-    Never fabricates a route if no passable path exists.
+    Compute primary flood-aware shortest route and edge-disjoint alternate route.
+    Never fabricates a route if no passable road/bridge path exists.
     """
-    g, node_coords = build_road_graph(roads)
+    g, node_coords = build_road_graph(
+        roads,
+        include_flood_exposed=True,
+        ignore_operational_blocks=False,
+        flood_penalty_factor=flood_penalty_factor,
+    )
     orig_node = snap_point_to_node(origin_pt, node_coords)
     dest_node = snap_point_to_node(dest_pt, node_coords)
 
@@ -71,25 +87,33 @@ def compute_routes_between_points(
             "primary": {
                 "status": "no_route_available",
                 "reason": "No passable road/bridge path connects origin and destination.",
+                "geometry": None,
             },
             "alternate": {
                 "status": "no_route_available",
                 "reason": "No alternate route available.",
+                "geometry": None,
             },
         }
 
     primary_nodes = nx.shortest_path(g, orig_node, dest_node, weight="weight_min")
-    p_coords, p_dist, p_min, p_speed_ok = _path_to_metrics_and_coords(g, primary_nodes)
-    p_exposed = any(g[primary_nodes[i]][primary_nodes[i + 1]].get("flood_exposed") for i in range(len(primary_nodes) - 1))
+    p_coords, p_dist, p_min, p_speed_ok, p_exposed_cnt, p_bridges = _path_to_metrics_and_coords(
+        g, primary_nodes
+    )
+    p_geom = mapping(LineString(p_coords)) if len(p_coords) >= 2 else None
 
     primary = {
         "status": "feasible",
         "coords": p_coords,
+        "geometry": p_geom,
         "distance_km": p_dist,
         "estimated_time_min": p_min,
-        "flood_exposed_segments": p_exposed,
+        "flood_exposed_segments": p_exposed_cnt > 0,
+        "flood_exposed_segments_count": p_exposed_cnt,
+        "bridges_crossed": p_bridges,
         "assumptions": (
-            "Passable road segments only; speeds from OSM/highway defaults."
+            f"Passable roads/bridges only ({flood_penalty_factor}x flood-exposure penalty applied; "
+            f"{p_exposed_cnt} exposed segments, {p_bridges} bridges); speeds from OSM/highway defaults."
             if p_speed_ok
             else "Speed data missing on one or more segments; travel time omitted."
         ),
@@ -106,16 +130,24 @@ def compute_routes_between_points(
         alternate = {
             "status": "no_route_available",
             "reason": "Only one passable corridor exists; no edge-disjoint alternate route.",
+            "geometry": None,
         }
     else:
-        a_coords, a_dist, a_min, a_speed_ok = _path_to_metrics_and_coords(g, alt_nodes)
+        a_coords, a_dist, a_min, a_speed_ok, a_exposed_cnt, a_bridges = _path_to_metrics_and_coords(
+            g, alt_nodes
+        )
+        a_geom = mapping(LineString(a_coords)) if len(a_coords) >= 2 else None
         alternate = {
             "status": "feasible",
             "coords": a_coords,
+            "geometry": a_geom,
             "distance_km": a_dist,
             "estimated_time_min": a_min,
+            "flood_exposed_segments": a_exposed_cnt > 0,
+            "flood_exposed_segments_count": a_exposed_cnt,
+            "bridges_crossed": a_bridges,
             "assumptions": (
-                "Penalized-edge alternate corridor avoiding primary route segments."
+                f"Penalized-edge alternate corridor ({a_exposed_cnt} flood-exposed segments, {a_bridges} bridges)."
                 if a_speed_ok
                 else "Speed data missing on one or more segments; travel time omitted."
             ),
@@ -124,17 +156,48 @@ def compute_routes_between_points(
     return {"primary": primary, "alternate": alternate}
 
 
+def list_routes(db: Session, incident_id: str) -> List[Dict[str, Any]]:
+    rows = (
+        db.execute(
+            select(RescueRoute)
+            .where(RescueRoute.incident_id == incident_id)
+            .order_by(desc(RescueRoute.created_at))
+        )
+        .scalars()
+        .all()
+    )
+    return [
+        {
+            "id": r.id,
+            "mission_id": r.mission_id,
+            "origin_name": r.origin_name,
+            "destination_name": r.destination_name,
+            "route_kind": r.route_kind,
+            "status": r.status,
+            "distance_km": r.distance_km,
+            "estimated_time_min": r.estimated_time_min,
+            "assumptions": r.assumptions,
+            "geometry": geom_to_geojson(r.geom),
+            "algorithm_version": r.algorithm_version,
+            "graph_version": r.graph_version,
+            "is_demo": r.is_demo,
+        }
+        for r in rows
+    ]
+
+
 def compute_and_save_route(
     db: Session,
     incident_id: str,
     origin_settlement_id: str,
     dest_settlement_id: str,
     mission_id: Optional[str] = None,
+    actor_role: str = "operator",
 ) -> Dict[str, Any]:
     inc = db.get(DisasterIncident, incident_id)
     orig = db.get(Settlement, origin_settlement_id)
     dest = db.get(Settlement, dest_settlement_id)
-    if not inc or not orig or not dest:
+    if not inc or not orig or not dest or orig.incident_id != incident_id or dest.incident_id != incident_id:
         raise ValueError("Incident or settlement not found.")
 
     roads = db.execute(select(RoadSegment).where(RoadSegment.incident_id == incident_id)).scalars().all()
@@ -142,7 +205,7 @@ def compute_and_save_route(
     dest_pt = to_shape(dest.geom).centroid
 
     res = compute_routes_between_points(roads, (orig_pt.x, orig_pt.y), (dest_pt.x, dest_pt.y))
-    saved = {}
+    saved: Dict[str, Any] = {}
 
     for kind in ("primary", "alternate"):
         r = res[kind]
@@ -154,7 +217,9 @@ def compute_and_save_route(
             destination_name=dest.name,
             route_kind=kind,
             status=r["status"],
-            geom=from_shape(LineString(r["coords"]), srid=4326) if r["status"] == "feasible" and len(r.get("coords", [])) >= 2 else None,
+            geom=from_shape(LineString(r["coords"]), srid=4326)
+            if r["status"] == "feasible" and len(r.get("coords", [])) >= 2
+            else None,
             distance_km=r.get("distance_km"),
             estimated_time_min=r.get("estimated_time_min"),
             assumptions=r.get("assumptions") or r.get("reason"),
@@ -171,10 +236,26 @@ def compute_and_save_route(
             "destination_name": dest.name,
             "distance_km": route_obj.distance_km,
             "estimated_time_min": route_obj.estimated_time_min,
+            "flood_exposed_segments": r.get("flood_exposed_segments"),
+            "bridges_crossed": r.get("bridges_crossed"),
+            "geometry": r.get("geometry"),
             "assumptions": route_obj.assumptions,
             "algorithm_version": ALGO_VERSION,
             "graph_version": GRAPH_VERSION,
         }
 
+    record_audit(
+        db,
+        action="rescue_route_computed",
+        entity_type="RescueRoute",
+        incident_id=incident_id,
+        actor_role=actor_role,
+        details={
+            "origin": orig.name,
+            "destination": dest.name,
+            "primary_status": saved["primary"]["status"],
+            "alternate_status": saved["alternate"]["status"],
+        },
+    )
     db.commit()
     return saved

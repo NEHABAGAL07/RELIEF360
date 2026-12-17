@@ -9,7 +9,7 @@ import {
   RefreshCw,
   Shield,
 } from 'lucide-react';
-import type { OperationsStatusResponse } from '../../types/resqx';
+import type { OperationsStatusResponse } from '../../types/relief360';
 import { EmptyOrUnavailableState, ProvenanceBadge } from '../StatusBadges';
 
 interface EmergencyOperationsPanelProps {

@@ -9,13 +9,8 @@ import {
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
 import { FeatureDetailPanel } from '../components/FeatureDetailPanel';
-<<<<<<< HEAD
 import { Relief360Map } from '../components/Relief360Map';
-import { EmptyOrUnavailableState, ProvenanceBadge } from '../components/StatusBadges';
-=======
-import { ResqxMap } from '../components/ResqxMap';
 import { ProvenanceBadge } from '../components/StatusBadges';
->>>>>>> 050708e (command center)
 import { TimelineStrip } from '../components/TimelineStrip';
 import { CriticalIntelligencePanel } from '../components/command-center/CriticalIntelligencePanel';
 import { EmergencyOperationsPanel } from '../components/command-center/EmergencyOperationsPanel';
@@ -33,7 +28,7 @@ import type {
   NationalOverviewResponse,
   OperationsStatusResponse,
   SituationReportResponse,
-} from '../types/resqx';
+} from '../types/relief360';
 
 export const CommandCenterPage: React.FC = () => {
   const {
@@ -267,17 +262,10 @@ export const CommandCenterPage: React.FC = () => {
   const showIncidentDrawer = !showFeatureDrawer && Boolean(selectedMarkerIncident);
 
   return (
-<<<<<<< HEAD
-    <div className="flex h-full w-full flex-col overflow-hidden">
-      {/* Compact Operational Status & KPI Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1c2c5c] bg-[#081126] px-3 py-2 text-xs">
-        <div className="flex flex-wrap items-center gap-3">
-=======
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#060d18]">
       {/* Compact Command Header Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d3250] bg-[#0b1526] px-3 py-2 text-xs shrink-0">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
->>>>>>> 050708e (command center)
           {activeIncident ? (
             <>
               <div className="flex items-center gap-2 min-w-0">
@@ -288,11 +276,7 @@ export const CommandCenterPage: React.FC = () => {
                   dataRole={activeIncident.data_role}
                 />
               </div>
-<<<<<<< HEAD
-              <div className="kpis">
-=======
               <div className="hidden 2xl:flex items-center gap-3 text-[11px] text-slate-300">
->>>>>>> 050708e (command center)
                 <span>
                   Flood Extent:{' '}
                   <strong className="font-mono text-blue-300">
@@ -400,11 +384,6 @@ export const CommandCenterPage: React.FC = () => {
           </button>
           <button
             type="button"
-<<<<<<< HEAD
-            onClick={() => void refreshIncidents()}
-            title="Refresh incident state"
-            className="rounded border border-[#1c2c5c] bg-[#0e1a38] p-1 text-slate-300 hover:text-white"
-=======
             onClick={() => {
               void refreshIncidents();
               void refreshAllCommandCenter();
@@ -412,28 +391,12 @@ export const CommandCenterPage: React.FC = () => {
             title="Refresh Command Center"
             aria-label="Refresh Command Center"
             className="rounded border border-[#1d3250] bg-[#101e34] p-1 text-slate-300 hover:text-white"
->>>>>>> 050708e (command center)
           >
             <RefreshCw className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
-<<<<<<< HEAD
-      {/* Main Map-First Workspace */}
-      <div className="relative flex flex-1 overflow-hidden">
-        {/* Dominant Interactive Map */}
-        <div className="relative flex-1 overflow-hidden">
-          <Relief360Map heightClass="h-full" />
-
-          {/* Floating Compact Operational Summary Card (Bottom-Left above scale) */}
-          <div className="pointer-events-auto absolute bottom-10 left-3 z-10 w-80 max-w-[calc(100%-1.5rem)] rounded border border-[#1c2c5c] bg-[#081126]/92 p-2.5 text-xs shadow-xl backdrop-blur-sm">
-            {error && (
-              <EmptyOrUnavailableState
-                title="Backend Connection Issue"
-                description={error}
-                tone="error"
-=======
       {/* Main Operational Scrollable Canvas */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         {/* 1. National Situation Overview (6 Dynamic KPI Cards) */}
@@ -474,7 +437,7 @@ export const CommandCenterPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
           <div className="relative lg:col-span-8 flex h-[440px] sm:h-[500px] xl:h-[560px] rounded border border-[#1d3250] bg-[#0b1526] overflow-hidden">
             <div className="relative flex-1 overflow-hidden">
-              <ResqxMap
+              <Relief360Map
                 heightClass="h-full"
                 commandCenterMode
                 nationalMapData={mapLayers}
@@ -486,7 +449,6 @@ export const CommandCenterPage: React.FC = () => {
                   clearFeature();
                   setSelectedMarkerIncident(detail);
                 }}
->>>>>>> 050708e (command center)
               />
             </div>
 
@@ -500,78 +462,12 @@ export const CommandCenterPage: React.FC = () => {
               </div>
             )}
 
-<<<<<<< HEAD
-            {!error && activeIncident && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    Operational Summary
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/rescue')}
-                    className="flex items-center gap-1 text-[10px] text-cyan-300 hover:underline"
-                  >
-                    <RouteIcon className="h-3 w-3" />
-                    Rescue Ops ({summary?.active_missions ?? 0})
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                  <div className="rounded bg-[#0e1a38] px-2 py-1">
-                    <div className="text-[10px] text-slate-400">Flood Area</div>
-                    <div className="font-mono font-semibold text-blue-300">
-                      {summary?.flood_area_km2 !== null && summary?.flood_area_km2 !== undefined
-                        ? `${summary.flood_area_km2} km²`
-                        : 'Not analyzed'}
-                    </div>
-                  </div>
-                  <div className="rounded bg-[#0e1a38] px-2 py-1">
-                    <div className="text-[10px] text-slate-400">Blocked Roads / Bridges</div>
-                    <div className="font-mono font-semibold text-red-400">
-                      {summary ? `${summary.roads_blocked} / ${summary.bridges_blocked}` : 'Unknown'}
-                    </div>
-                  </div>
-                  <div className="rounded bg-[#0e1a38] px-2 py-1">
-                    <div className="text-[10px] text-slate-400">Hospitals / Shelters</div>
-                    <div className="font-mono font-semibold text-emerald-300">
-                      {summary ? `${summary.hospitals_total} / ${summary.shelters_total}` : 'Unknown'}
-                    </div>
-                  </div>
-                  <div className="rounded bg-[#0e1a38] px-2 py-1">
-                    <div className="text-[10px] text-slate-400">Pop. Exposure</div>
-                    <div className="font-mono font-semibold text-amber-300">
-                      {summary?.population_exposed !== null && summary?.population_exposed !== undefined
-                        ? summary.population_exposed.toLocaleString()
-                        : 'Unavailable'}
-                    </div>
-                  </div>
-                </div>
-
-                {activeIncident.is_demo && (
-                  <div className="flex items-start gap-1.5 rounded border border-purple-500/30 bg-purple-950/30 px-2 py-1 text-[10px] text-purple-200">
-                    <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5 text-purple-300" />
-                    <span>
-                      Synthetic DEMO dataset anchored to Assam geography. Click any map feature to inspect backend provenance.
-                    </span>
-                  </div>
-                )}
-
-                {availability && (
-                  <div className="flex items-center justify-between border-t border-[#1c2c5c] pt-1.5 text-[10px] text-slate-400">
-                    <span>Imagery: {availability.imagery_status}</span>
-                    <span>Infra: {availability.infrastructure_status}</span>
-                    <span>Pop: {availability.population_status}</span>
-                  </div>
-                )}
-=======
             {showIncidentDrawer && (
               <div className="absolute inset-y-0 right-0 w-full sm:static sm:w-80 shrink-0 h-full z-30">
                 <IncidentDetailDrawer
                   incident={selectedMarkerIncident}
                   onClose={() => setSelectedMarkerIncident(null)}
                 />
->>>>>>> 050708e (command center)
               </div>
             )}
           </div>

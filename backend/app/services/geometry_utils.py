@@ -66,3 +66,34 @@ def parse_bbox_param(bbox_str: Optional[str]) -> Optional[Tuple[float, float, fl
     if minx >= maxx or miny >= maxy:
         raise ValueError("Invalid bbox bounds: min must be less than max")
     return (minx, miny, maxx, maxy)
+
+
+def validate_polygon_geojson(geojson_dict: Dict[str, Any]) -> MultiPolygon:
+    """Parse and validate a Polygon or MultiPolygon GeoJSON geometry in WGS84."""
+    if not isinstance(geojson_dict, dict) or "type" not in geojson_dict:
+        raise ValueError("Geometry must be a valid GeoJSON object with 'type'.")
+    shp = shape(geojson_dict)
+    if shp.is_empty:
+        raise ValueError("Geometry cannot be empty.")
+    if not shp.is_valid:
+        from shapely.validation import make_valid
+
+        shp = make_valid(shp)
+    if isinstance(shp, Polygon):
+        shp = MultiPolygon([shp])
+    elif not isinstance(shp, MultiPolygon):
+        raise ValueError(f"Expected Polygon or MultiPolygon geometry, got {shp.geom_type}.")
+    minx, miny, maxx, maxy = shp.bounds
+    if not (-180.0 <= minx <= maxx <= 180.0 and -90.0 <= miny <= maxy <= 90.0):
+        raise ValueError("Geometry coordinates must be valid WGS84 lon/lat bounds.")
+    return shp
+
+
+def simplify_geom_geojson(geom: Any, tolerance: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """Serialize geometry to GeoJSON, optionally preserving topology at given degree tolerance."""
+    if geom is None:
+        return None
+    if tolerance and tolerance > 0 and isinstance(geom, (WKBElement, WKTElement)):
+        shp = to_shape(geom).simplify(tolerance, preserve_topology=True)
+        return mapping(shp)
+    return geom_to_geojson(geom)

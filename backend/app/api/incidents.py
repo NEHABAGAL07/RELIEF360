@@ -8,6 +8,7 @@ from app.core.security import UserRole, get_current_role, require_operator
 from app.schemas.incident import (
     AoiCreate,
     AoiOut,
+    AuditLogOut,
     DataAvailabilityOut,
     FeatureDetailOut,
     GeoJSONFeatureCollection,
@@ -15,7 +16,9 @@ from app.schemas.incident import (
     IncidentListResponse,
     IncidentOut,
     IncidentSummaryStats,
+    IncidentUpdate,
     NotificationOut,
+    ProcessingJobOut,
     TimelineEventOut,
 )
 from app.seeds.demo_seed import seed_demo_incident
@@ -31,9 +34,12 @@ def list_incidents(
     mode: Optional[str] = Query(default=None),
     status_filter: Optional[str] = Query(default=None, alias="status"),
     state: Optional[str] = Query(default=None),
+    district: Optional[str] = Query(default=None),
+    severity: Optional[str] = Query(default=None),
     start_date: Optional[datetime] = Query(default=None),
     end_date: Optional[datetime] = Query(default=None),
     bbox: Optional[str] = Query(default=None, description="minx,miny,maxx,maxy"),
+    include_demo: bool = Query(default=True),
     sort: str = Query(default="updated_desc"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
@@ -47,9 +53,12 @@ def list_incidents(
             mode=mode,
             status=status_filter,
             state=state,
+            district=district,
+            severity=severity,
             start_date=start_date,
             end_date=end_date,
             bbox=bbox,
+            include_demo=include_demo,
             sort=sort,
             page=page,
             page_size=page_size,
@@ -65,7 +74,40 @@ def create_incident(
     role: UserRole = Depends(get_current_role),
 ):
     require_operator(role)
-    return incident_service.create_incident(db=db, payload=payload, actor_role=role.value)
+    try:
+        return incident_service.create_incident(db=db, payload=payload, actor_role=role.value)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.patch("/{incident_id}", response_model=IncidentOut)
+def update_incident(
+    incident_id: str,
+    payload: IncidentUpdate,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator(role)
+    try:
+        inc = incident_service.update_incident(db=db, incident_id=incident_id, payload=payload, actor_role=role.value)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not inc:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    return inc
+
+
+@router.delete("/{incident_id}", status_code=status.HTTP_200_OK)
+def delete_incident(
+    incident_id: str,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator(role)
+    deleted = incident_service.delete_incident(db=db, incident_id=incident_id, actor_role=role.value)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    return {"deleted": True, "incident_id": incident_id}
 
 
 @router.post("/demo/seed")
@@ -84,6 +126,19 @@ def get_incident(incident_id: str, db: Session = Depends(get_db)):
     if not inc:
         raise HTTPException(status_code=404, detail="Incident not found.")
     return inc
+
+
+@router.delete("/{incident_id}", status_code=status.HTTP_200_OK)
+def delete_incident(
+    incident_id: str,
+    db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
+):
+    require_operator(role)
+    deleted = incident_service.delete_incident(db=db, incident_id=incident_id, actor_role=role.value)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    return {"deleted": True, "incident_id": incident_id}
 
 
 @router.get("/{incident_id}/summary", response_model=IncidentSummaryStats)
@@ -107,10 +162,14 @@ def get_incident_layer(
     incident_id: str,
     layer_name: str,
     bbox: Optional[str] = Query(default=None),
+    limit: int = Query(default=2000, ge=1, le=10000),
+    simplify: Optional[float] = Query(default=None, ge=0.0, le=0.5),
     db: Session = Depends(get_db),
 ):
     try:
-        layer = incident_service.get_layer_geojson(db, incident_id, layer_name, bbox=bbox)
+        layer = incident_service.get_layer_geojson(
+            db, incident_id, layer_name, bbox=bbox, limit=limit, simplify=simplify
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not layer:
@@ -144,7 +203,10 @@ def create_incident_aoi(
     role: UserRole = Depends(get_current_role),
 ):
     require_operator(role)
-    aoi = incident_service.create_aoi(db, incident_id, payload, actor_role=role.value)
+    try:
+        aoi = incident_service.create_aoi(db, incident_id, payload, actor_role=role.value)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not aoi:
         raise HTTPException(status_code=404, detail="Incident not found.")
     return aoi
@@ -169,4 +231,26 @@ def mark_notification_read(notification_id: str, db: Session = Depends(get_db)):
     if not ntf:
         raise HTTPException(status_code=404, detail="Notification not found.")
     return ntf
+
+
+@router.get("/{incident_id}/jobs", response_model=list[ProcessingJobOut])
+def list_incident_jobs(
+    incident_id: str,
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    if not incident_service.get_incident(db, incident_id):
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    return incident_service.list_processing_jobs(db, incident_id, limit=limit)
+
+
+@router.get("/{incident_id}/audit-logs", response_model=list[AuditLogOut])
+def list_incident_audit_logs(
+    incident_id: str,
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    if not incident_service.get_incident(db, incident_id):
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    return incident_service.list_audit_logs(db, incident_id, limit=limit)
 

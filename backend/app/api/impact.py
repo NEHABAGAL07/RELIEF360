@@ -39,6 +39,14 @@ def recompute_impact(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@router.get("/flood/progression")
+def read_flood_progression(incident_id: str, db: Session = Depends(get_db)):
+    data = flood_analysis_service.get_flood_progression(db, incident_id)
+    if not data:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    return data
+
+
 @router.get("/impact/summary")
 def read_impact_summary(incident_id: str, db: Session = Depends(get_db)):
     data = flood_analysis_service.get_detailed_impact_summary(db, incident_id)
@@ -47,15 +55,30 @@ def read_impact_summary(incident_id: str, db: Session = Depends(get_db)):
     return data
 
 
+@router.get("/impact/population")
+def read_population_exposure(incident_id: str, db: Session = Depends(get_db)):
+    data = flood_analysis_service.get_detailed_impact_summary(db, incident_id)
+    if not data:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+    return data["population"]
+
+
 @router.get("/impact/assets")
 def list_impact_assets(
     incident_id: str,
     asset_type: Optional[str] = Query(default=None),
     exposure_status: Optional[str] = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=2000),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ):
     return infrastructure_service.list_impact_assets(
-        db, incident_id, asset_type=asset_type, exposure_status=exposure_status
+        db,
+        incident_id,
+        asset_type=asset_type,
+        exposure_status=exposure_status,
+        limit=limit,
+        offset=offset,
     )
 
 

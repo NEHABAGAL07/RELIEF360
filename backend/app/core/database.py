@@ -152,7 +152,10 @@ settings = get_settings()
 engine = create_engine(
     settings.normalized_database_url,
     pool_pre_ping=True,
-    connect_args={"connect_timeout": 2},
+    pool_size=10,
+    max_overflow=20,
+    pool_recycle=1800,
+    connect_args={"connect_timeout": 3},
     future=True,
 )
 
@@ -168,6 +171,9 @@ def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
 

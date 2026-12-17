@@ -1,25 +1,69 @@
+import asyncio
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 import logging
+import time
+import uuid
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+<<<<<<< HEAD
 from app.api import command_center, explore, health, impact, incidents, map_config, operations, satellite
+=======
+from app.api import (
+    command_center,
+    copilot,
+    explore,
+    health,
+    impact,
+    incidents,
+    map_config,
+    operations,
+    preparedness,
+    realtime,
+    reports,
+    satellite,
+    satellite_download,
+    watch,
+)
+>>>>>>> 86141b654dd012b17c616003a3b45046332198ff
 from app.core.config import get_settings
 from app.core.database import SessionLocal, check_database_status, classify_database_error
+from app.core.logging_config import configure_logging
 from app.seeds.demo_seed import seed_demo_incident
+from app.services.copilot_service import seed_default_knowledge_base
 
 logger = logging.getLogger("relief360")
+
+# Simple sliding-window in-memory rate limiter keyed by client IP
+_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+
+
+async def _watch_scheduler_loop(interval_minutes: int) -> None:
+    from app.services.watch_service import sync_all_providers
+
+    delay = max(60, interval_minutes * 60)
+    while True:
+        await asyncio.sleep(delay)
+        try:
+            with SessionLocal() as db:
+                await sync_all_providers(db, actor_role="scheduler")
+        except Exception as exc:
+            logger.warning("Scheduled Disaster Watch sync failed: %s", exc)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings = get_settings()
+    configure_logging(settings.log_level)
     db_status = check_database_status()
     if db_status["connected"] and db_status.get("schema_ready", True):
         try:
             with SessionLocal() as db:
                 seed_demo_incident(db)
+                seed_default_knowledge_base(db)
         except Exception as exc:
             info = classify_database_error(exc)
             logger.warning(
@@ -39,14 +83,24 @@ async def lifespan(app: FastAPI):
             db_status.get("error_code"),
             db_status.get("error"),
         )
-    yield
+
+    watch_task = None
+    if settings.watch_sync_enabled and db_status["connected"] and db_status.get("schema_ready", True):
+        watch_task = asyncio.create_task(_watch_scheduler_loop(settings.watch_sync_interval_minutes))
+
+    try:
+        yield
+    finally:
+        if watch_task is not None:
+            watch_task.cancel()
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    configure_logging(settings.log_level)
     app = FastAPI(
         title="RELIEF360 Disaster Intelligence API",
-        version="0.1.0",
+        version="0.2.0",
         description="India-first disaster intelligence, geospatial analysis, and rescue coordination API.",
         lifespan=lifespan,
     )
@@ -60,13 +114,18 @@ def create_app() -> FastAPI:
     )
 
     @app.exception_handler(SQLAlchemyError)
-    async def sqlalchemy_exception_handler(_request: Request, exc: SQLAlchemyError):
+    async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
+        request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
         info = classify_database_error(exc)
-        logger.error(
-            "%s [%s -> %s]: %s",
+        log_fn = logger.exception if info["http_status"] >= 500 else logger.error
+        log_fn(
+            "%s [%s -> %s] on %s %s (request_id=%s): %s",
             info["log_category"],
             exc.__class__.__name__,
             info["error_code"],
+            request.method,
+            request.url.path,
+            request_id,
             info["safe_detail"],
         )
         return JSONResponse(
@@ -74,8 +133,72 @@ def create_app() -> FastAPI:
             content={
                 "error_code": info["error_code"],
                 "detail": info["user_message"],
+                "request_id": request_id,
             },
         )
+
+    @app.middleware("http")
+    async def security_and_observability_middleware(request: Request, call_next):
+        request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+        start = time.perf_counter()
+
+        content_len = request.headers.get("content-length")
+        if content_len:
+            try:
+                if int(content_len) > settings.max_request_body_bytes:
+                    return JSONResponse(
+                        status_code=413,
+                        content={"detail": "Request payload exceeds maximum allowed size."},
+                    )
+            except ValueError:
+                pass
+
+        path = request.url.path
+        if (
+            request.method != "OPTIONS"
+            and path.startswith("/api/")
+            and path != "/api/health"
+            and settings.rate_limit_requests_per_minute > 0
+        ):
+            client_ip = request.client.host if request.client else "unknown"
+            now = time.monotonic()
+            bucket = _RATE_BUCKETS[client_ip]
+            cutoff = now - 60.0
+            while bucket and bucket[0] < cutoff:
+                bucket.popleft()
+            if len(bucket) >= settings.rate_limit_requests_per_minute:
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": "Rate limit exceeded. Retry shortly."},
+                    headers={"Retry-After": "60", "X-Request-ID": request_id},
+                )
+            bucket.append(now)
+
+        try:
+            response = await call_next(request)
+        except Exception:
+            logger.exception(
+                "Unhandled server exception",
+                extra={"request_id": request_id, "method": request.method, "path": path},
+            )
+            return JSONResponse(
+                status_code=500,
+                content={"detail": "Internal server error.", "request_id": request_id},
+            )
+
+        elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
+        response.headers["X-Request-ID"] = request_id
+        logger.info(
+            "http_request",
+            extra={
+                "request_id": request_id,
+                "method": request.method,
+                "path": path,
+                "status_code": response.status_code,
+                "duration_ms": elapsed_ms,
+            },
+        )
+        return response
 
     app.include_router(health.router)
     app.include_router(map_config.router)
@@ -83,8 +206,17 @@ def create_app() -> FastAPI:
     app.include_router(impact.router)
     app.include_router(operations.router)
     app.include_router(satellite.router)
+    app.include_router(satellite_download.router)
     app.include_router(explore.router)
     app.include_router(command_center.router)
+<<<<<<< HEAD
+=======
+    app.include_router(realtime.router)
+    app.include_router(reports.router)
+    app.include_router(preparedness.router)
+    app.include_router(watch.router)
+    app.include_router(copilot.router)
+>>>>>>> 86141b654dd012b17c616003a3b45046332198ff
 
     return app
 

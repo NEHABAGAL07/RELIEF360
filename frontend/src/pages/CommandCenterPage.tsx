@@ -41,12 +41,22 @@ export const CommandCenterPage: React.FC = () => {
     refreshIncidents,
     loading: contextLoading,
     error: contextError,
+    includeDemo: ctxIncludeDemo,
+    setIncludeDemo: ctxSetIncludeDemo,
   } = useIncident();
   const navigate = useNavigate();
 
   // Scope & operational dashboard state
   const [scopeMode, setScopeMode] = useState<'national' | 'incident'>('national');
-  const [includeDemo, setIncludeDemo] = useState(true);
+  const [localIncludeDemo, setLocalIncludeDemo] = useState(true);
+  const includeDemo =
+    typeof ctxSetIncludeDemo === 'function' ? (ctxIncludeDemo ?? true) : localIncludeDemo;
+  const setIncludeDemo = (val: boolean) => {
+    setLocalIncludeDemo(val);
+    if (typeof ctxSetIncludeDemo === 'function') {
+      ctxSetIncludeDemo(val);
+    }
+  };
 
   const [overview, setOverview] = useState<NationalOverviewResponse | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
@@ -262,24 +272,32 @@ export const CommandCenterPage: React.FC = () => {
   const showIncidentDrawer = !showFeatureDrawer && Boolean(selectedMarkerIncident);
 
   return (
+<<<<<<< HEAD
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#060d18]">
+=======
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)]">
+>>>>>>> 86141b654dd012b17c616003a3b45046332198ff
       {/* Compact Command Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d3250] bg-[#0b1526] px-3 py-2 text-xs shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-2 text-xs shrink-0">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           {activeIncident ? (
             <>
               <div className="flex items-center gap-2 min-w-0">
-                <span className="truncate font-semibold text-white">{activeIncident.name}</span>
+                <span className="truncate font-semibold text-[var(--text-primary)]">{activeIncident.name}</span>
                 <ProvenanceBadge
                   isDemo={activeIncident.is_demo}
                   mode={activeIncident.mode}
                   dataRole={activeIncident.data_role}
                 />
               </div>
+<<<<<<< HEAD
               <div className="hidden 2xl:flex items-center gap-3 text-[11px] text-slate-300">
+=======
+              <div className="hidden 2xl:flex items-center gap-3 text-[11px] text-[var(--text-secondary)]">
+>>>>>>> 86141b654dd012b17c616003a3b45046332198ff
                 <span>
                   Flood Extent:{' '}
-                  <strong className="font-mono text-blue-300">
+                  <strong className="font-mono-data text-blue-700 dark:text-blue-300">
                     {summary?.flood_area_km2 !== null && summary?.flood_area_km2 !== undefined
                       ? `${summary.flood_area_km2} km²`
                       : 'Not analyzed'}
@@ -287,7 +305,7 @@ export const CommandCenterPage: React.FC = () => {
                 </span>
                 <span>
                   Exposed Buildings:{' '}
-                  <strong className="font-mono text-amber-300">
+                  <strong className="font-mono-data text-amber-700 dark:text-amber-300">
                     {summary?.buildings_exposed !== null && summary?.buildings_exposed !== undefined
                       ? `${summary.buildings_exposed} / ${summary.buildings_total}`
                       : 'Not analyzed'}
@@ -295,7 +313,7 @@ export const CommandCenterPage: React.FC = () => {
                 </span>
                 <span>
                   Isolated Settlements:{' '}
-                  <strong className="font-mono text-red-400">
+                  <strong className="font-mono-data text-red-600 dark:text-red-400">
                     {summary?.settlements_isolated !== null && summary?.settlements_isolated !== undefined
                       ? `${summary.settlements_isolated} / ${summary.settlements_total}`
                       : 'Not analyzed'}
@@ -303,7 +321,7 @@ export const CommandCenterPage: React.FC = () => {
                 </span>
                 <span>
                   Exposed Population:{' '}
-                  <strong className="font-mono text-slate-300">
+                  <strong className="font-mono-data text-[var(--text-secondary)]">
                     {summary?.population_exposed !== null && summary?.population_exposed !== undefined
                       ? summary.population_exposed.toLocaleString()
                       : 'Unavailable'}
@@ -312,7 +330,7 @@ export const CommandCenterPage: React.FC = () => {
               </div>
             </>
           ) : (
-            <span className="text-slate-400">
+            <span className="text-[var(--text-muted)]">
               {contextLoading
                 ? 'Loading incidents...'
                 : contextError || 'National Command Overview Active'}
@@ -322,14 +340,14 @@ export const CommandCenterPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Scope Selector */}
-          <div className="flex rounded border border-[#1d3250] bg-[#101e34] p-0.5 text-[10px]">
+          <div className="flex rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-0.5 text-[10px]">
             <button
               type="button"
               onClick={() => setScopeMode('national')}
               className={`rounded px-2 py-0.5 font-medium ${
                 scopeMode === 'national'
-                  ? 'bg-cyan-500/20 text-cyan-200'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-sky-100 dark:bg-cyan-500/20 text-sky-800 dark:text-cyan-200'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               National
@@ -340,15 +358,15 @@ export const CommandCenterPage: React.FC = () => {
               onClick={() => setScopeMode('incident')}
               className={`rounded px-2 py-0.5 font-medium disabled:opacity-40 ${
                 scopeMode === 'incident'
-                  ? 'bg-cyan-500/20 text-cyan-200'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-sky-100 dark:bg-cyan-500/20 text-sky-800 dark:text-cyan-200'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               Selected Incident
             </button>
           </div>
 
-          <label className="hidden md:flex items-center gap-1.5 rounded border border-[#1d3250] bg-[#101e34] px-2 py-1 text-[11px] text-slate-300 cursor-pointer">
+          <label className="hidden md:flex items-center gap-1.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2 py-1 text-[11px] text-[var(--text-secondary)] cursor-pointer">
             <input
               type="checkbox"
               checked={includeDemo}
@@ -361,7 +379,7 @@ export const CommandCenterPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="flex items-center gap-1 rounded border border-cyan-500/50 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/25"
+            className="flex items-center gap-1 rounded border border-sky-400 dark:border-cyan-500/50 bg-sky-50 dark:bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-800 dark:text-cyan-200 hover:bg-sky-100 dark:hover:bg-cyan-500/25"
           >
             <Plus className="h-3.5 w-3.5" />
             New Incident
@@ -369,17 +387,17 @@ export const CommandCenterPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/mapping')}
-            className="hidden sm:flex items-center gap-1 rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1 text-[11px] text-slate-200 hover:border-cyan-500/50"
+            className="hidden sm:flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]"
           >
-            <Layers className="h-3.5 w-3.5 text-cyan-400" />
+            <Layers className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
             Analyze Flood
           </button>
           <button
             type="button"
             onClick={() => navigate('/explore')}
-            className="hidden sm:flex items-center gap-1 rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1 text-[11px] text-slate-200 hover:border-cyan-500/50"
+            className="hidden sm:flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]"
           >
-            <Compass className="h-3.5 w-3.5 text-cyan-400" />
+            <Compass className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
             Explore Archive
           </button>
           <button
@@ -390,7 +408,11 @@ export const CommandCenterPage: React.FC = () => {
             }}
             title="Refresh Command Center"
             aria-label="Refresh Command Center"
+<<<<<<< HEAD
             className="rounded border border-[#1d3250] bg-[#101e34] p-1 text-slate-300 hover:text-white"
+=======
+            className="rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+>>>>>>> 86141b654dd012b17c616003a3b45046332198ff
           >
             <RefreshCw className="h-3.5 w-3.5" />
           </button>
@@ -405,18 +427,21 @@ export const CommandCenterPage: React.FC = () => {
           loading={overviewLoading}
           error={overviewError}
           onCardClick={handleKpiClick}
-          onRetry={() => void loadOverview()}
+          onRetry={() => {
+            void refreshIncidents(includeDemo);
+            void loadOverview();
+          }}
         />
 
         {/* Compact Active Incident Summary Bar for smaller screens where 2xl bar is hidden */}
         {activeIncident && (
-          <div className="flex 2xl:hidden flex-wrap items-center gap-x-4 gap-y-1 rounded border border-[#1d3250] bg-[#0b1526]/80 px-3 py-1.5 text-[11px] text-slate-300">
+          <div className="flex 2xl:hidden flex-wrap items-center gap-x-4 gap-y-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1.5 text-[11px] text-[var(--text-secondary)]">
             <span>
-              Active Focus: <strong className="text-white">{activeIncident.name}</strong>
+              Active Focus: <strong className="text-[var(--text-primary)]">{activeIncident.name}</strong>
             </span>
             <span>
               Flood Extent:{' '}
-              <strong className="font-mono text-blue-300">
+              <strong className="font-mono-data text-blue-700 dark:text-blue-300">
                 {summary?.flood_area_km2 !== null && summary?.flood_area_km2 !== undefined
                   ? `${summary.flood_area_km2} km²`
                   : 'Not analyzed'}
@@ -424,7 +449,7 @@ export const CommandCenterPage: React.FC = () => {
             </span>
             <span>
               Exposed Pop.:{' '}
-              <strong className="font-mono text-slate-200">
+              <strong className="font-mono-data text-[var(--text-secondary)]">
                 {summary?.population_exposed !== null && summary?.population_exposed !== undefined
                   ? summary.population_exposed.toLocaleString()
                   : 'Unavailable'}
@@ -435,7 +460,7 @@ export const CommandCenterPage: React.FC = () => {
 
         {/* 2. National Live Disaster Map + Critical Intelligence Panel */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <div className="relative lg:col-span-8 flex h-[440px] sm:h-[500px] xl:h-[560px] rounded border border-[#1d3250] bg-[#0b1526] overflow-hidden">
+          <div className="relative lg:col-span-8 flex h-[440px] sm:h-[500px] xl:h-[560px] rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] overflow-hidden">
             <div className="relative flex-1 overflow-hidden">
               <Relief360Map
                 heightClass="h-full"
@@ -533,43 +558,43 @@ export const CommandCenterPage: React.FC = () => {
         >
           <form
             onSubmit={handleCreateIncident}
-            className="w-full max-w-md rounded border border-[#1c2c5c] bg-[#081126] p-4 text-xs shadow-2xl space-y-3"
+            className="w-full max-w-md rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 text-xs shadow-2xl space-y-3"
           >
-            <div className="flex items-center justify-between border-b border-[#1c2c5c] pb-2">
-              <h2 className="text-sm font-semibold text-white">Create Operational Incident</h2>
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Create Operational Incident</h2>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="text-slate-400 hover:text-white"
+                className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               >
                 Close
               </button>
             </div>
 
             {createError && (
-              <div className="rounded border border-red-500/40 bg-red-950/30 p-2 text-red-200">
+              <div className="rounded border border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-950/30 p-2 text-red-800 dark:text-red-200">
                 {createError}
               </div>
             )}
 
             <div>
-              <label className="block text-slate-300 mb-1">Incident Name</label>
+              <label className="block text-[var(--text-secondary)] mb-1">Incident Name</label>
               <input
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="e.g., Kaziranga Flood Event"
-                className="w-full rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1.5 text-slate-100"
+                className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[var(--text-primary)]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-slate-300 mb-1">Hazard Type</label>
+                <label className="block text-[var(--text-secondary)] mb-1">Hazard Type</label>
                 <select
                   value={newHazard}
                   onChange={(e) => setNewHazard(e.target.value)}
-                  className="w-full rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-slate-100"
+                  className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-[var(--text-primary)]"
                 >
                   <option value="flood">Flood</option>
                   <option value="cyclone">Cyclone</option>
@@ -579,42 +604,42 @@ export const CommandCenterPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-slate-300 mb-1">State</label>
+                <label className="block text-[var(--text-secondary)] mb-1">State</label>
                 <input
                   value={newState}
                   onChange={(e) => setNewState(e.target.value)}
-                  className="w-full rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1.5 text-slate-100"
+                  className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[var(--text-primary)]"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="block text-slate-300 mb-1">District</label>
+                <label className="block text-[var(--text-secondary)] mb-1">District</label>
                 <input
                   value={newDistrict}
                   onChange={(e) => setNewDistrict(e.target.value)}
-                  className="w-full rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-slate-100"
+                  className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-[var(--text-primary)]"
                 />
               </div>
               <div>
-                <label className="block text-slate-300 mb-1">Latitude</label>
+                <label className="block text-[var(--text-secondary)] mb-1">Latitude</label>
                 <input
                   type="number"
                   step="any"
                   value={newLat}
                   onChange={(e) => setNewLat(e.target.value)}
-                  className="w-full rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-slate-100"
+                  className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-[var(--text-primary)]"
                 />
               </div>
               <div>
-                <label className="block text-slate-300 mb-1">Longitude</label>
+                <label className="block text-[var(--text-secondary)] mb-1">Longitude</label>
                 <input
                   type="number"
                   step="any"
                   value={newLon}
                   onChange={(e) => setNewLon(e.target.value)}
-                  className="w-full rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-slate-100"
+                  className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-[var(--text-primary)]"
                 />
               </div>
             </div>
@@ -623,14 +648,14 @@ export const CommandCenterPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="rounded border border-[#1c2c5c] px-3 py-1.5 text-slate-300 hover:text-white"
+                className="rounded border border-[var(--border-subtle)] px-3 py-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded bg-cyan-600 px-3 py-1.5 font-medium text-white hover:bg-cyan-500 disabled:opacity-50"
+                className="rounded bg-[var(--accent-primary)] px-3 py-1.5 font-medium text-white hover:bg-cyan-500 disabled:opacity-50"
               >
                 {submitting ? 'Creating...' : 'Create Incident'}
               </button>

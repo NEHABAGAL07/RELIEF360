@@ -70,6 +70,14 @@ class Settings(BaseSettings):
     dem_provider: str = "copernicus_dem_stac"
     dem_raster_path: str = ""
 
+    # Storage, background sync, and security limits
+    satellite_cache_dir: str = "data/satellite"
+    watch_sync_enabled: bool = False
+    watch_sync_interval_minutes: int = 15
+    rate_limit_requests_per_minute: int = 1200
+    max_upload_bytes: int = 10 * 1024 * 1024
+    max_request_body_bytes: int = 16 * 1024 * 1024
+
     @property
     def cors_origin_list(self) -> List[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

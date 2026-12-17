@@ -24,34 +24,46 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   if (rows.length === 0) {
     return (
-      <div className="rounded border border-[#1c2c5c] bg-[#081126] p-3 text-xs text-slate-400">
+      <div className="r360-surface rounded-lg p-3.5 text-xs text-[var(--text-muted)]">
         {emptyMessage}
       </div>
     );
   }
 
   return (
-    <div className="overflow-x-auto rounded border border-[#1c2c5c] bg-[#081126]">
+    <div className="r360-panel overflow-x-auto rounded-lg">
       <table className="w-full border-collapse text-left text-xs">
-        <thead>
-          <tr className="border-b border-[#1c2c5c] bg-[#0c1836] text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+        <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          <tr>
             {columns.map((c) => (
-              <th key={c.key} className={`px-2.5 py-2 ${c.align === 'right' ? 'text-right' : ''}`}>
+              <th
+                key={c.key}
+                className={`px-3 py-2.5 ${c.align === 'right' ? 'text-right' : 'text-left'}`}
+              >
                 {c.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#1c2c5c]/60">
-          {rows.map((r) => (
+        <tbody className="divide-y divide-[var(--border-subtle)]">
+          {rows.map((row) => (
             <tr
-              key={rowKey(r)}
-              onClick={onRowClick ? () => onRowClick(r) : undefined}
-              className={onRowClick ? 'cursor-pointer hover:bg-[#0e1a38]' : ''}
+              key={rowKey(row)}
+              onClick={() => onRowClick?.(row)}
+              className={`transition-colors duration-150 ${
+                onRowClick
+                  ? 'cursor-pointer hover:bg-[var(--bg-hover)]'
+                  : 'hover:bg-[var(--bg-hover)]/60'
+              }`}
             >
               {columns.map((c) => (
-                <td key={c.key} className={`px-2.5 py-2 text-slate-200 ${c.align === 'right' ? 'text-right' : ''}`}>
-                  {c.render(r)}
+                <td
+                  key={c.key}
+                  className={`px-3 py-2 text-[var(--text-secondary)] ${
+                    c.align === 'right' ? 'text-right font-mono-data' : 'text-left'
+                  }`}
+                >
+                  {c.render(row)}
                 </td>
               ))}
             </tr>

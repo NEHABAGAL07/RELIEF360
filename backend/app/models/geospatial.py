@@ -1,4 +1,5 @@
 from datetime import datetime
+from enum import Enum
 from typing import Optional
 from geoalchemy2 import Geometry
 from sqlalchemy import (
@@ -36,6 +37,13 @@ class SatelliteScene(Base):
         Geometry(geometry_type="POLYGON", srid=4326, spatial_index=True), nullable=True
     )
     asset_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    product_type: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    sensor_mode: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    orbit_direction: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    online_availability: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    download_status: Mapped[str] = mapped_column(String(32), nullable=False, default="discovered")
+    local_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    product_size_mb: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     metadata_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     data_role: Mapped[str] = mapped_column(String(32), nullable=False, default="satellite_observed")
@@ -72,13 +80,17 @@ class FloodResult(Base):
     )
     job_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     source_data: Mapped[str] = mapped_column(String(255), nullable=False)
+    acquisition_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     processing_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="completed")
     pipeline_version: Mapped[str] = mapped_column(String(64), nullable=False, default="flood-seg-v0.1")
+    processing_method: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     total_area_km2: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     confidence: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     methodology: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     limitations: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    uncertainty_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    provenance: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     data_role: Mapped[str] = mapped_column(String(32), nullable=False, default="model_estimate")
 
@@ -167,6 +179,8 @@ class PopulationExposure(Base):
     uncertainty_high: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     dataset_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     dataset_license: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    spatial_resolution_m: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    dataset_date: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     methodology: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     uncertainty_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     source_data: Mapped[str] = mapped_column(String(255), nullable=False, default="Unavailable")
@@ -245,3 +259,38 @@ class VulnerabilityAssessment(Base):
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     data_role: Mapped[str] = mapped_column(String(32), nullable=False, default="model_estimate")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class SatelliteDownloadStatus(str, Enum):
+    """Lifecycle states for Sentinel-1 product downloads."""
+    DISCOVERED = "discovered"
+    PENDING = "pending"
+    DOWNLOADING = "downloading"
+    DOWNLOADED = "downloaded"
+    PREPROCESSING = "preprocessing"
+    PROCESSED = "processed"
+    FAILED = "failed"
+
+
+class SatelliteDownload(Base):
+    __tablename__ = "satellite_downloads"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: new_id("sdl"))
+    incident_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("disaster_incidents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    scene_id: Mapped[str] = mapped_column(String(64), ForeignKey("satellite_scenes.id", ondelete="SET NULL"), nullable=True, index=True)
+    product_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    product_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    provider: Mapped[str] = mapped_column(String(64), nullable=False, default="cdse")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default=SatelliteDownloadStatus.DISCOVERED.value, index=True)
+    local_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    file_size_bytes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    checksum: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    progress_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+    metadata_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)

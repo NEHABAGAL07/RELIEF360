@@ -1,36 +1,267 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
+@import "./motion/motion.css";
 
-:root {
-  --relief360-bg: #02060f;
-  --relief360-panel: #081126;
-  --relief360-surface: #0e1a38;
-  --relief360-border: #1c2c5c;
-  --relief360-accent: #06b6d4;
-  --relief360-flood: #2563eb;
-  --relief360-flood-light: #38bdf8;
-  --relief360-critical: #ef4444;
-  --relief360-warning: #f59e0b;
-  --relief360-verified: #22c55e;
-  --relief360-demo: #c084fc;
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #1e3a5f #02060f;
+:root {
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-sharp: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+
+  /* Light Theme Tokens */
+  --bg-canvas: #f4f6f9;
+  --bg-shell: #ffffff;
+  --bg-panel: #ffffff;
+  --bg-surface: #f8fafc;
+  --bg-elevated: #ffffff;
+  --bg-muted: #eef2f6;
+  --bg-hover: rgba(15, 23, 42, 0.04);
+
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+
+  --accent-primary: #0284c7;
+  --accent-primary-hover: #0369a1;
+  --accent-surface: rgba(2, 132, 199, 0.09);
+
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+  --shadow-popover: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+
+  --scrollbar-track: #e2e8f0;
+  --scrollbar-thumb: #94a3b8;
+}
+
+:root.dark {
+  /* Dark Theme Tokens */
+  --bg-canvas: #070d17;
+  --bg-shell: #0b1322;
+  --bg-panel: #0e1729;
+  --bg-surface: #121d33;
+  --bg-elevated: #16233b;
+  --bg-muted: #182742;
+  --bg-hover: rgba(148, 163, 184, 0.08);
+
+  --border-subtle: #1e2d47;
+  --border-strong: #2d4164;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --accent-primary: #38bdf8;
+  --accent-primary-hover: #0ea5e9;
+  --accent-surface: rgba(56, 189, 248, 0.12);
+
+  --shadow-card: 0 1px 3px rgba(2, 6, 23, 0.35), 0 8px 20px rgba(2, 6, 23, 0.25);
+  --shadow-popover: 0 16px 32px -8px rgba(2, 6, 23, 0.65);
+
+  --scrollbar-track: #0b1322;
+  --scrollbar-thumb: #2d4164;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  transition: background-color var(--duration-base) var(--ease-standard),
+    color var(--duration-base) var(--ease-standard);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Design-system semantic surface utilities */
+.r360-shell {
+  background-color: var(--bg-shell);
+  border-color: var(--border-subtle);
+}
+
+.r360-panel {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-base) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.r360-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-base) var(--ease-standard);
+}
+
+.r360-card-interactive {
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.r360-card-interactive:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.r360-card-interactive:active {
+  transform: translateY(0);
+}
+
+.r360-input {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-base) var(--ease-standard);
+}
+
+.r360-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-surface);
+}
+
+/* Subtle route & panel entrance animations */
+@keyframes r360-route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes r360-drawer-enter {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes r360-modal-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes r360-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.r360-page-enter {
+  animation: r360-route-enter var(--duration-base) var(--ease-standard) both;
+}
+
+.r360-drawer-enter {
+  animation: r360-drawer-enter var(--duration-base) var(--ease-standard) both;
+}
+
+.r360-modal-enter {
+  animation: r360-modal-enter var(--duration-fast) var(--ease-standard) both;
+}
+
+.r360-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface) 25%,
+    var(--bg-muted) 50%,
+    var(--bg-surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: r360-shimmer 1.5s infinite linear;
+}
+
+/* Smooth collapsible navigation rail */
+.r360-sidebar {
+  width: 60px;
+  transition: width 180ms var(--ease-standard), background-color var(--duration-base) var(--ease-standard);
+  overflow-x: hidden;
+  will-change: width;
+}
+
+.r360-sidebar:hover,
+.r360-sidebar:focus-within {
+  width: 224px;
+}
+
+.r360-sidebar .nav-text {
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 140ms var(--ease-standard), transform 160ms var(--ease-standard);
+}
+
+.r360-sidebar:hover .nav-text,
+.r360-sidebar:focus-within .nav-text {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* MapLibre basemap & controls theming */
+.resqx-dark-tile-layer .maplibregl-canvas {
+  filter: invert(100%) hue-rotate(190deg) brightness(92%) contrast(94%) saturate(75%);
 }
 
 .maplibregl-ctrl-attrib {
-  background: rgba(6, 13, 24, 0.88) !important;
-  color: #cbd5e1 !important;
-  font-size: 11px !important;
-  border-top-left-radius: 4px;
+  font-size: 10px !important;
+  backdrop-filter: blur(6px);
+}
+
+.dark .maplibregl-ctrl-attrib {
+  background: rgba(11, 19, 34, 0.85) !important;
+  color: #94a3b8 !important;
+}
+
+:root:not(.dark) .maplibregl-ctrl-attrib {
+  background: rgba(255, 255, 255, 0.88) !important;
+  color: #475569 !important;
 }
 
 .maplibregl-ctrl-attrib a {
-  color: #38bdf8 !important;
+  color: inherit !important;
 }
 
+<<<<<<< HEAD
 @theme{--color-amber-100:#ede9fe;--color-amber-200:#ddd6fe;--color-amber-300:#c4b5fd;--color-amber-400:#a78bfa;--color-amber-500:#8b5cf6;--color-amber-600:#6d4ae0;--color-amber-950:#1e1546}
 header.h-12{background:linear-gradient(90deg,#071433,#050b18)!important}
 nav a{transition:translate .25s,background .25s}nav a:hover{translate:5px 0}
@@ -80,4 +311,79 @@ div:has(>.kpis){width:100%}
 /* Dark mode styling scoped strictly to the basemap tile canvas container */
 .resqx-dark-tile-layer {
   filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+=======
+.dark .maplibregl-ctrl-group {
+  background: #0e1729 !important;
+  border: 1px solid #1e2d47 !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+.dark .maplibregl-ctrl-group button {
+  color: #e2e8f0 !important;
+}
+
+.dark .maplibregl-ctrl-group button + button {
+  border-top-color: #1e2d47 !important;
+}
+
+.dark .maplibregl-ctrl-group button:hover {
+  background-color: #182742 !important;
+}
+
+.dark .maplibregl-ctrl-icon {
+  filter: invert(88%) brightness(95%);
+}
+
+:root:not(.dark) .maplibregl-ctrl-group {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+:root:not(.dark) .maplibregl-ctrl-group button:hover {
+  background-color: #f1f5f9 !important;
+}
+
+/* MapLibre popup surface */
+.maplibregl-popup-content {
+  border-radius: 0.75rem !important;
+  padding: 0 !important;
+  font-family: var(--font-sans) !important;
+  box-shadow: var(--shadow-popover) !important;
+  background: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-subtle) !important;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: var(--bg-elevated) !important;
+  border-bottom-color: var(--bg-elevated) !important;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  filter: brightness(1.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+>>>>>>> 86141b654dd012b17c616003a3b45046332198ff
 }

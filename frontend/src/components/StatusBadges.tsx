@@ -9,63 +9,71 @@ export const ProvenanceBadge: React.FC<{
   if (isDemo || mode === 'demo' || dataRole === 'demo') {
     return (
       <span
-        className="inline-flex items-center rounded border border-purple-400/50 bg-purple-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-purple-200"
+        className="inline-flex items-center rounded-md border border-purple-300 bg-purple-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-purple-700 dark:border-purple-400/45 dark:bg-purple-500/15 dark:text-purple-200"
         title="Synthetic demo data — not live satellite or field measurements"
       >
         DEMO DATA
       </span>
     );
   }
-  if (mode === 'historical') {
+  if (verificationStatus === 'verified') {
     return (
-      <span className="inline-flex items-center rounded border border-slate-500/50 bg-slate-700/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-200">
-        HISTORICAL
+      <span className="inline-flex items-center rounded-md border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300">
+        VERIFIED
       </span>
     );
   }
-  if (verificationStatus === 'official_verified' || dataRole === 'official_reported') {
+  if (mode === 'real_data') {
     return (
-      <span className="inline-flex items-center rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-        OFFICIAL
+      <span className="inline-flex items-center rounded-md border border-sky-300 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300">
+        REAL DATA
       </span>
     );
   }
-  if (dataRole === 'field_confirmed' || verificationStatus === 'field_confirmed') {
+  if (mode === 'computed_real') {
     return (
-      <span className="inline-flex items-center rounded border border-emerald-400/50 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
-        FIELD CONFIRMED
+      <span className="inline-flex items-center rounded-md border border-teal-300 bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-teal-700 dark:border-teal-500/40 dark:bg-teal-500/15 dark:text-teal-300">
+        COMPUTED
       </span>
     );
   }
-  if (dataRole === 'model_estimate') {
+  if (mode === 'unavailable') {
     return (
-      <span className="inline-flex items-center rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200">
-        ESTIMATED
+      <span className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:border-amber-500/45 dark:bg-amber-500/15 dark:text-amber-300">
+        UNAVAILABLE
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center rounded border border-slate-600 bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-slate-300">
-      {dataRole || 'RECORD'}
+    <span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">
+      UNVERIFIED
     </span>
   );
 };
 
 export const HazardBadge: React.FC<{ hazard: string }> = ({ hazard }) => {
   const colors: Record<string, string> = {
-    flood: 'border-blue-500/40 bg-blue-500/15 text-blue-300',
-    cyclone: 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300',
-    landslide: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
-    earthquake: 'border-red-500/40 bg-red-500/15 text-red-300',
-    wildfire: 'border-violet-500/40 bg-violet-500/15 text-violet-300',
+    flood:
+      'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/15 dark:text-blue-300',
+    flash_flood:
+      'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/15 dark:text-blue-300',
+    cyclone:
+      'border-cyan-300 bg-cyan-50 text-cyan-800 dark:border-cyan-500/40 dark:bg-cyan-500/15 dark:text-cyan-300',
+    landslide:
+      'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300',
+    earthquake:
+      'border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-300',
+    wildfire:
+      'border-orange-300 bg-orange-50 text-orange-800 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300',
   };
   return (
     <span
-      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-        colors[hazard.toLowerCase()] || 'border-slate-600 bg-slate-800 text-slate-300'
+      className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+        colors[hazard?.toLowerCase()] ||
+        'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300'
       }`}
     >
-      {hazard}
+      {hazard.replace(/_/g, ' ')}
     </span>
   );
 };
@@ -73,20 +81,27 @@ export const HazardBadge: React.FC<{ hazard: string }> = ({ hazard }) => {
 export const SeverityBadge: React.FC<{ severity?: string | null }> = ({ severity }) => {
   const key = (severity || 'unknown').toLowerCase();
   const styles: Record<string, string> = {
-    critical: 'border-red-500/50 bg-red-500/15 text-red-300',
-    high: 'border-orange-500/50 bg-orange-500/15 text-orange-300',
-    moderate: 'border-amber-500/50 bg-amber-500/15 text-amber-300',
-    low: 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300',
-    info: 'border-slate-500/40 bg-slate-700/40 text-slate-300',
-    normal: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+    critical:
+      'border-red-300 bg-red-50 text-red-700 dark:border-red-500/50 dark:bg-red-500/15 dark:text-red-300',
+    high:
+      'border-orange-300 bg-orange-50 text-orange-800 dark:border-orange-500/50 dark:bg-orange-500/15 dark:text-orange-300',
+    moderate:
+      'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/50 dark:bg-amber-500/15 dark:text-amber-300',
+    low:
+      'border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300',
+    info:
+      'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-500/40 dark:bg-slate-700/40 dark:text-slate-300',
+    normal:
+      'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300',
   };
   return (
     <span
-      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-        styles[key] || 'border-slate-600 bg-slate-800 text-slate-300'
+      className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+        styles[key] ||
+        'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300'
       }`}
     >
-      {key}
+      {severity || 'Unknown'}
     </span>
   );
 };
@@ -95,30 +110,40 @@ export const EpistemicBadge: React.FC<{ epistemicClass: string }> = ({ epistemic
   const map: Record<string, { label: string; style: string }> = {
     verified_observation: {
       label: 'Verified Observation',
-      style: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300',
+      style:
+        'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/45 dark:bg-emerald-500/15 dark:text-emerald-300',
     },
     model_prediction: {
       label: 'Model Estimate',
-      style: 'border-blue-500/45 bg-blue-500/15 text-blue-300',
+      style:
+        'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-500/45 dark:bg-blue-500/15 dark:text-blue-300',
     },
     rule_based_recommendation: {
       label: 'Rule-Based Priority',
-      style: 'border-cyan-500/45 bg-cyan-500/15 text-cyan-300',
+      style:
+        'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/45 dark:bg-amber-500/15 dark:text-amber-300',
     },
     unverified_report: {
-      label: 'Unverified Report',
-      style: 'border-amber-500/45 bg-amber-500/15 text-amber-300',
+      label: 'Unverified Field Report',
+      style:
+        'border-orange-300 bg-orange-50 text-orange-800 dark:border-orange-500/45 dark:bg-orange-500/15 dark:text-orange-300',
+    },
+    unavailable: {
+      label: 'Unavailable',
+      style:
+        'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300',
     },
   };
-  const cfg = map[epistemicClass] || {
-    label: epistemicClass.replace(/_/g, ' '),
-    style: 'border-slate-600 bg-slate-800 text-slate-300',
+  const info = map[epistemicClass] || {
+    label: epistemicClass,
+    style:
+      'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300',
   };
   return (
     <span
-      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium tracking-wide ${cfg.style}`}
+      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-medium ${info.style}`}
     >
-      {cfg.label}
+      {info.label}
     </span>
   );
 };
@@ -130,14 +155,14 @@ export const EmptyOrUnavailableState: React.FC<{
 }> = ({ title, description, tone = 'neutral' }) => {
   const border =
     tone === 'error'
-      ? 'border-red-500/40 bg-red-950/30 text-red-200'
+      ? 'border-red-300 bg-red-50/80 dark:border-red-500/40 dark:bg-red-950/25'
       : tone === 'warning'
-      ? 'border-amber-500/40 bg-amber-950/25 text-amber-100'
-      : 'border-[#1c2c5c] bg-[#081126] text-slate-200';
+      ? 'border-amber-300 bg-amber-50/80 dark:border-amber-500/40 dark:bg-amber-950/25'
+      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]';
   return (
-    <div className={`rounded border p-3 text-xs ${border}`} role="status">
-      <div className="font-semibold">{title}</div>
-      <div className="mt-1 text-slate-400">{description}</div>
+    <div className={`rounded-lg border p-3 text-xs ${border}`}>
+      <div className="font-semibold text-[var(--text-primary)]">{title}</div>
+      <div className="mt-1 leading-relaxed text-[var(--text-muted)]">{description}</div>
     </div>
   );
 };

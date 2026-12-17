@@ -52,8 +52,16 @@ def build_overpass_query(minx: float, miny: float, maxx: float, maxy: float) -> 
 (
   way["highway"~"motorway|trunk|primary|secondary|tertiary|unclassified|residential"]({bbox});
   node["place"~"town|village|hamlet|suburb"]({bbox});
-  node["amenity"~"hospital|clinic|shelter"]({bbox});
-  way["amenity"~"hospital|clinic|shelter"]({bbox});
+  node["amenity"~"hospital|clinic|shelter|school|college|university|townhall|police|fire_station"]({bbox});
+  way["amenity"~"hospital|clinic|shelter|school|college|university|townhall|police|fire_station"]({bbox});
+  node["emergency"="assembly_point"]({bbox});
+  way["emergency"="assembly_point"]({bbox});
+  node["office"="government"]({bbox});
+  way["office"="government"]({bbox});
+  node["power"~"substation|plant|generator"]({bbox});
+  way["power"~"substation|plant|generator"]({bbox});
+  node["man_made"~"water_works|water_tower|pumping_station"]({bbox});
+  way["man_made"~"water_works|water_tower|pumping_station"]({bbox});
   way["building"]({bbox});
 );
 out center body;
@@ -87,32 +95,62 @@ def parse_overpass_payload(data: Dict[str, Any]) -> Dict[str, list]:
                 "geom": Point(lon, lat),
             })
 
-        if "amenity" in tags and tags["amenity"] in ("hospital", "clinic", "shelter"):
-            pt = None
-            if el_type == "node" and "lon" in el and "lat" in el:
-                pt = Point(float(el["lon"]), float(el["lat"]))
-            elif "center" in el:
-                pt = Point(float(el["center"]["lon"]), float(el["center"]["lat"]))
+        pt = None
+        if el_type == "node" and "lon" in el and "lat" in el:
+            pt = Point(float(el["lon"]), float(el["lat"]))
+        elif "center" in el:
+            pt = Point(float(el["center"]["lon"]), float(el["center"]["lat"]))
+
+        amenity = tags.get("amenity")
+        if amenity in ("hospital", "clinic", "shelter") or tags.get("emergency") == "assembly_point":
             if pt is not None:
-                atype = "shelter" if tags["amenity"] == "shelter" else "hospital"
+                atype = "shelter" if (amenity == "shelter" or tags.get("emergency") == "assembly_point") else "hospital"
                 assets.append({
                     "osm_id": f"{el_type}/{el_id}",
                     "asset_type": atype,
                     "name": tags.get("name") or f"OSM {atype.title()} {el_id}",
                     "geom": pt,
-                    "attributes": {"amenity": tags["amenity"]},
+                    "attributes": {"amenity": amenity or tags.get("emergency")},
                 })
-
-        if el_type == "way" and "building" in tags:
-            if "center" in el:
-                pt = Point(float(el["center"]["lon"]), float(el["center"]["lat"]))
+        elif amenity in ("school", "college", "university"):
+            if pt is not None:
                 assets.append({
-                    "osm_id": f"way/{el_id}",
-                    "asset_type": "building",
-                    "name": tags.get("name") or f"Building {el_id}",
+                    "osm_id": f"{el_type}/{el_id}",
+                    "asset_type": "school",
+                    "name": tags.get("name") or f"OSM School {el_id}",
                     "geom": pt,
-                    "attributes": {"building": tags.get("building")},
+                    "attributes": {"amenity": amenity},
                 })
+        elif tags.get("office") == "government" or amenity in ("townhall", "police", "fire_station"):
+            if pt is not None:
+                assets.append({
+                    "osm_id": f"{el_type}/{el_id}",
+                    "asset_type": "government",
+                    "name": tags.get("name") or f"Government Facility {el_id}",
+                    "geom": pt,
+                    "attributes": {"office": tags.get("office"), "amenity": amenity},
+                })
+        elif tags.get("power") in ("substation", "plant", "generator") or tags.get("man_made") in (
+            "water_works",
+            "water_tower",
+            "pumping_station",
+        ):
+            if pt is not None:
+                assets.append({
+                    "osm_id": f"{el_type}/{el_id}",
+                    "asset_type": "critical_infra",
+                    "name": tags.get("name") or f"Critical Infra {el_id}",
+                    "geom": pt,
+                    "attributes": {"power": tags.get("power"), "man_made": tags.get("man_made")},
+                })
+        elif el_type == "way" and "building" in tags and pt is not None:
+            assets.append({
+                "osm_id": f"way/{el_id}",
+                "asset_type": "building",
+                "name": tags.get("name") or f"Building {el_id}",
+                "geom": pt,
+                "attributes": {"building": tags.get("building")},
+            })
 
         if el_type == "way" and "highway" in tags:
             nd_refs = el.get("nodes") or []
@@ -323,13 +361,14 @@ def list_impact_assets(
     asset_type: Optional[str] = None,
     exposure_status: Optional[str] = None,
     limit: int = 200,
+    offset: int = 0,
 ) -> List[Dict[str, Any]]:
     stmt = select(InfrastructureAsset).where(InfrastructureAsset.incident_id == incident_id)
     if asset_type:
         stmt = stmt.where(InfrastructureAsset.asset_type == asset_type)
     if exposure_status:
         stmt = stmt.where(InfrastructureAsset.exposure_status == exposure_status)
-    rows = db.execute(stmt.limit(limit)).scalars().all()
+    rows = db.execute(stmt.offset(offset).limit(limit)).scalars().all()
     return [
         {
             "id": r.id,

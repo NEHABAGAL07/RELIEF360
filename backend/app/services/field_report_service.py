@@ -8,7 +8,9 @@ from app.models.geospatial import InfrastructureAsset, RoadSegment, Settlement
 from app.models.incident import AppNotification, DisasterIncident, new_id
 from app.models.operations import FieldReport, RescueMission
 from app.services.connectivity_service import recompute_connectivity
+from app.services.geometry_utils import geom_to_centroid_lonlat
 from app.services.incident_service import record_audit
+from app.services.realtime_service import ws_hub
 from app.services.route_service import compute_and_save_route
 
 
@@ -27,7 +29,9 @@ def list_field_reports(db: Session, incident_id: str) -> List[Dict[str, Any]]:
             "target_feature_type": r.target_feature_type,
             "target_feature_id": r.target_feature_id,
             "operational_status": r.operational_status,
+            "coordinates": geom_to_centroid_lonlat(r.geom),
             "summary": r.summary,
+            "attachments": r.attachments or [],
             "verification_status": r.verification_status,
             "data_role": r.data_role,
             "is_demo": r.is_demo,
@@ -49,6 +53,7 @@ def submit_field_report_and_reroute(
     team_id: Optional[str] = None,
     lat: Optional[float] = None,
     lon: Optional[float] = None,
+    attachments: Optional[List[Dict[str, Any]]] = None,
     actor_role: str = "field_team",
 ) -> Dict[str, Any]:
     """
@@ -77,6 +82,7 @@ def submit_field_report_and_reroute(
         operational_status=operational_status,
         geom=geom,
         summary=summary,
+        attachments=attachments,
         verification_status="field_confirmed",
         data_role="demo" if inc.is_demo else "field_confirmed",
         is_demo=inc.is_demo,
@@ -172,6 +178,18 @@ def submit_field_report_and_reroute(
     )
     db.commit()
 
+    ws_hub.emit_sync(
+        "field_report_created",
+        {
+            "field_report_id": fr.id,
+            "report_type": report_type,
+            "reporter_name": reporter_name,
+            "isolated_settlements": isolated_count,
+            "affected_missions": affected_missions,
+        },
+        incident_id=incident_id,
+    )
+
     return {
         "field_report_id": fr.id,
         "updated_features": updated_features,
@@ -182,4 +200,38 @@ def submit_field_report_and_reroute(
         },
         "affected_missions": affected_missions,
         "notification_id": ntf.id,
+    }
+
+
+def update_field_report(
+    db: Session,
+    incident_id: str,
+    report_id: str,
+    verification_status: Optional[str] = None,
+    summary: Optional[str] = None,
+    actor_role: str = "operator",
+) -> Optional[Dict[str, Any]]:
+    fr = db.get(FieldReport, report_id)
+    if not fr or fr.incident_id != incident_id:
+        return None
+    if verification_status is not None:
+        fr.verification_status = verification_status
+    if summary is not None:
+        fr.summary = summary
+    record_audit(
+        db,
+        "field_report_updated",
+        "FieldReport",
+        fr.id,
+        incident_id,
+        actor_role,
+        {"verification_status": fr.verification_status},
+    )
+    db.commit()
+    db.refresh(fr)
+    return {
+        "id": fr.id,
+        "verification_status": fr.verification_status,
+        "summary": fr.summary,
+        "report_type": fr.report_type,
     }

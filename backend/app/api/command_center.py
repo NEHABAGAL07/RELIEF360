@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSock
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal, classify_database_error, get_db
-from app.core.security import UserRole, get_current_role, require_operator
+from app.core.security import UserRole, check_ws_token, get_current_role, require_operator
 from app.schemas.command_center import (
     ActivityFeedOut,
     CriticalIntelligenceOut,
@@ -168,11 +168,15 @@ async def command_center_activity_ws(
     websocket: WebSocket,
     include_demo: bool = True,
     incident_id: Optional[str] = None,
+    token: Optional[str] = Query(default=None),
 ):
     """
     Real-time Command Center activity stream backed strictly by PostgreSQL records.
     Emits an initial snapshot followed by newly persisted DB events without simulating fake events.
     """
+    if not check_ws_token(token):
+        await websocket.close(code=1008)
+        return
     await websocket.accept()
     seen_ids: set[str] = set()
 

@@ -9,6 +9,14 @@ _LAST_NOMINATIM_TS = 0.0
 _LOCK = asyncio.Lock()
 
 
+def _pick_first(addr: Dict[str, Any], keys: tuple[str, ...]) -> Optional[str]:
+    for k in keys:
+        val = addr.get(k)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    return None
+
+
 async def query_nominatim(
     query: str,
     country_codes: str = "in",
@@ -17,18 +25,20 @@ async def query_nominatim(
     """
     Query configured Nominatim geocoder respecting usage policy:
     valid User-Agent, >=1.1s rate limit between upstream calls, and explicit error reporting.
-    Never invents coordinates if upstream fails or finds no match.
+    Fetches an expanded candidate pool so downstream deduplication preserves top unique matches.
     """
     global _LAST_NOMINATIM_TS
     settings = get_settings()
     base_url = settings.nominatim_base_url.rstrip("/")
     headers = {"User-Agent": settings.nominatim_user_agent}
 
+    fetch_limit = min(40, max(limit * 4, 20))
     params = {
         "q": query,
         "format": "jsonv2",
         "addressdetails": 1,
-        "limit": limit,
+        "dedupe": 1,
+        "limit": fetch_limit,
     }
     if country_codes:
         params["countrycodes"] = country_codes
@@ -65,14 +75,38 @@ async def query_nominatim(
         if bbox_raw and len(bbox_raw) == 4:
             south, north, west, east = [float(x) for x in bbox_raw]
             bbox = [west, south, east, north]
+
+        name = item.get("name") or item.get("display_name", "").split(",")[0]
+        district = _pick_first(addr, ("state_district", "district", "city", "county"))
+        state = _pick_first(addr, ("state", "region"))
+        city_or_town = _pick_first(
+            addr, ("city", "town", "municipality", "suburb", "village", "hamlet")
+        )
+        raw_subdistrict = _pick_first(
+            addr, ("subdistrict", "county", "city_district", "suburb", "tehsil")
+        )
+        subdistrict = (
+            raw_subdistrict
+            if raw_subdistrict
+            and (not district or raw_subdistrict.lower() != district.lower())
+            and raw_subdistrict.lower() != name.strip().lower()
+            else None
+        )
+
         results.append({
             "external_id": str(item.get("place_id", "")),
             "display_name": item.get("display_name", ""),
-            "name": item.get("name") or item.get("display_name", "").split(",")[0],
+            "name": name,
             "feature_type": item.get("type") or item.get("class") or "place",
+            "category": item.get("category") or item.get("class") or "place",
             "country": addr.get("country"),
-            "state": addr.get("state") or addr.get("region"),
-            "district": addr.get("state_district") or addr.get("county") or addr.get("city"),
+            "state": state,
+            "district": district,
+            "subdistrict": subdistrict,
+            "city_or_town": city_or_town,
+            "postcode": addr.get("postcode"),
+            "importance": float(item.get("importance") or 0.0),
+            "place_rank": int(item.get("place_rank") or 20),
             "lat": float(item["lat"]),
             "lon": float(item["lon"]),
             "bbox": bbox,

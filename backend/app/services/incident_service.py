@@ -30,6 +30,7 @@ from app.models.operations import (
 from app.schemas.incident import (
     AoiCreate,
     AoiOut,
+    AuditLogOut,
     DataAvailabilityOut,
     FeatureDetailOut,
     GeoJSONFeatureCollection,
@@ -38,7 +39,9 @@ from app.schemas.incident import (
     IncidentOut,
     IncidentSourceOut,
     IncidentSummaryStats,
+    IncidentUpdate,
     NotificationOut,
+    ProcessingJobOut,
     TimelineEventOut,
 )
 from app.services.geometry_utils import (
@@ -48,7 +51,10 @@ from app.services.geometry_utils import (
     geom_to_geojson,
     geojson_to_wkb,
     parse_bbox_param,
+    simplify_geom_geojson,
+    validate_polygon_geojson,
 )
+from app.services.realtime_service import ws_hub
 
 
 def record_audit(
@@ -114,9 +120,9 @@ def create_incident(db: Session, payload: IncidentCreate, actor_role: str = "ope
 
     affected_wkb = None
     if payload.affected_area_geojson:
-        affected_wkb = geojson_to_wkb(payload.affected_area_geojson, force_multipolygon=True)
+        shp = validate_polygon_geojson(payload.affected_area_geojson)
+        affected_wkb = from_shape(shp, srid=4326)
         if centroid_wkb is None:
-            shp = shape(payload.affected_area_geojson)
             centroid_wkb = from_shape(shp.centroid, srid=4326)
 
     is_demo = payload.is_demo or payload.mode == "demo"
@@ -182,7 +188,123 @@ def create_incident(db: Session, payload: IncidentCreate, actor_role: str = "ope
     )
     db.commit()
     db.refresh(inc)
-    return serialize_incident(inc)
+    out = serialize_incident(inc)
+    ws_hub.emit_sync(
+        "incident_created",
+        {"id": inc.id, "name": inc.name, "hazard_type": inc.hazard_type, "severity": inc.severity},
+        incident_id=inc.id,
+    )
+    return out
+
+
+def update_incident(
+    db: Session,
+    incident_id: str,
+    payload: IncidentUpdate,
+    actor_role: str = "operator",
+) -> Optional[IncidentOut]:
+    stmt = (
+        select(DisasterIncident)
+        .options(joinedload(DisasterIncident.sources))
+        .where(DisasterIncident.id == incident_id)
+    )
+    inc = db.execute(stmt).unique().scalar_one_or_none()
+    if not inc:
+        return None
+
+    old_severity = inc.severity
+    old_status = inc.status
+    updates = payload.model_dump(exclude_unset=True)
+
+    lat = updates.pop("lat", None)
+    lon = updates.pop("lon", None)
+    affected_gj = updates.pop("affected_area_geojson", None)
+
+    if affected_gj is not None:
+        shp = validate_polygon_geojson(affected_gj)
+        inc.affected_area_geom = from_shape(shp, srid=4326)
+        if lat is None and lon is None:
+            inc.centroid_geom = from_shape(shp.centroid, srid=4326)
+
+    if lat is not None and lon is not None:
+        inc.centroid_geom = from_shape(Point(lon, lat), srid=4326)
+
+    for key, val in updates.items():
+        setattr(inc, key, val)
+
+    inc.version = (inc.version or 1) + 1
+    inc.updated_at = datetime.now(timezone.utc)
+
+    record_audit(
+        db,
+        action="incident_updated",
+        entity_type="DisasterIncident",
+        entity_id=inc.id,
+        incident_id=inc.id,
+        actor_role=actor_role,
+        details={
+            "fields": list(updates.keys()),
+            "old_severity": old_severity,
+            "new_severity": inc.severity,
+            "old_status": old_status,
+            "new_status": inc.status,
+            "version": inc.version,
+        },
+    )
+
+    severity_changed = payload.severity is not None and payload.severity != old_severity
+    if severity_changed:
+        db.add(
+            AppNotification(
+                id=new_id("ntf"),
+                incident_id=inc.id,
+                target_role="operator",
+                severity="critical" if str(inc.severity).lower() in ("critical", "high") else "warning",
+                title=f"Incident Severity Updated: {inc.severity}",
+                message=f"{inc.name} severity changed from '{old_severity or 'unset'}' to '{inc.severity}'.",
+                metadata_json={"old_severity": old_severity, "new_severity": inc.severity},
+            )
+        )
+
+    db.commit()
+    db.refresh(inc)
+    out = serialize_incident(inc)
+    ws_hub.emit_sync(
+        "incident_severity_changed" if severity_changed else "incident_updated",
+        {
+            "id": inc.id,
+            "name": inc.name,
+            "status": inc.status,
+            "severity": inc.severity,
+            "version": inc.version,
+        },
+        incident_id=inc.id,
+    )
+    return out
+
+
+def delete_incident(
+    db: Session,
+    incident_id: str,
+    actor_role: str = "operator",
+) -> bool:
+    inc = db.get(DisasterIncident, incident_id)
+    if not inc:
+        return False
+    name = inc.name
+    db.delete(inc)
+    record_audit(
+        db,
+        action="incident_deleted",
+        entity_type="DisasterIncident",
+        entity_id=incident_id,
+        incident_id=None,
+        actor_role=actor_role,
+        details={"deleted_incident_id": incident_id, "name": name},
+    )
+    db.commit()
+    ws_hub.emit_sync("incident_deleted", {"id": incident_id, "name": name})
+    return True
 
 
 def list_incidents(
@@ -192,14 +314,19 @@ def list_incidents(
     mode: Optional[str] = None,
     status: Optional[str] = None,
     state: Optional[str] = None,
+    district: Optional[str] = None,
+    severity: Optional[str] = None,
     start_date: Optional[datetime] = None,
     end_date: Optional[datetime] = None,
     bbox: Optional[str] = None,
+    include_demo: bool = True,
     sort: str = "updated_desc",
     page: int = 1,
     page_size: int = 20,
 ) -> IncidentListResponse:
     stmt = select(DisasterIncident).options(joinedload(DisasterIncident.sources))
+    if not include_demo:
+        stmt = stmt.where(DisasterIncident.is_demo.is_(False))
 
     if q:
         like = f"%{q.strip()}%"
@@ -219,6 +346,10 @@ def list_incidents(
         stmt = stmt.where(DisasterIncident.status == status)
     if state:
         stmt = stmt.where(DisasterIncident.state.ilike(f"%{state.strip()}%"))
+    if district:
+        stmt = stmt.where(DisasterIncident.district.ilike(f"%{district.strip()}%"))
+    if severity:
+        stmt = stmt.where(DisasterIncident.severity == severity)
     if start_date:
         stmt = stmt.where(DisasterIncident.start_date >= start_date)
     if end_date:
@@ -402,6 +533,8 @@ def get_layer_geojson(
     incident_id: str,
     layer_name: str,
     bbox: Optional[str] = None,
+    limit: int = 2000,
+    simplify: Optional[float] = None,
 ) -> Optional[GeoJSONFeatureCollection]:
     inc = db.get(DisasterIncident, incident_id)
     if not inc:
@@ -424,7 +557,7 @@ def get_layer_geojson(
         )
         if env is not None:
             stmt = stmt.where(ST_Intersects(FloodPolygon.geom, env))
-        rows = db.execute(stmt).scalars().all()
+        rows = db.execute(stmt.limit(limit)).scalars().all()
         if not rows:
             status = "empty"
         source_attr = rows[0].source_data if rows else "No flood analysis completed"
@@ -433,7 +566,7 @@ def get_layer_geojson(
             features.append({
                 "type": "Feature",
                 "id": r.id,
-                "geometry": geom_to_geojson(r.geom),
+                "geometry": simplify_geom_geojson(r.geom, simplify),
                 "properties": {
                     "id": r.id,
                     "feature_type": "flood_polygon",
@@ -449,13 +582,16 @@ def get_layer_geojson(
                 },
             })
 
-    elif layer_name in ("buildings", "affected_buildings", "bridges", "hospitals", "shelters"):
+    elif layer_name in ("buildings", "affected_buildings", "bridges", "hospitals", "shelters", "schools", "government", "critical_infra"):
         type_map = {
             "buildings": "building",
             "affected_buildings": "building",
             "bridges": "bridge",
             "hospitals": "hospital",
             "shelters": "shelter",
+            "schools": "school",
+            "government": "government",
+            "critical_infra": "critical_infra",
         }
         stmt = select(InfrastructureAsset).where(
             InfrastructureAsset.incident_id == incident_id,
@@ -465,7 +601,7 @@ def get_layer_geojson(
             stmt = stmt.where(InfrastructureAsset.exposure_status == "potentially_exposed")
         if env is not None:
             stmt = stmt.where(ST_Intersects(InfrastructureAsset.geom, env))
-        rows = db.execute(stmt).scalars().all()
+        rows = db.execute(stmt.limit(limit)).scalars().all()
         if not rows:
             status = "empty"
         source_attr = rows[0].source_data if rows else "OpenStreetMap (ODbL)"
@@ -494,7 +630,7 @@ def get_layer_geojson(
             stmt = stmt.where(RoadSegment.operational_status.in_(["blocked", "destroyed"]))
         if env is not None:
             stmt = stmt.where(ST_Intersects(RoadSegment.geom, env))
-        rows = db.execute(stmt).scalars().all()
+        rows = db.execute(stmt.limit(limit)).scalars().all()
         if not rows:
             status = "empty"
         source_attr = rows[0].source_data if rows else "OpenStreetMap (ODbL)"
@@ -502,7 +638,7 @@ def get_layer_geojson(
             features.append({
                 "type": "Feature",
                 "id": r.id,
-                "geometry": geom_to_geojson(r.geom),
+                "geometry": simplify_geom_geojson(r.geom, simplify),
                 "properties": {
                     "id": r.id,
                     "feature_type": "road",
@@ -651,7 +787,7 @@ def get_feature_detail(
     feature_type: str,
     feature_id: str,
 ) -> Optional[FeatureDetailOut]:
-    if feature_type in ("building", "hospital", "shelter", "bridge", "infrastructure"):
+    if feature_type in ("building", "hospital", "shelter", "bridge", "school", "government", "critical_infra", "infrastructure"):
         obj = db.get(InfrastructureAsset, feature_id)
         if not obj or obj.incident_id != incident_id:
             return None
@@ -798,9 +934,7 @@ def create_aoi(db: Session, incident_id: str, payload: AoiCreate, actor_role: st
     inc = db.get(DisasterIncident, incident_id)
     if not inc:
         return None
-    shp = shape(payload.geometry)
-    if isinstance(shp, Polygon):
-        shp = MultiPolygon([shp])
+    shp = validate_polygon_geojson(payload.geometry)
     wkb = from_shape(shp, srid=4326)
     aoi = AreaOfInterest(
         id=new_id("aoi"),
@@ -967,4 +1101,24 @@ def mark_notification_read(db: Session, notification_id: str) -> Optional[Notifi
     db.commit()
     db.refresh(obj)
     return NotificationOut.model_validate(obj)
+
+
+def list_processing_jobs(db: Session, incident_id: str, limit: int = 50) -> List[ProcessingJobOut]:
+    rows = db.execute(
+        select(ProcessingJob)
+        .where(ProcessingJob.incident_id == incident_id)
+        .order_by(desc(ProcessingJob.created_at))
+        .limit(limit)
+    ).scalars().all()
+    return [ProcessingJobOut.model_validate(r) for r in rows]
+
+
+def list_audit_logs(db: Session, incident_id: str, limit: int = 100) -> List[AuditLogOut]:
+    rows = db.execute(
+        select(AuditLog)
+        .where(AuditLog.incident_id == incident_id)
+        .order_by(desc(AuditLog.created_at))
+        .limit(limit)
+    ).scalars().all()
+    return [AuditLogOut.model_validate(r) for r in rows]
 

@@ -10,7 +10,13 @@ export const RescueOperationsPage: React.FC = () => {
   const { activeIncident, selectedFeature, featureLoading, clearFeature, refreshIncidents } =
     useIncident();
 
-  const [tab, setTab] = useState<'routes' | 'priority' | 'resources' | 'field'>('routes');
+  const [tab, setTab] = useState<'routes' | 'priority' | 'resources' | 'teams' | 'field'>('routes');
+  const [newTeamName, setNewTeamName] = useState('');
+  const [newTeamType, setNewTeamType] = useState('NDRF/SDRF');
+  const [newMissionTitle, setNewMissionTitle] = useState('');
+  const [newResourceType, setNewResourceType] = useState('Rescue Boats');
+  const [newResourceQty, setNewResourceQty] = useState('4');
+  const [newResourceLoc, setNewResourceLoc] = useState('Forward Staging Base');
   const [connectivity, setConnectivity] = useState<Record<string, any> | null>(null);
   const [settlements, setSettlements] = useState<Array<Record<string, any>>>([]);
   const [routes, setRoutes] = useState<Array<Record<string, any>>>([]);
@@ -124,10 +130,10 @@ export const RescueOperationsPage: React.FC = () => {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1c2c5c] bg-[#081126] px-4 py-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-2 text-xs">
         <div className="flex items-center gap-2">
-          <RouteIcon className="h-4 w-4 text-cyan-400" />
-          <h1 className="text-sm font-semibold text-white">Rescue Operations</h1>
+          <RouteIcon className="h-4 w-4 text-sky-600 dark:text-cyan-400" />
+          <h1 className="text-sm font-semibold text-[var(--text-primary)]">Rescue Operations</h1>
           {activeIncident && (
             <ProvenanceBadge
               isDemo={activeIncident.is_demo}
@@ -138,27 +144,27 @@ export const RescueOperationsPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {(['routes', 'priority', 'resources', 'field'] as const).map((t) => (
+          {(['routes', 'priority', 'resources', 'teams', 'field'] as const).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              className={`rounded border px-2.5 py-1 text-[11px] font-medium capitalize ${
+              className={`rounded-md border px-2.5 py-1 text-[11px] font-medium capitalize transition-colors ${
                 tab === t
-                  ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
-                  : 'border-[#1c2c5c] bg-[#0e1a38] text-slate-300 hover:text-white'
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-primary)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {t === 'field' ? 'Field Team & Reports' : t}
+              {t === 'field' ? 'Field Team & Reports' : t === 'teams' ? 'Teams & Missions' : t}
             </button>
           ))}
           <button
             type="button"
             onClick={handleRecomputeGraph}
             disabled={!activeIncident}
-            className="flex items-center gap-1 rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-500/50"
+            className="flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]"
           >
-            <RefreshCw className="h-3.5 w-3.5 text-cyan-400" />
+            <RefreshCw className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
             Recompute Graph
           </button>
         </div>
@@ -166,21 +172,25 @@ export const RescueOperationsPage: React.FC = () => {
 
       <div className="flex flex-1 flex-col md:flex-row overflow-hidden">
         {/* Left Operations Panel (Mobile-First Responsive Width) */}
+<<<<<<< HEAD
         <div className="w-full md:w-[500px] max-h-[50%] md:max-h-none shrink-0 overflow-y-auto border-b md:border-b-0 md:border-r border-[#1c2c5c] bg-[#050b1a] p-3 text-xs space-y-3">
+=======
+        <div className="w-full md:w-[500px] shrink-0 overflow-y-auto border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs space-y-3">
+>>>>>>> 86141b654dd012b17c616003a3b45046332198ff
           {notice && (
-            <div className="rounded border border-cyan-500/40 bg-cyan-950/30 p-2 text-[11px] text-cyan-100">
+            <div className="rounded border border-sky-300 dark:border-cyan-500/40 bg-sky-50 dark:bg-cyan-950/30 p-2 text-[11px] text-sky-900 dark:text-cyan-100">
               {notice}
             </div>
           )}
 
           {notifications.length > 0 && (
-            <div className="rounded border border-amber-500/40 bg-amber-950/25 p-2 space-y-1">
-              <div className="flex items-center gap-1.5 font-semibold text-amber-200 text-[11px]">
-                <Bell className="h-3.5 w-3.5 text-amber-400" />
+            <div className="rounded border border-amber-300 dark:border-amber-500/40 bg-amber-50/80 dark:bg-amber-950/25 p-2 space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold text-amber-800 dark:text-amber-200 text-[11px]">
+                <Bell className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                 Operational Alerts &amp; Reroutes ({notifications.length})
               </div>
               {notifications.slice(0, 2).map((n) => (
-                <div key={n.id} className="text-[11px] text-amber-100/90">
+                <div key={n.id} className="text-[11px] text-amber-900 dark:text-amber-100/90">
                   <strong>{n.title}:</strong> {n.message}
                 </div>
               ))}
@@ -196,22 +206,22 @@ export const RescueOperationsPage: React.FC = () => {
             <>
               {/* Connectivity KPI Bar */}
               <div className="grid grid-cols-3 gap-2">
-                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
-                  <div className="text-[10px] text-slate-400 uppercase">Isolated</div>
-                  <div className="font-mono text-sm font-semibold text-red-400">
+                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
+                  <div className="text-[10px] text-[var(--text-muted)] uppercase">Isolated</div>
+                  <div className="font-mono-data text-sm font-semibold text-red-600 dark:text-red-400">
                     {connectivity?.isolated_settlements ?? 'Not analyzed'} /{' '}
                     {connectivity?.total_settlements ?? settlements.length}
                   </div>
                 </div>
-                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
-                  <div className="text-[10px] text-slate-400 uppercase">Active Missions</div>
-                  <div className="font-mono text-sm font-semibold text-cyan-300">
+                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
+                  <div className="text-[10px] text-[var(--text-muted)] uppercase">Active Missions</div>
+                  <div className="font-mono-data text-sm font-semibold text-sky-700 dark:text-cyan-300">
                     {missions.length}
                   </div>
                 </div>
-                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
-                  <div className="text-[10px] text-slate-400 uppercase">Rescue Teams</div>
-                  <div className="font-mono text-sm font-semibold text-emerald-300">
+                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
+                  <div className="text-[10px] text-[var(--text-muted)] uppercase">Rescue Teams</div>
+                  <div className="font-mono-data text-sm font-semibold text-emerald-700 dark:text-emerald-300">
                     {teams.length}
                   </div>
                 </div>
@@ -219,9 +229,9 @@ export const RescueOperationsPage: React.FC = () => {
 
               {tab === 'routes' && (
                 <div className="space-y-3">
-                  <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2.5 space-y-2">
-                    <div className="flex items-center gap-1.5 font-semibold text-slate-200">
-                      <Navigation className="h-3.5 w-3.5 text-cyan-400" />
+                  <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-2">
+                    <div className="flex items-center gap-1.5 font-semibold text-[var(--text-secondary)]">
+                      <Navigation className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
                       Compute Primary &amp; Alternate Route
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -229,7 +239,7 @@ export const RescueOperationsPage: React.FC = () => {
                         aria-label="Origin settlement"
                         value={originId}
                         onChange={(e) => setOriginId(e.target.value)}
-                        className="rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-xs text-slate-100"
+                        className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-xs text-[var(--text-primary)]"
                       >
                         {settlements.map((s) => (
                           <option key={s.id} value={s.id}>
@@ -241,7 +251,7 @@ export const RescueOperationsPage: React.FC = () => {
                         aria-label="Destination settlement"
                         value={destId}
                         onChange={(e) => setDestId(e.target.value)}
-                        className="rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-xs text-slate-100"
+                        className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-xs text-[var(--text-primary)]"
                       >
                         {settlements.map((s) => (
                           <option key={s.id} value={s.id}>
@@ -260,60 +270,60 @@ export const RescueOperationsPage: React.FC = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                       Computed Rescue Routes ({routes.length})
                     </div>
                     {routes.map((r) => (
                       <div
                         key={r.id}
-                        className="rounded border border-[#1c2c5c] bg-[#081126] p-2.5 space-y-1"
+                        className="rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2.5 space-y-1"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-medium text-slate-100">
+                          <span className="font-medium text-[var(--text-primary)]">
                             {r.origin_name} → {r.destination_name}
                           </span>
                           <span
                             className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
                               r.status === 'feasible'
-                                ? 'bg-emerald-500/20 text-emerald-300'
-                                : 'bg-red-500/20 text-red-300'
+                                ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-300'
                             }`}
                           >
                             {r.route_kind} · {r.status.replace(/_/g, ' ')}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-300 font-mono">
+                        <div className="text-[11px] text-[var(--text-secondary)] font-mono-data">
                           {r.status === 'feasible'
                             ? `${r.distance_km ?? '?'} km · ${r.estimated_time_min ?? 'Time unavailable'} min`
                             : 'No route available'}
                         </div>
                         {r.assumptions && (
-                          <div className="text-[10px] text-slate-400">{r.assumptions}</div>
+                          <div className="text-[10px] text-[var(--text-muted)]">{r.assumptions}</div>
                         )}
                       </div>
                     ))}
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                       Missions ({missions.length})
                     </div>
                     {missions.map((m) => (
                       <div
                         key={m.id}
-                        className="rounded border border-[#1c2c5c] bg-[#081126] p-2 flex items-center justify-between gap-2"
+                        className="rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2 flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
-                          <div className="truncate font-medium text-slate-100">{m.title}</div>
-                          <div className="text-[10px] text-slate-400">{m.notes}</div>
+                          <div className="truncate font-medium text-[var(--text-primary)]">{m.title}</div>
+                          <div className="text-[10px] text-[var(--text-muted)]">{m.notes}</div>
                         </div>
                         <span
-                          className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-mono uppercase ${
+                          className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-mono-data uppercase ${
                             m.route_status === 'no_route_available'
-                              ? 'bg-red-500/20 text-red-300'
+                              ? 'bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-300'
                               : m.route_status === 'rerouted'
-                              ? 'bg-amber-500/20 text-amber-300'
-                              : 'bg-emerald-500/20 text-emerald-300'
+                              ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                              : 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
                           }`}
                         >
                           {m.route_status}
@@ -326,27 +336,27 @@ export const RescueOperationsPage: React.FC = () => {
 
               {tab === 'priority' && (
                 <div className="space-y-2">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                     Explainable Settlement Rescue Priority
                   </div>
                   {priorities.map((p) => (
                     <div
                       key={p.id || p.settlement_id}
-                      className="rounded border border-[#1c2c5c] bg-[#081126] p-2.5 space-y-1.5"
+                      className="rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2.5 space-y-1.5"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-white">
+                        <span className="font-semibold text-[var(--text-primary)]">
                           #{p.rank} {p.settlement_name}
                         </span>
-                        <span className="font-mono text-sm font-bold text-amber-300">
+                        <span className="font-mono-data text-sm font-bold text-amber-700 dark:text-amber-300">
                           {p.total_score}
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-1 text-[10px] text-slate-300">
+                      <div className="grid grid-cols-2 gap-1 text-[10px] text-[var(--text-secondary)]">
                         {Object.entries(p.factor_breakdown || {}).map(([k, v]) => (
-                          <div key={k} className="flex justify-between rounded bg-[#0e1a38] px-2 py-1">
+                          <div key={k} className="flex justify-between rounded bg-[var(--bg-surface)] px-2 py-1">
                             <span>{k.replace(/_/g, ' ')}</span>
-                            <span className="font-mono text-cyan-300">+{String(v)}</span>
+                            <span className="font-mono-data text-sky-700 dark:text-cyan-300">+{String(v)}</span>
                           </div>
                         ))}
                       </div>
@@ -357,47 +367,118 @@ export const RescueOperationsPage: React.FC = () => {
 
               {tab === 'resources' && (
                 <div className="space-y-3">
-                  <div className="rounded border border-amber-500/40 bg-amber-950/25 p-2 text-[11px] text-amber-200 flex items-start gap-2">
-                    <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
+                  <div className="rounded border border-amber-300 dark:border-amber-500/40 bg-amber-50/80 dark:bg-amber-950/25 p-2 text-[11px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
                     <span>
                       {recommendations?.advisory_label ||
                         'DECISION SUPPORT ONLY — Resource counts & allocations require human review.'}
                     </span>
                   </div>
 
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!activeIncident || !newResourceType.trim()) return;
+                      try {
+                        await apiClient.createResource(activeIncident.id, {
+                          resource_type: newResourceType.trim(),
+                          unit: 'units',
+                          available_quantity: Math.max(0, Number(newResourceQty) || 1),
+                          location_name: newResourceLoc.trim() || 'Forward Base',
+                        });
+                        setNotice(`Resource stock registered: ${newResourceType.trim()}.`);
+                        await loadAll();
+                      } catch (err) {
+                        setNotice(err instanceof Error ? err.message : 'Failed to register resource.');
+                      }
+                    }}
+                    className="r360-surface grid grid-cols-3 gap-1.5 rounded-lg p-2"
+                  >
+                    <input
+                      value={newResourceType}
+                      onChange={(e) => setNewResourceType(e.target.value)}
+                      placeholder="Resource type"
+                      className="r360-input rounded px-2 py-1 text-[11px]"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      value={newResourceQty}
+                      onChange={(e) => setNewResourceQty(e.target.value)}
+                      placeholder="Qty"
+                      className="r360-input rounded px-2 py-1 font-mono-data text-[11px]"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded bg-[var(--accent-primary)] px-2 py-1 text-[11px] font-medium text-white hover:opacity-90"
+                    >
+                      + Add Stock
+                    </button>
+                    <input
+                      value={newResourceLoc}
+                      onChange={(e) => setNewResourceLoc(e.target.value)}
+                      placeholder="Depot / staging location"
+                      className="r360-input col-span-3 rounded px-2 py-1 text-[11px]"
+                    />
+                  </form>
+
                   <div className="space-y-1.5">
                     {resources.map((res) => (
                       <div
                         key={res.id}
-                        className="rounded border border-[#1c2c5c] bg-[#081126] p-2.5 flex items-center justify-between"
+                        className="r360-panel rounded-lg p-2.5 flex items-center justify-between gap-2"
                       >
                         <div>
-                          <div className="font-medium text-slate-100">{res.resource_type}</div>
-                          <div className="text-[10px] text-slate-400">{res.location_name}</div>
+                          <div className="font-medium text-[var(--text-primary)]">{res.resource_type}</div>
+                          <div className="text-[10px] text-[var(--text-muted)]">{res.location_name}</div>
                         </div>
-                        <div className="text-right font-mono">
-                          <div className="text-emerald-300">
-                            {res.remaining_quantity} {res.unit} free
+                        <div className="flex items-center gap-2">
+                          <div className="text-right font-mono-data">
+                            <div className="text-emerald-700 dark:text-emerald-300">
+                              {res.remaining_quantity} {res.unit} free
+                            </div>
+                            <div className="text-[10px] text-[var(--text-muted)]">
+                              {res.allocated_quantity}/{res.available_quantity} allocated
+                            </div>
                           </div>
-                          <div className="text-[10px] text-slate-400">
-                            {res.allocated_quantity}/{res.available_quantity} allocated
-                          </div>
+                          {res.remaining_quantity > 0 && activeIncident && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await apiClient.allocateResource(activeIncident.id, {
+                                    resource_id: res.id,
+                                    quantity: 1,
+                                    target_settlement_id: priorities[0]?.settlement_id || undefined,
+                                    notes: 'Operator dispatch allocation',
+                                  });
+                                  setNotice(`Allocated 1 ${res.unit} of ${res.resource_type}.`);
+                                  await loadAll();
+                                } catch (err) {
+                                  setNotice(err instanceof Error ? err.message : 'Allocation failed.');
+                                }
+                              }}
+                              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[10px] font-medium text-[var(--accent-primary)] hover:border-[var(--accent-primary)]"
+                            >
+                              Allocate 1
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}
                   </div>
 
                   {(recommendations?.recommendations?.length ?? 0) > 0 && (
-                    <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2.5 space-y-1.5">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                         Suggested Allocation Plan
                       </div>
                       {recommendations!.recommendations.map((rec: Record<string, any>) => (
-                        <div key={rec.settlement_id} className="border-b border-[#1c2c5c]/60 pb-1 last:border-0">
-                          <div className="font-medium text-slate-200">
+                        <div key={rec.settlement_id} className="border-b border-[var(--border-subtle)] pb-1 last:border-0">
+                          <div className="font-medium text-[var(--text-secondary)]">
                             #{rec.priority_rank} {rec.settlement_name}
                           </div>
-                          <div className="text-[11px] text-cyan-300">
+                          <div className="text-[11px] text-sky-700 dark:text-cyan-300">
                             {(rec.suggested_resources || []).join(' · ')}
                           </div>
                         </div>
@@ -407,14 +488,184 @@ export const RescueOperationsPage: React.FC = () => {
                 </div>
               )}
 
+              {tab === 'teams' && (
+                <div className="space-y-3">
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!activeIncident || !newTeamName.trim()) return;
+                      try {
+                        await apiClient.createTeam(activeIncident.id, {
+                          name: newTeamName.trim(),
+                          team_type: newTeamType,
+                        });
+                        setNewTeamName('');
+                        setNotice('Rescue team registered.');
+                        await loadAll();
+                      } catch (err) {
+                        setNotice(err instanceof Error ? err.message : 'Team creation failed.');
+                      }
+                    }}
+                    className="r360-surface flex gap-1.5 rounded-lg p-2"
+                  >
+                    <input
+                      value={newTeamName}
+                      onChange={(e) => setNewTeamName(e.target.value)}
+                      placeholder="New rescue unit name (e.g. NDRF Unit 4)"
+                      className="r360-input flex-1 rounded px-2 py-1 text-[11px]"
+                    />
+                    <select
+                      value={newTeamType}
+                      onChange={(e) => setNewTeamType(e.target.value)}
+                      className="r360-input rounded px-2 py-1 text-[11px]"
+                    >
+                      <option value="NDRF/SDRF">NDRF/SDRF</option>
+                      <option value="Medical">Medical</option>
+                      <option value="Boat Rescue">Boat Rescue</option>
+                      <option value="Engineering">Engineering</option>
+                    </select>
+                    <button
+                      type="submit"
+                      className="rounded bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90"
+                    >
+                      + Team
+                    </button>
+                  </form>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      Rescue Teams ({teams.length})
+                    </div>
+                    {teams.map((tm) => (
+                      <div
+                        key={tm.id}
+                        className="r360-panel flex items-center justify-between gap-2 rounded-lg p-2.5"
+                      >
+                        <div>
+                          <div className="font-medium text-[var(--text-primary)]">{tm.name}</div>
+                          <div className="text-[10px] text-[var(--text-muted)]">
+                            {tm.team_type} · Status:{' '}
+                            <span className="font-mono-data uppercase text-[var(--accent-primary)]">
+                              {tm.status}
+                            </span>
+                          </div>
+                        </div>
+                        {activeIncident && (
+                          <select
+                            aria-label={`Status for ${tm.name}`}
+                            value={tm.status}
+                            onChange={async (e) => {
+                              try {
+                                await apiClient.updateTeam(activeIncident.id, tm.id, {
+                                  status: e.target.value,
+                                });
+                                setNotice(`Updated ${tm.name} -> ${e.target.value}.`);
+                                await loadAll();
+                              } catch (err) {
+                                setNotice(err instanceof Error ? err.message : 'Status update failed.');
+                              }
+                            }}
+                            className="r360-input rounded px-2 py-1 text-[11px]"
+                          >
+                            <option value="available">available</option>
+                            <option value="en_route">en_route</option>
+                            <option value="deployed">deployed</option>
+                            <option value="returning">returning</option>
+                            <option value="offline">offline</option>
+                          </select>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!activeIncident || !newMissionTitle.trim()) return;
+                      try {
+                        await apiClient.createMission(activeIncident.id, {
+                          title: newMissionTitle.trim(),
+                          priority_level: 'high',
+                          assigned_team_id: teams[0]?.id || undefined,
+                          target_settlement_id: priorities[0]?.settlement_id || undefined,
+                        });
+                        setNewMissionTitle('');
+                        setNotice('Rescue mission dispatched.');
+                        await loadAll();
+                      } catch (err) {
+                        setNotice(err instanceof Error ? err.message : 'Mission creation failed.');
+                      }
+                    }}
+                    className="r360-surface flex gap-1.5 rounded-lg p-2"
+                  >
+                    <input
+                      value={newMissionTitle}
+                      onChange={(e) => setNewMissionTitle(e.target.value)}
+                      placeholder="New rescue mission objective..."
+                      className="r360-input flex-1 rounded px-2 py-1 text-[11px]"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90"
+                    >
+                      + Mission
+                    </button>
+                  </form>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      Missions ({missions.length})
+                    </div>
+                    {missions.map((m) => (
+                      <div
+                        key={m.id}
+                        className="r360-panel flex items-center justify-between gap-2 rounded-lg p-2.5"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-[var(--text-primary)]">{m.title}</div>
+                          <div className="text-[10px] text-[var(--text-muted)]">
+                            {m.priority_level} · {m.route_status}
+                          </div>
+                        </div>
+                        {activeIncident && (
+                          <select
+                            aria-label={`Mission status for ${m.title}`}
+                            value={m.status || 'planned'}
+                            onChange={async (e) => {
+                              try {
+                                await apiClient.updateMission(activeIncident.id, m.id, {
+                                  status: e.target.value,
+                                });
+                                setNotice(`Mission updated -> ${e.target.value}.`);
+                                await loadAll();
+                              } catch (err) {
+                                setNotice(err instanceof Error ? err.message : 'Mission update failed.');
+                              }
+                            }}
+                            className="r360-input shrink-0 rounded px-2 py-1 text-[11px]"
+                          >
+                            <option value="planned">planned</option>
+                            <option value="dispatched">dispatched</option>
+                            <option value="active">active</option>
+                            <option value="rerouted">rerouted</option>
+                            <option value="completed">completed</option>
+                            <option value="cancelled">cancelled</option>
+                          </select>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {tab === 'field' && (
                 <div className="space-y-3">
                   <form
                     onSubmit={handleFieldReportSubmit}
-                    className="rounded border border-[#1c2c5c] bg-[#0a1530] p-3 space-y-2.5"
+                    className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2.5"
                   >
-                    <div className="flex items-center gap-1.5 font-semibold text-white">
-                      <Flag className="h-3.5 w-3.5 text-amber-400" />
+                    <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                      <Flag className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                       Submit Confirmed Field Report (Triggers Dynamic Reroute)
                     </div>
 
@@ -423,14 +674,14 @@ export const RescueOperationsPage: React.FC = () => {
                       value={reporterName}
                       onChange={(e) => setReporterName(e.target.value)}
                       placeholder="Reporter / Team Callsign (e.g. NDRF Unit 2)"
-                      className="w-full rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1.5 text-slate-100"
+                      className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[var(--text-primary)]"
                     />
 
                     <div className="grid grid-cols-2 gap-2">
                       <select
                         value={reportType}
                         onChange={(e) => setReportType(e.target.value)}
-                        className="rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-slate-100"
+                        className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-[var(--text-primary)]"
                       >
                         <option value="bridge_blocked">Bridge Blocked/Destroyed</option>
                         <option value="road_blocked">Road Blocked</option>
@@ -440,7 +691,7 @@ export const RescueOperationsPage: React.FC = () => {
                       <select
                         value={opStatus}
                         onChange={(e) => setOpStatus(e.target.value)}
-                        className="rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-slate-100"
+                        className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-[var(--text-primary)]"
                       >
                         <option value="blocked">Status: Blocked</option>
                         <option value="destroyed">Status: Destroyed</option>
@@ -452,7 +703,7 @@ export const RescueOperationsPage: React.FC = () => {
                       <select
                         value={targetType}
                         onChange={(e) => setTargetType(e.target.value)}
-                        className="rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-slate-100"
+                        className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-[var(--text-primary)]"
                       >
                         <option value="bridge">Target: Bridge</option>
                         <option value="road">Target: Road Segment</option>
@@ -462,7 +713,7 @@ export const RescueOperationsPage: React.FC = () => {
                         value={targetId}
                         onChange={(e) => setTargetId(e.target.value)}
                         placeholder="Target feature ID (optional)"
-                        className="rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1.5 text-slate-100 font-mono"
+                        className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[var(--text-primary)] font-mono-data"
                       />
                     </div>
 
@@ -472,7 +723,7 @@ export const RescueOperationsPage: React.FC = () => {
                       value={reportSummary}
                       onChange={(e) => setReportSummary(e.target.value)}
                       placeholder="Observed field condition..."
-                      className="w-full rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1.5 text-slate-100"
+                      className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[var(--text-primary)]"
                     />
 
                     <button
@@ -484,17 +735,17 @@ export const RescueOperationsPage: React.FC = () => {
                   </form>
 
                   <div className="space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                       <Users className="h-3.5 w-3.5" />
                       Confirmed Field Reports ({fieldReports.length})
                     </div>
                     {fieldReports.map((fr) => (
-                      <div key={fr.id} className="rounded border border-[#1c2c5c] bg-[#081126] p-2 space-y-1">
+                      <div key={fr.id} className="rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2 space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="font-medium text-slate-100">{fr.reporter_name}</span>
+                          <span className="font-medium text-[var(--text-primary)]">{fr.reporter_name}</span>
                           <ProvenanceBadge isDemo={fr.is_demo} dataRole={fr.data_role} />
                         </div>
-                        <div className="text-slate-300">{fr.summary}</div>
+                        <div className="text-[var(--text-secondary)]">{fr.summary}</div>
                       </div>
                     ))}
                   </div>

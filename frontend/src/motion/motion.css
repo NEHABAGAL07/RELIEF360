@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap');
+/* Font Archivo is loaded cleanly via frontend/index.html alongside Inter & JetBrains Mono */
 @property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
 .curtain{position:fixed;inset:0;z-index:100;pointer-events:none;visibility:hidden}
 .curtain i{position:absolute;inset:0;transform:translateY(101%);background:#3ef0d0;border-radius:50% 50% 0 0/8vh 8vh 0 0}

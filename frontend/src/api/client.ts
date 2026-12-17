@@ -42,11 +42,15 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const text = await res.text();
+<<<<<<< HEAD
     let message =
       text ||
       (res.status >= 500
         ? 'Cannot reach the backend. Start it on port 8000, then refresh.'
         : `HTTP ${res.status}`);
+=======
+    let message = text || `HTTP ${res.status}`;
+>>>>>>> 86141b654dd012b17c616003a3b45046332198ff
     let errorCode: string | undefined;
     if (text) {
       try {
@@ -75,7 +79,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 export const apiClient = {
   getHealth: () => requestJson<HealthResponse>('/api/health'),
   getMapConfig: () => requestJson<MapConfig>('/api/map/config'),
-  listIncidents: (params?: Record<string, string | number | undefined>) => {
+  listIncidents: (params?: Record<string, string | number | boolean | undefined>) => {
     const qs = new URLSearchParams();
     if (params) {
       Object.entries(params).forEach(([k, v]) => {
@@ -172,10 +176,29 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  searchPlaces: (q: string, limit = 6) =>
-    requestJson<GeocodingSearchResponse>(
-      `/api/geocoding/search?q=${encodeURIComponent(q)}&country_codes=in&limit=${limit}`
-    ),
+  searchPlaces: (
+    q: string,
+    limit = 6,
+    context?: {
+      state?: string | null;
+      district?: string | null;
+      lat?: number | null;
+      lon?: number | null;
+    }
+  ) => {
+    const qs = new URLSearchParams({
+      q,
+      country_codes: 'in',
+      limit: String(limit),
+    });
+    if (context?.state) qs.set('context_state', context.state);
+    if (context?.district) qs.set('context_district', context.district);
+    if (context?.lat !== undefined && context?.lat !== null)
+      qs.set('context_lat', String(context.lat));
+    if (context?.lon !== undefined && context?.lon !== null)
+      qs.set('context_lon', String(context.lon));
+    return requestJson<GeocodingSearchResponse>(`/api/geocoding/search?${qs.toString()}`);
+  },
   getCommandCenterOverview: (params?: { include_demo?: boolean; incident_id?: string }) => {
     const qs = new URLSearchParams();
     if (params?.include_demo !== undefined) qs.set('include_demo', String(params.include_demo));
@@ -266,5 +289,159 @@ export const apiClient = {
       return `${proto}//${window.location.host}${path}`;
     }
     return `ws://localhost:8000${path}`;
+  },
+  updateIncident: (id: string, payload: Record<string, unknown>) =>
+    requestJson<Incident>(`/api/incidents/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteIncident: (id: string) =>
+    requestJson<{ deleted: boolean; incident_id: string }>(`/api/incidents/${id}`, {
+      method: 'DELETE',
+    }),
+  getImpactExportUrl: (id: string) => `${API_BASE}/api/incidents/${id}/impact/export`,
+  listSavedIncidents: () =>
+    requestJson<{ incident_ids: string[] }>('/api/saved-incidents'),
+  toggleSavedIncident: (incidentId: string) =>
+    requestJson<Record<string, unknown>>(`/api/saved-incidents/${incidentId}/toggle`, {
+      method: 'POST',
+    }),
+  updateTeam: (incidentId: string, teamId: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, any>>(`/api/incidents/${incidentId}/teams/${teamId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  updateMission: (incidentId: string, missionId: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, any>>(`/api/incidents/${incidentId}/missions/${missionId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  updateFieldReport: (incidentId: string, reportId: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, any>>(`/api/incidents/${incidentId}/field-reports/${reportId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  allocateResource: (incidentId: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, any>>(`/api/incidents/${incidentId}/resources/allocate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getSatelliteStatus: () => requestJson<Record<string, any>>('/api/satellite/status'),
+  discoverSentinel1: (payload: Record<string, unknown>) =>
+    requestJson<Record<string, any>>('/api/satellite/discover/sentinel1', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  discoverIncidentSentinel1: (id: string, startDate?: string, endDate?: string, limit = 10) => {
+    const qs = new URLSearchParams({ limit: String(limit) });
+    if (startDate) qs.set('start_date', startDate);
+    if (endDate) qs.set('end_date', endDate);
+    return requestJson<Record<string, any>>(`/api/satellite/discover/sentinel1/incident/${id}?${qs.toString()}`);
+  },
+  listIncidentScenes: (id: string) =>
+    requestJson<Array<Record<string, any>>>(`/api/satellite/incidents/${id}/scenes`),
+  discoverAndSaveScenes: (id: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, any>>(`/api/satellite/incidents/${id}/scenes/discover`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  analyzeFlood: (id: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, any>>(`/api/satellite/incidents/${id}/analyze`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getFloodProgression: (id: string) =>
+    requestJson<Record<string, any>>(`/api/incidents/${id}/flood/progression`),
+  listReports: (id: string) =>
+    requestJson<Array<Record<string, any>>>(`/api/incidents/${id}/reports`),
+  generateReport: (id: string, payload?: Record<string, unknown>) =>
+    requestJson<Record<string, any>>(`/api/incidents/${id}/reports/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
+  reviewReport: (id: string, reportId: string, reviewedBy: string) =>
+    requestJson<Record<string, any>>(`/api/incidents/${id}/reports/${reportId}/review`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewed_by: reviewedBy }),
+    }),
+  getReportPdfUrl: (id: string, reportId: string) =>
+    `${API_BASE}/api/incidents/${id}/reports/${reportId}/pdf`,
+  listVulnerability: (incidentId?: string) =>
+    requestJson<Array<Record<string, any>>>(
+      incidentId ? `/api/incidents/${incidentId}/vulnerability` : '/api/preparedness/vulnerability'
+    ),
+  computeVulnerability: (incidentId: string) =>
+    requestJson<Record<string, any>>(`/api/incidents/${incidentId}/vulnerability/compute`, {
+      method: 'POST',
+    }),
+  getWatchSources: () => requestJson<Record<string, any>>('/api/watch/sources'),
+  getWatchAlerts: (params?: Record<string, string | number | undefined>) => {
+    const qs = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== '') qs.set(k, String(v));
+      });
+    }
+    const q = qs.toString();
+    return requestJson<Record<string, any>>(`/api/watch/alerts${q ? `?${q}` : ''}`);
+  },
+  getWatchNews: () => requestJson<Record<string, any>>('/api/watch/news'),
+  syncWatch: (provider?: string) =>
+    requestJson<Record<string, any>>(
+      `/api/watch/sync${provider ? `?provider=${encodeURIComponent(provider)}` : ''}`,
+      { method: 'POST' }
+    ),
+  createTeam: (incidentId: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, unknown>>(`/api/incidents/${incidentId}/teams`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  createMission: (incidentId: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, unknown>>(`/api/incidents/${incidentId}/missions`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  createResource: (incidentId: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, unknown>>(`/api/incidents/${incidentId}/resources`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  downloadScene: (incidentId: string, sceneId: string) =>
+    requestJson<Record<string, unknown>>(
+      `/api/satellite/incidents/${incidentId}/scenes/${sceneId}/download`,
+      { method: 'POST' }
+    ),
+  listValidationRuns: (incidentId: string) =>
+    requestJson<Array<Record<string, unknown>>>(
+      `/api/satellite/incidents/${incidentId}/validation`
+    ),
+  createValidationRun: (incidentId: string, payload: Record<string, unknown>) =>
+    requestJson<Record<string, unknown>>(
+      `/api/satellite/incidents/${incidentId}/validation`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+  seedHistoricalArchive: () =>
+    requestJson<Record<string, unknown>>('/api/archive/seed-historical', { method: 'POST' }),
+  ingestUsgsArchive: (minMagnitude = 4.5) =>
+    requestJson<Record<string, unknown>>(
+      `/api/archive/ingest/usgs?min_magnitude=${encodeURIComponent(String(minMagnitude))}`,
+      { method: 'POST' }
+    ),
+  getCopilotStatus: () =>
+    requestJson<import('../types/relief360').CopilotStatusResponse>('/api/copilot/status'),
+  queryCopilot: (question: string, incidentId?: string) =>
+    requestJson<import('../types/relief360').CopilotResponse>('/api/copilot/query', {
+      method: 'POST',
+      body: JSON.stringify({ question, incident_id: incidentId }),
+    }),
+  listCopilotKnowledge: (q?: string) =>
+    requestJson<Record<string, any>>(`/api/copilot/knowledge${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  getIncidentWebSocketUrl: (incidentId?: string) => {
+    const base = API_BASE || window.location.origin;
+    const wsBase = base.replace(/^http/, 'ws');
+    return incidentId ? `${wsBase}/api/ws/incidents/${incidentId}` : `${wsBase}/api/ws/incidents`;
   },
 };

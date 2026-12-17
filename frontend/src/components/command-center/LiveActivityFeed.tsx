@@ -198,42 +198,42 @@ export const LiveActivityFeed: React.FC<LiveActivityFeedProps> = ({
     switch (type) {
       case 'disaster_reported':
       case 'severity_changed':
-        return <AlertTriangle className="h-3.5 w-3.5 text-red-400" />;
+        return <AlertTriangle className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />;
       case 'alert_created':
-        return <Bell className="h-3.5 w-3.5 text-orange-400" />;
+        return <Bell className="h-3.5 w-3.5 text-orange-600 dark:text-orange-400" />;
       case 'rescue_started':
-        return <Shield className="h-3.5 w-3.5 text-cyan-400" />;
+        return <Shield className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />;
       case 'rescue_completed':
       case 'incident_resolved':
-        return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />;
+        return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />;
       case 'field_report_received':
-        return <Flag className="h-3.5 w-3.5 text-amber-400" />;
+        return <Flag className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />;
       case 'satellite_updated':
-        return <Satellite className="h-3.5 w-3.5 text-blue-400" />;
+        return <Satellite className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />;
       case 'shelter_activated':
-        return <Home className="h-3.5 w-3.5 text-teal-400" />;
+        return <Home className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />;
       default:
-        return <Radio className="h-3.5 w-3.5 text-slate-400" />;
+        return <Radio className="h-3.5 w-3.5 text-[var(--text-muted)]" />;
     }
   };
 
   const connLabel: Record<ConnectionState, { text: string; style: string }> = {
-    ws_live: { text: 'Live WebSocket', style: 'border-emerald-500/40 bg-emerald-950/30 text-emerald-300' },
-    polling: { text: 'Polling Fallback', style: 'border-cyan-500/40 bg-cyan-950/30 text-cyan-300' },
-    connecting: { text: 'Connecting', style: 'border-slate-500/40 bg-slate-800 text-slate-300' },
-    reconnecting: { text: 'Polling · Reconnecting WS', style: 'border-amber-500/40 bg-amber-950/30 text-amber-300' },
-    offline: { text: 'Offline', style: 'border-red-500/40 bg-red-950/30 text-red-300' },
+    ws_live: { text: 'Live WebSocket', style: 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300' },
+    polling: { text: 'Polling Fallback', style: 'border-sky-300 dark:border-cyan-500/40 bg-sky-50 dark:bg-cyan-950/30 text-sky-700 dark:text-cyan-300' },
+    connecting: { text: 'Connecting', style: 'border-[var(--border-strong)] bg-[var(--bg-muted)] text-[var(--text-secondary)]' },
+    reconnecting: { text: 'Polling · Reconnecting WS', style: 'border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300' },
+    offline: { text: 'Offline', style: 'border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300' },
   };
 
   return (
     <section
       aria-label="Live Activity Feed"
-      className="flex h-[420px] flex-col rounded border border-[#1d3250] bg-[#0b1526]/90 backdrop-blur-sm overflow-hidden"
+      className="flex h-[420px] flex-col rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] backdrop-blur-sm overflow-hidden"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d3250] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-2">
         <div className="flex items-center gap-2">
-          <Radio className="h-4 w-4 text-cyan-400" />
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-white">
+          <Radio className="h-4 w-4 text-sky-600 dark:text-cyan-400" />
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
             Live Activity Feed
           </h2>
           <span
@@ -250,7 +250,7 @@ export const LiveActivityFeed: React.FC<LiveActivityFeedProps> = ({
 
         <div className="flex items-center gap-2">
           {lastSync && (
-            <span className="hidden sm:inline font-mono text-[10px] text-slate-400">
+            <span className="hidden sm:inline font-mono-data text-[10px] text-[var(--text-muted)]">
               {new Date(lastSync).toLocaleTimeString()}
             </span>
           )}
@@ -258,7 +258,7 @@ export const LiveActivityFeed: React.FC<LiveActivityFeedProps> = ({
             type="button"
             onClick={handleManualRefresh}
             aria-label="Refresh activity feed"
-            className="rounded border border-[#1d3250] bg-[#101e34] p-1 text-slate-300 hover:text-white"
+            className="rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -285,14 +285,14 @@ export const LiveActivityFeed: React.FC<LiveActivityFeedProps> = ({
           <div
             key={ev.id}
             onClick={() => onSelectEvent?.(ev)}
-            className={`rounded border border-[#1d3250] bg-[#0e192b] p-2.5 space-y-1 transition-colors ${
-              onSelectEvent ? 'cursor-pointer hover:border-cyan-500/50' : ''
+            className={`rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1 transition-colors ${
+              onSelectEvent ? 'cursor-pointer hover:border-[var(--accent-primary)]' : ''
             }`}
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-1.5 font-medium text-slate-100">
+              <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
                 {iconForType(ev.activity_type)}
-                <span className="text-[11px] uppercase tracking-wide text-cyan-300">
+                <span className="text-[11px] uppercase tracking-wide text-sky-700 dark:text-cyan-300">
                   {ev.activity_type.replace(/_/g, ' ')}
                 </span>
               </div>
@@ -302,13 +302,13 @@ export const LiveActivityFeed: React.FC<LiveActivityFeedProps> = ({
               </div>
             </div>
 
-            <div className="text-[11px] text-slate-200 leading-snug">{ev.description}</div>
+            <div className="text-[11px] text-[var(--text-secondary)] leading-snug">{ev.description}</div>
 
-            <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-[var(--text-muted)]">
               <span className="truncate">
                 {ev.location} · {ev.source}
               </span>
-              <span className="font-mono">{new Date(ev.timestamp).toLocaleString()}</span>
+              <span className="font-mono-data">{new Date(ev.timestamp).toLocaleString()}</span>
             </div>
           </div>
         ))}

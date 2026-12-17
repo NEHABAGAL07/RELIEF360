@@ -18,7 +18,7 @@ from app.schemas.command_center import (
 )
 from app.services import command_center_service, priority_service
 
-logger = logging.getLogger("resqx.command_center.ws")
+logger = logging.getLogger("relief360.command_center.ws")
 
 router = APIRouter(prefix="/api/command-center", tags=["command-center"])
 
@@ -102,12 +102,15 @@ async def read_situation_report(
     incident_id: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
 ):
-    return await command_center_service.build_or_get_situation_report(
-        db=db,
-        incident_id=incident_id,
-        include_demo=include_demo,
-        persist=False,
-    )
+    try:
+        return await command_center_service.build_or_get_situation_report(
+            db=db,
+            incident_id=incident_id,
+            include_demo=include_demo,
+            persist=False,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.post("/situation-report/generate", response_model=SituationReportOut)
@@ -118,13 +121,16 @@ async def generate_situation_report(
 ):
     require_operator(role)
     req = payload or SituationReportGenerateRequest()
-    return await command_center_service.build_or_get_situation_report(
-        db=db,
-        incident_id=req.incident_id,
-        include_demo=req.include_demo,
-        persist=True,
-        actor_role=role.value,
-    )
+    try:
+        return await command_center_service.build_or_get_situation_report(
+            db=db,
+            incident_id=req.incident_id,
+            include_demo=req.include_demo,
+            persist=True,
+            actor_role=role.value,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.post("/situation-report/{report_id}/review", response_model=SituationReportOut)
@@ -170,21 +176,27 @@ async def command_center_activity_ws(
     await websocket.accept()
     seen_ids: set[str] = set()
 
+    async def _send_db_error(context: str, exc: Exception) -> None:
+        info = classify_database_error(exc)
+        logger.warning("%s (%s): %s", context, info["log_category"], info["safe_detail"])
+        await websocket.send_json({
+            "type": "error",
+            "error_code": info["error_code"],
+            "detail": info["user_message"],
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+
     try:
+        initial: Optional[dict] = None
         try:
             initial = await asyncio.to_thread(_fetch_activity_json, include_demo, incident_id)
+        except Exception as exc:
+            await _send_db_error("WS initial activity fetch failed", exc)
+
+        if initial is not None:
             for ev in initial["events"]:
                 seen_ids.add(ev["id"])
             await websocket.send_json({"type": "snapshot", **initial})
-        except Exception as exc:
-            info = classify_database_error(exc)
-            logger.warning("WS initial activity fetch failed (%s): %s", info["log_category"], info["safe_detail"])
-            await websocket.send_json({
-                "type": "error",
-                "error_code": info["error_code"],
-                "detail": info["user_message"],
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-            })
 
         while True:
             force_refresh = False
@@ -195,35 +207,31 @@ async def command_center_activity_ws(
             except asyncio.TimeoutError:
                 pass
 
+            latest: Optional[dict] = None
             try:
                 latest = await asyncio.to_thread(_fetch_activity_json, include_demo, incident_id)
-                if force_refresh:
-                    for ev in latest["events"]:
-                        seen_ids.add(ev["id"])
-                    await websocket.send_json({"type": "snapshot", **latest})
-                else:
-                    new_events = [ev for ev in latest["events"] if ev["id"] not in seen_ids]
-                    if new_events:
-                        for ev in new_events:
-                            seen_ids.add(ev["id"])
-                        await websocket.send_json({
-                            "type": "events",
-                            "generated_at": latest["generated_at"],
-                            "events": new_events,
-                        })
-                    else:
-                        await websocket.send_json({
-                            "type": "heartbeat",
-                            "timestamp": datetime.now(timezone.utc).isoformat(),
-                        })
             except Exception as exc:
-                info = classify_database_error(exc)
-                logger.warning("WS activity poll failed (%s): %s", info["log_category"], info["safe_detail"])
-                await websocket.send_json({
-                    "type": "error",
-                    "error_code": info["error_code"],
-                    "detail": info["user_message"],
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
-                })
+                await _send_db_error("WS activity poll failed", exc)
+                continue
+
+            if force_refresh:
+                for ev in latest["events"]:
+                    seen_ids.add(ev["id"])
+                await websocket.send_json({"type": "snapshot", **latest})
+            else:
+                new_events = [ev for ev in latest["events"] if ev["id"] not in seen_ids]
+                if new_events:
+                    for ev in new_events:
+                        seen_ids.add(ev["id"])
+                    await websocket.send_json({
+                        "type": "events",
+                        "generated_at": latest["generated_at"],
+                        "events": new_events,
+                    })
+                else:
+                    await websocket.send_json({
+                        "type": "heartbeat",
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                    })
     except WebSocketDisconnect:
         return

@@ -1,4 +1,3 @@
-import json
 from typing import Any, Dict, Optional, Tuple
 from geoalchemy2.elements import WKBElement, WKTElement
 from geoalchemy2.shape import from_shape, to_shape

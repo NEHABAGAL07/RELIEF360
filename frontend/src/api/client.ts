@@ -42,12 +42,11 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const text = await res.text();
-<<<<<<< HEAD
-    throw new Error(
-      text || (res.status >= 500 ? 'Cannot reach the backend. Start it on port 8000, then refresh.' : `HTTP ${res.status}`)
-    );
-=======
-    let message = text || `HTTP ${res.status}`;
+    let message =
+      text ||
+      (res.status >= 500
+        ? 'Cannot reach the backend. Start it on port 8000, then refresh.'
+        : `HTTP ${res.status}`);
     let errorCode: string | undefined;
     if (text) {
       try {
@@ -69,7 +68,6 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
       }
     }
     throw new ApiError(message, res.status, errorCode);
->>>>>>> 050708e (command center)
   }
   return res.json() as Promise<T>;
 }

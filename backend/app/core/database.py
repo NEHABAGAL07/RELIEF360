@@ -7,7 +7,7 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
 
-logger = logging.getLogger("resqx.database")
+logger = logging.getLogger("relief360.database")
 
 
 def sanitize_db_error(message: str) -> str:

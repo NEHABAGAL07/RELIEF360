@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import UserRole, get_current_role, require_operator
+from app.core.security import UserRole, get_current_role, require_operator, require_operator_or_field_team
 from app.services import archive_service, geocoding_service
 
 router = APIRouter(tags=["explore-and-geocoding"])
@@ -57,7 +57,9 @@ def toggle_saved_incident(
     incident_id: str,
     note: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
+    role: UserRole = Depends(get_current_role),
 ):
+    require_operator_or_field_team(role)
     try:
         return archive_service.toggle_saved_incident(db, incident_id=incident_id, note=note)
     except ValueError as exc:

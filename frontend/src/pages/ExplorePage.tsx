@@ -67,7 +67,7 @@ export function ExplorePage() {
           </div>
         ))}
       </div>
-      <div className="flex-1 min-h-64"><Relief360Map heightClass="h-full" flyToTarget={target} /></div>
+      <div className="relative flex-1 h-72 md:h-full min-h-64"><Relief360Map heightClass="h-full" flyToTarget={target} /></div>
     </div>
   );
 }

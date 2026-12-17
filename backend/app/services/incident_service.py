@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 from geoalchemy2.functions import ST_Intersects, ST_MakeEnvelope
 from geoalchemy2.shape import from_shape
@@ -632,15 +632,7 @@ def get_layer_geojson(
                 },
             })
     else:
-        return GeoJSONFeatureCollection(
-            layer=layer_name,
-            incident_id=incident_id,
-            is_demo=inc.is_demo,
-            data_role=data_role,
-            status="unavailable",
-            source_attribution="Unknown layer",
-            features=[],
-        )
+        raise ValueError(f"Unsupported layer '{layer_name}'.")
 
     return GeoJSONFeatureCollection(
         layer=layer_name,

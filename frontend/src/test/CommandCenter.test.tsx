@@ -13,7 +13,7 @@ import type {
   NationalOverviewResponse,
   OperationsStatusResponse,
   SituationReportResponse,
-} from '../types/resqx';
+} from '../types/relief360';
 
 describe('RESQ-X Command Center Modules', () => {
   it('renders 6 KPI cards with honest N/A population and handles click + error states', () => {

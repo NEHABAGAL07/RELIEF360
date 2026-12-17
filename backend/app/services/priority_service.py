@@ -27,8 +27,13 @@ def compute_priority_scores(
 
     w = dict(DEFAULT_WEIGHTS)
     if weights:
+        for k, v in weights.items():
+            if v < 0:
+                raise ValueError(f"Priority weight '{k}' cannot be negative.")
         w.update(weights)
-    total_w = sum(w.values()) or 1.0
+    total_w = sum(w.values())
+    if total_w <= 0:
+        raise ValueError("Priority weights must sum to a positive value.")
     w = {k: round(v / total_w, 4) for k, v in w.items()}
 
     settlements = db.execute(select(Settlement).where(Settlement.incident_id == incident_id)).scalars().all()

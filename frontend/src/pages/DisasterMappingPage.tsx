@@ -177,7 +177,7 @@ export const DisasterMappingPage: React.FC = () => {
           </div>
         </aside>
 
-        <div className="relative flex-1 overflow-hidden">
+        <div className="relative flex-1 h-full min-h-[280px] overflow-hidden">
           <Relief360Map
             heightClass="h-full"
             showLayerDrawerByDefault

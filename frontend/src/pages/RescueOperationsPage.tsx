@@ -164,9 +164,9 @@ export const RescueOperationsPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 flex-col md:flex-row overflow-hidden">
         {/* Left Operations Panel (Mobile-First Responsive Width) */}
-        <div className="w-full md:w-[500px] shrink-0 overflow-y-auto border-r border-[#1c2c5c] bg-[#050b1a] p-3 text-xs space-y-3">
+        <div className="w-full md:w-[500px] max-h-[50%] md:max-h-none shrink-0 overflow-y-auto border-b md:border-b-0 md:border-r border-[#1c2c5c] bg-[#050b1a] p-3 text-xs space-y-3">
           {notice && (
             <div className="rounded border border-cyan-500/40 bg-cyan-950/30 p-2 text-[11px] text-cyan-100">
               {notice}
@@ -505,7 +505,7 @@ export const RescueOperationsPage: React.FC = () => {
         </div>
 
         {/* Map */}
-        <div className="hidden md:block flex-1 relative overflow-hidden">
+        <div className="flex-1 h-full min-h-[260px] relative overflow-hidden">
           <Relief360Map heightClass="h-full" />
         </div>
 

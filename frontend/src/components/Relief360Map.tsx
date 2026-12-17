@@ -23,28 +23,19 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
-<<<<<<< HEAD:frontend/src/components/Relief360Map.tsx
-import type { BasemapOption } from '../types/relief360';
-import { LayerPanel } from './LayerPanel';
-
-const FALLBACK_BASEMAP: BasemapOption = {
-  id: 'carto_dark',
-  label: 'Dark basemap',
-=======
 import type {
   BasemapOption,
   CommandCenterMapLayersResponse,
   NationalIncidentMarkerDetail,
   NationalMapLayerCollection,
   PlaceSearchResult,
-} from '../types/resqx';
+} from '../types/relief360';
 import { COMMAND_CENTER_LAYERS, LayerPanel, MAP_LAYERS } from './LayerPanel';
 import { ProvenanceBadge, SeverityBadge } from './StatusBadges';
 
 const FALLBACK_BASEMAP: BasemapOption = {
   id: 'osm_dark',
   label: 'OSM Dark Mode (Operational)',
->>>>>>> 050708e (command center):frontend/src/components/ResqxMap.tsx
   kind: 'raster',
   tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
   attribution: '© OpenStreetMap contributors',
@@ -70,9 +61,6 @@ const DEFAULT_VISIBLE_LAYERS: Record<string, boolean> = {
   vulnerability: false,
 };
 
-<<<<<<< HEAD:frontend/src/components/Relief360Map.tsx
-interface Relief360MapProps {
-=======
 const COMMAND_CENTER_DEFAULT_LAYERS: Record<string, boolean> = {
   active_disasters: true,
   flood_risk: true,
@@ -88,8 +76,7 @@ const COMMAND_CENTER_DEFAULT_LAYERS: Record<string, boolean> = {
   satellite_footprints: false,
 };
 
-interface ResqxMapProps {
->>>>>>> 050708e (command center):frontend/src/components/ResqxMap.tsx
+interface Relief360MapProps {
   heightClass?: string;
   showLayerDrawerByDefault?: boolean;
   allowAoiDraw?: boolean;
@@ -130,6 +117,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [tileWarning, setTileWarning] = useState<string | null>(null);
 
   const [basemapId, setBasemapId] = useState<string>('osm_dark');
   const [isGlobe, setIsGlobe] = useState(false);
@@ -177,26 +165,9 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
     }
   }, [mapConfig?.default_basemap]);
 
-<<<<<<< HEAD:frontend/src/components/Relief360Map.tsx
-  const selectedBasemap = mapConfig?.basemaps.find((b) => b.id === basemapId) || FALLBACK_BASEMAP;
-  const cartoWithoutKey =
-    !import.meta.env.VITE_CARTO_API_KEY?.trim() && !!selectedBasemap.tiles[0]?.includes('cartocdn');
-  const activeBasemap: BasemapOption = cartoWithoutKey
-    ? {
-        ...selectedBasemap,
-        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
-        attribution: 'Tiles © Esri',
-        max_zoom: 16,
-      }
-    : {
-        ...selectedBasemap,
-        tiles: selectedBasemap.tiles.map((url) => applyCartoApiKey(url, import.meta.env.VITE_CARTO_API_KEY)),
-      };
-=======
   const activeBasemap = mapConfig?.basemaps.find((b) => b.id === basemapId) || FALLBACK_BASEMAP;
   const isDarkBasemap = activeBasemap.id === 'osm_dark';
   const tilesKey = activeBasemap.tiles.join('|');
->>>>>>> 050708e (command center):frontend/src/components/ResqxMap.tsx
 
   // Initialize synchronized basemap tile layer (for isolated CSS dark-mode filter)
   // and foreground interactive vector/GeoJSON overlay map.
@@ -275,17 +246,41 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       map.on('move', syncBasemap);
       map.on('resize', handleResize);
       basemapMap.on('load', syncBasemap);
+      if (typeof basemapMap.on === 'function') {
+        basemapMap.on('error', () => {
+          setTileWarning(
+            `Basemap tiles failed to load (${activeBasemap.label}). Check tile connectivity or switch provider.`
+          );
+        });
+        basemapMap.on('sourcedata', (ev: { isSourceLoaded?: boolean }) => {
+          if (ev?.isSourceLoaded) {
+            setTileWarning(null);
+          }
+        });
+      }
       map.on('load', () => {
         if (commandCenterMode) {
           registerHazardIcons(map);
         }
         setMapReady(true);
+        handleResize();
       });
+
+      let ro: ResizeObserver | null = null;
+      if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+        ro = new ResizeObserver(() => {
+          if (typeof map.resize === 'function') map.resize();
+          handleResize();
+        });
+        ro.observe(containerRef.current);
+      }
 
       basemapMapRef.current = basemapMap;
       mapRef.current = map;
       return () => {
         setMapReady(false);
+        setTileWarning(null);
+        ro?.disconnect();
         if (typeof map.off === 'function') {
           map.off('move', syncBasemap);
           map.off('resize', handleResize);
@@ -354,17 +349,11 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-<<<<<<< HEAD:frontend/src/components/Relief360Map.tsx
-    if (map.getLayer('relief360-flood-fill')) {
-      map.setPaintProperty('relief360-flood-fill', 'fill-opacity', compareMode ? floodOpacity : floodOpacity);
-    }
-=======
-    ['resqx-flood-fill', 'cc-flood_risk-fill'].forEach((lid) => {
+    ['relief360-flood-fill', 'cc-flood_risk-fill'].forEach((lid) => {
       if (map.getLayer(lid)) {
         map.setPaintProperty(lid, 'fill-opacity', compareMode ? floodOpacity : floodOpacity);
       }
     });
->>>>>>> 050708e (command center):frontend/src/components/ResqxMap.tsx
   }, [floodOpacity, compareMode, mapReady]);
 
   // Handle AOI click drawing
@@ -669,10 +658,6 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
   };
 
   return (
-<<<<<<< HEAD:frontend/src/components/Relief360Map.tsx
-    <div className={`relative w-full overflow-hidden bg-[#02060f] ${heightClass}`}>
-      <div ref={containerRef} className="h-full w-full" data-testid="relief360-map-canvas" />
-=======
     <div className={`relative w-full overflow-hidden bg-[#060d18] ${heightClass}`}>
       <div
         aria-hidden="true"
@@ -684,7 +669,6 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
         <div ref={basemapContainerRef} className="h-full w-full" />
       </div>
       <div ref={containerRef} className="relative z-0 h-full w-full" data-testid="resqx-map-canvas" />
->>>>>>> 050708e (command center):frontend/src/components/ResqxMap.tsx
 
       {/* Before/After Swipe Comparison Overlay */}
       {compareMode && (
@@ -719,7 +703,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       )}
 
       {mapError && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#02060f]/90 p-6 text-center text-xs text-slate-300">
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#02060f]/90 p-6 text-center text-xs text-slate-300">
           <div>
             <div className="font-semibold text-amber-300">Interactive Map Fallback</div>
             <p className="mt-1 text-slate-400">{mapError}</p>
@@ -727,8 +711,14 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
         </div>
       )}
 
+      {tileWarning && !mapError && (
+        <div className="pointer-events-auto absolute top-14 left-3 z-20 max-w-sm rounded border border-amber-500/40 bg-[#081126]/95 px-2.5 py-1.5 text-[11px] text-amber-200 shadow-lg">
+          {tileWarning}
+        </div>
+      )}
+
       {/* Top-Left Map Controls */}
-      <div className="maptools absolute top-3 left-3 z-20 flex flex-col items-start gap-1.5">
+      <div className="maptools absolute top-3 left-3 right-12 z-20 flex flex-wrap items-center gap-1.5 pointer-events-none [&>*]:pointer-events-auto">
         <button
           type="button"
           onClick={() => setLayerDrawerOpen((v) => !v)}
@@ -1034,7 +1024,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
 
       {/* Layer Drawer */}
       {layerDrawerOpen && (
-        <div className="absolute top-3 left-32 z-20 w-64 shadow-xl layerbox">
+        <div className="absolute top-14 left-3 z-20 w-64 shadow-xl layerbox">
           <LayerPanel
             layers={commandCenterMode ? COMMAND_CENTER_LAYERS : MAP_LAYERS}
             visibleLayers={visibleLayers}
@@ -1159,11 +1149,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       )}
 
       {/* Visible Basemap Attribution & Non-Analysis Disclaimer */}
-<<<<<<< HEAD:frontend/src/components/Relief360Map.tsx
-      <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 rounded border border-[#1c2c5c] bg-[#02060f]/90 px-2.5 py-1 text-[10px] text-slate-300 shadow">
-=======
       <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 max-w-[55%] truncate rounded border border-[#1d3250] bg-[#060d18]/90 px-2.5 py-1 text-[10px] text-slate-300 shadow">
->>>>>>> 050708e (command center):frontend/src/components/ResqxMap.tsx
         <span className="font-medium text-slate-200">Basemap:</span> {activeBasemap.attribution} ·{' '}
         <span className="text-slate-400">{activeBasemap.notice}</span>
       </div>

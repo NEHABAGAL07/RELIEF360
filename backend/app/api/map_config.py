@@ -1,8 +1,11 @@
+import logging
 from fastapi import APIRouter, HTTPException, Response
 import httpx
 
 from app.core.config import get_settings
 from app.providers.basemap import get_map_config
+
+logger = logging.getLogger("relief360.map")
 
 router = APIRouter(prefix="/api/map", tags=["map"])
 
@@ -18,9 +21,23 @@ async def proxy_custom_basemap_tile(z: int, x: int, y: int):
     settings = get_settings()
     if not settings.basemap_custom_url:
         raise HTTPException(status_code=404, detail="Custom basemap URL not configured.")
-    url = settings.basemap_custom_url.format(z=z, x=x, y=y)
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        resp = await client.get(url)
+    try:
+        url = settings.basemap_custom_url.format(z=z, x=x, y=y)
+    except (KeyError, IndexError, ValueError) as exc:
+        logger.error("Invalid BASEMAP_CUSTOM_URL template: %s", exc)
+        raise HTTPException(status_code=500, detail="Invalid custom basemap URL template.") from exc
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(status_code=500, detail="Custom basemap URL must use http:// or https://.")
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(url)
+    except httpx.TimeoutException as exc:
+        logger.warning("Upstream basemap tile timed out (%s/%s/%s): %s", z, x, y, exc)
+        raise HTTPException(status_code=504, detail="Upstream basemap tile request timed out.") from exc
+    except httpx.RequestError as exc:
+        logger.warning("Upstream basemap tile unreachable (%s/%s/%s): %s", z, x, y, exc)
+        raise HTTPException(status_code=502, detail="Unable to reach upstream basemap tile provider.") from exc
+
     if resp.status_code != 200:
         raise HTTPException(status_code=resp.status_code, detail="Upstream basemap tile error.")
     return Response(

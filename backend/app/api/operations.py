@@ -19,6 +19,12 @@ from app.services import (
 router = APIRouter(prefix="/api/incidents/{incident_id}", tags=["rescue-operations"])
 
 
+def _raise_http_for_value_error(exc: ValueError) -> None:
+    msg = str(exc)
+    code = status.HTTP_404_NOT_FOUND if "not found" in msg.lower() else status.HTTP_400_BAD_REQUEST
+    raise HTTPException(status_code=code, detail=msg) from exc
+
+
 class RouteComputeRequest(BaseModel):
     origin_settlement_id: str
     dest_settlement_id: str
@@ -153,7 +159,7 @@ def compute_route(
             mission_id=payload.mission_id,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        _raise_http_for_value_error(exc)
 
 
 @router.get("/priority")
@@ -174,7 +180,7 @@ def compute_priority(
             db, incident_id, weights=payload.weights if payload else None
         )
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        _raise_http_for_value_error(exc)
 
 
 @router.get("/resources")
@@ -202,7 +208,7 @@ def add_resource(
             actor_role=role.value,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        _raise_http_for_value_error(exc)
 
 
 @router.get("/resources/recommendations")
@@ -228,7 +234,7 @@ def create_team(
             db, incident_id, payload.name, payload.team_type, payload.capacity, payload.lat, payload.lon, role.value
         )
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        _raise_http_for_value_error(exc)
 
 
 @router.get("/missions")
@@ -256,7 +262,7 @@ def create_mission(
             role.value,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        _raise_http_for_value_error(exc)
 
 
 @router.get("/field-reports")
@@ -288,4 +294,4 @@ def submit_field_report(
             actor_role=role.value,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        _raise_http_for_value_error(exc)

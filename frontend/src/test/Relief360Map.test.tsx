@@ -1,13 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import maplibregl from 'maplibre-gl';
-<<<<<<< HEAD:frontend/src/test/Relief360Map.test.tsx
-import { Relief360Map, applyCartoApiKey } from '../components/Relief360Map';
-=======
-import { ResqxMap } from '../components/ResqxMap';
->>>>>>> 050708e (command center):frontend/src/test/ResqxMap.test.tsx
+import { Relief360Map } from '../components/Relief360Map';
 import { useIncident } from '../context/IncidentContext';
-import type { CommandCenterMapLayersResponse, MapConfig } from '../types/resqx';
+import type { CommandCenterMapLayersResponse, MapConfig } from '../types/relief360';
 
 vi.mock('../context/IncidentContext', () => ({
   useIncident: vi.fn(),
@@ -78,57 +74,6 @@ describe('OSM Dark Mode basemap rendering', () => {
     expect(screen.getByText(/© OpenStreetMap contributors/i)).toBeInTheDocument();
   });
 
-<<<<<<< HEAD:frontend/src/test/Relief360Map.test.tsx
-  it('appends VITE_CARTO_API_KEY to backend mapConfig CARTO tiles and preserves fallback when empty', () => {
-    const mapSpy = vi.spyOn(maplibregl, 'Map');
-    vi.stubEnv('VITE_CARTO_API_KEY', 'carto_cfg_key');
-
-    vi.mocked(useIncident).mockReturnValue({
-      health: null,
-      mapConfig: {
-        default_basemap: 'carto_dark',
-        basemaps: [
-          {
-            id: 'carto_dark',
-            label: 'CARTO Dark Matter (Operational)',
-            kind: 'raster',
-            tiles: [
-              'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
-              'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
-            ],
-            attribution: '© OpenStreetMap contributors © CARTO',
-            max_zoom: 19,
-            is_satellite: false,
-            notice: 'Basemap only.',
-          },
-        ],
-        terrain: { enabled: false, tile_url: null, notice: 'Terrain not configured' },
-        default_center: [78.9629, 22.5937],
-        default_zoom: 4.3,
-      },
-      incidents: [],
-      activeIncident: null,
-      summary: null,
-      availability: null,
-      selectedFeature: null,
-      featureLoading: false,
-      loading: false,
-      error: null,
-      selectIncident: vi.fn(),
-      refreshIncidents: vi.fn(),
-      inspectFeature: vi.fn(),
-      clearFeature: vi.fn(),
-      copilotOpen: false,
-      setCopilotOpen: vi.fn(),
-    });
-
-    const { unmount } = render(<Relief360Map />);
-    const withKeyStyle = mapSpy.mock.calls[0]?.[0]?.style as maplibregl.StyleSpecification;
-    expect(withKeyStyle.sources.basemap).toMatchObject({
-      tiles: [
-        'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png?key=carto_cfg_key',
-        'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png?key=carto_cfg_key',
-=======
   it('disables dark tile filter when switching to satellite or light OSM basemap', () => {
     mockIncidentContext({
       default_basemap: 'osm_dark',
@@ -153,21 +98,13 @@ describe('OSM Dark Mode basemap rendering', () => {
           is_satellite: true,
           notice: 'Reference satellite.',
         },
->>>>>>> 050708e (command center):frontend/src/test/ResqxMap.test.tsx
       ],
       terrain: { enabled: false, tile_url: null, notice: 'Terrain not configured' },
       default_center: [78.9629, 22.5937],
       default_zoom: 4.3,
     });
 
-<<<<<<< HEAD:frontend/src/test/Relief360Map.test.tsx
-    mapSpy.mockClear();
-    vi.stubEnv('VITE_CARTO_API_KEY', '');
     render(<Relief360Map />);
-    const withoutKeyStyle = mapSpy.mock.calls[0]?.[0]?.style as maplibregl.StyleSpecification;
-    expect(withoutKeyStyle.sources.basemap).toMatchObject({ attribution: 'Tiles © Esri' });
-=======
-    render(<ResqxMap />);
 
     const tileWrapper = screen.getByTestId('resqx-basemap-tiles');
     expect(tileWrapper).toHaveClass('resqx-dark-tile-layer');
@@ -233,7 +170,7 @@ describe('OSM Dark Mode basemap rendering', () => {
     };
 
     render(
-      <ResqxMap
+      <Relief360Map
         commandCenterMode
         nationalMapData={nationalMapData}
         onRefreshMap={vi.fn()}
@@ -261,6 +198,45 @@ describe('OSM Dark Mode basemap rendering', () => {
     expect(screen.getByLabelText('Search state, district, or location')).toBeInTheDocument();
     expect(screen.getByText('Map Legend')).toBeInTheDocument();
     expect(screen.getByText(/Last Satellite Observation/i)).toBeInTheDocument();
->>>>>>> 050708e (command center):frontend/src/test/ResqxMap.test.tsx
+  });
+
+  it('surfaces a non-blocking basemap warning on tile error and clears once loaded', async () => {
+    const OriginalMap = maplibregl.Map;
+    const listeners: Record<string, Array<(ev?: unknown) => void>> = {};
+    vi.spyOn(maplibregl, 'Map').mockImplementation(function (
+      this: maplibregl.Map,
+      opts: maplibregl.MapOptions
+    ): maplibregl.Map {
+      const inst = new OriginalMap(opts);
+      const isBasemap = Object.keys((opts.style as maplibregl.StyleSpecification)?.sources || {}).includes('basemap');
+      if (isBasemap) {
+        inst.on = vi.fn((event: string, cb: (ev?: unknown) => void) => {
+          listeners[event] = listeners[event] || [];
+          listeners[event].push(cb);
+          return inst;
+        }) as unknown as typeof inst.on;
+      }
+      return inst;
+    });
+    mockIncidentContext(null);
+
+    render(<Relief360Map />);
+
+    expect(listeners.error?.length).toBeGreaterThan(0);
+    act(() => {
+      listeners.error.forEach((cb) => cb());
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/Basemap tiles failed to load/i)).toBeInTheDocument();
+    });
+
+    act(() => {
+      listeners.sourcedata.forEach((cb) => cb({ isSourceLoaded: true }));
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Basemap tiles failed to load/i)).not.toBeInTheDocument();
+    });
   });
 });

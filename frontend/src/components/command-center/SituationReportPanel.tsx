@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Copy, Download, FileText, RefreshCw, ShieldAlert } from 'lucide-react';
-import type { SituationReportResponse } from '../../types/resqx';
+import type { SituationReportResponse } from '../../types/relief360';
 import { EmptyOrUnavailableState, EpistemicBadge, ProvenanceBadge, SeverityBadge } from '../StatusBadges';
 
 interface SituationReportPanelProps {

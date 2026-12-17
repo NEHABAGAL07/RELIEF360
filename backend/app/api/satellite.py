@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import datetime, timezone
+import logging
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -8,7 +9,28 @@ from app.core.database import get_db
 from app.core.security import UserRole, get_current_role, require_operator
 from app.providers.satellite import discover_sentinel1_products
 
+logger = logging.getLogger("relief360.satellite")
+
 router = APIRouter(prefix="/api/satellite", tags=["satellite-discovery"])
+
+
+def _validate_date_range(start_date: Optional[str], end_date: Optional[str]) -> None:
+    parsed: List[Optional[datetime]] = [None, None]
+    for idx, date_str in enumerate((start_date, end_date)):
+        if date_str:
+            try:
+                dt = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
+                parsed[idx] = dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid date format: {date_str}. Use ISO 8601 (e.g. 2026-06-01T00:00:00Z).",
+                ) from exc
+    if parsed[0] is not None and parsed[1] is not None and parsed[0] > parsed[1]:
+        raise HTTPException(
+            status_code=400,
+            detail="start_date must be earlier than or equal to end_date.",
+        )
 
 
 class SatelliteDiscoveryRequest(BaseModel):
@@ -61,17 +83,7 @@ async def discover_sentinel1(
     sensor mode, polarisation, orbit direction, footprint, size, and online availability.
     """
     require_operator(role)
-
-    # Validate date formats if provided
-    for date_str in (request.start_date, request.end_date):
-        if date_str:
-            try:
-                datetime.fromisoformat(date_str.replace("Z", "+00:00"))
-            except ValueError:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Invalid date format: {date_str}. Use ISO 8601 (e.g. 2026-06-01T00:00:00Z).",
-                )
+    _validate_date_range(request.start_date, request.end_date)
 
     # Validate bbox
     if request.bbox is not None:
@@ -125,9 +137,7 @@ async def discover_sentinel1_for_incident(
     Requires operator role for catalogue access.
     """
     from app.models.incident import DisasterIncident
-    from app.services.incident_service import get_incident
     from geoalchemy2.shape import to_shape
-    from shapely.geometry import mapping
 
     require_operator(role)
 
@@ -142,16 +152,16 @@ async def discover_sentinel1_for_incident(
             geom = to_shape(inc.affected_area_geom)
             minx, miny, maxx, maxy = geom.bounds
             bbox = [minx, miny, maxx, maxy]
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed to parse affected_area_geom for incident %s: %s", incident_id, exc)
 
     if bbox is None and inc.centroid_geom:
         try:
             pt = to_shape(inc.centroid_geom)
             # Small buffer around centroid as fallback (approx 0.5 degree)
             bbox = [pt.x - 0.25, pt.y - 0.25, pt.x + 0.25, pt.y + 0.25]
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed to parse centroid_geom for incident %s: %s", incident_id, exc)
 
     if bbox is None:
         raise HTTPException(
@@ -159,22 +169,21 @@ async def discover_sentinel1_for_incident(
             detail="Incident has no geometry to use as AOI for satellite discovery.",
         )
 
-    # Validate date formats if provided
-    for date_str in (start_date, end_date):
-        if date_str:
-            try:
-                datetime.fromisoformat(date_str.replace("Z", "+00:00"))
-            except ValueError:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Invalid date format: {date_str}. Use ISO 8601 (e.g. 2026-06-01T00:00:00Z).",
-                )
+    _validate_date_range(start_date, end_date)
 
-    result = await discover_sentinel1_products(
-        bbox=bbox,
-        start_date=start_date,
-        end_date=end_date,
-        limit=limit,
-    )
-
-    return result
+    try:
+        return await discover_sentinel1_products(
+            bbox=bbox,
+            start_date=start_date,
+            end_date=end_date,
+            limit=limit,
+        )
+    except Exception as exc:
+        logger.warning("Incident satellite discovery failed for %s: %s", incident_id, exc)
+        return {
+            "status": "error",
+            "source": "Copernicus Data Space Ecosystem (CDSE) OData",
+            "total_matched": 0,
+            "error": f"Discovery failed: {exc}",
+            "products": [],
+        }

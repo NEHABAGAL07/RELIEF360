@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from geoalchemy2.shape import from_shape
 import httpx
 from pyproj import Geod
-from shapely.geometry import LineString, Point, shape
+from shapely.geometry import LineString, Point
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 

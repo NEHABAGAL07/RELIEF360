@@ -19,14 +19,12 @@ from app.models.geospatial import (
 )
 from app.models.incident import (
     AppNotification,
-    AreaOfInterest,
     AuditLog,
     DisasterIncident,
     Place,
     new_id,
 )
 from app.models.operations import (
-    ConnectivityResult,
     FieldReport,
     NewsItem,
     OfficialAlert,
@@ -39,7 +37,7 @@ from app.services import priority_service, resource_service
 from app.services.geometry_utils import geom_to_bbox, geom_to_centroid_lonlat, geom_to_geojson
 from app.services.incident_service import record_audit
 
-logger = logging.getLogger("resqx.command_center")
+logger = logging.getLogger("relief360.command_center")
 
 _ACTIVE_INCIDENT_EXCLUSIONS = ("archived", "resolved", "closed")
 
@@ -1323,6 +1321,13 @@ async def build_or_get_situation_report(
     actor_role: str = "operator",
 ) -> Dict[str, Any]:
     now = datetime.now(timezone.utc)
+    if incident_id:
+        scoped_target = db.execute(
+            select(DisasterIncident).where(DisasterIncident.id == incident_id)
+        ).scalars().first()
+        if not scoped_target:
+            raise ValueError("Incident not found.")
+
     overview = get_national_overview(db, include_demo=include_demo, incident_id=incident_id)
     intel = priority_service.compute_national_intelligence(db, include_demo=include_demo, incident_id=incident_id)
     ops = get_operations_status(db, include_demo=include_demo, incident_id=incident_id)
@@ -1355,10 +1360,13 @@ async def build_or_get_situation_report(
             }
 
     inc_ids = [i.id for i in incidents]
-    alerts = db.execute(
-        select(OfficialAlert).order_by(desc(OfficialAlert.retrieved_at)).limit(10)
-    ).scalars().all()
-    news_count = len(db.execute(select(NewsItem)).scalars().all())
+    alert_stmt = select(OfficialAlert).order_by(desc(OfficialAlert.retrieved_at))
+    news_stmt = select(NewsItem)
+    if incident_id:
+        alert_stmt = alert_stmt.where(OfficialAlert.incident_id == incident_id)
+        news_stmt = news_stmt.where(NewsItem.incident_id == incident_id)
+    alerts = db.execute(alert_stmt.limit(10)).scalars().all()
+    news_count = len(db.execute(news_stmt).scalars().all())
     field_reports = (
         db.execute(
             select(FieldReport)

@@ -267,11 +267,7 @@ describe('RELIEF360 Phase 1 Application Shell', () => {
       expect(screen.getAllByText(/DEMO DATA/i).length).toBeGreaterThan(0);
     });
 
-<<<<<<< HEAD
-    expect(screen.getByText(/Tiles © Esri|© CARTO/i)).toBeInTheDocument();
-=======
     expect(screen.getByText(/© OpenStreetMap contributors/i)).toBeInTheDocument();
->>>>>>> 050708e (command center)
     expect(screen.getAllByText(/Unavailable/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/18.4 km²/).length).toBeGreaterThan(0);
   });

@@ -11,7 +11,7 @@ import {
   Shield,
   Users,
 } from 'lucide-react';
-import type { KpiCard, NationalOverviewResponse } from '../../types/resqx';
+import type { KpiCard, NationalOverviewResponse } from '../../types/relief360';
 import { EmptyOrUnavailableState, ProvenanceBadge, SeverityBadge } from '../StatusBadges';
 
 interface NationalKpiStripProps {

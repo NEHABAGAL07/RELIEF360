@@ -7,25 +7,28 @@ from app.models.operations import PriorityAssessment, ResourceInventory
 from app.services.incident_service import record_audit
 
 
+def _serialize_resource(r: ResourceInventory) -> Dict[str, Any]:
+    return {
+        "id": r.id,
+        "resource_type": r.resource_type,
+        "unit": r.unit,
+        "available_quantity": r.available_quantity,
+        "allocated_quantity": r.allocated_quantity,
+        "remaining_quantity": max(0, r.available_quantity - r.allocated_quantity),
+        "location_name": r.location_name,
+        "is_decision_support": r.is_decision_support,
+        "requires_human_review": r.requires_human_review,
+        "is_demo": r.is_demo,
+    }
+
+
 def list_resources(db: Session, incident_id: str) -> List[Dict[str, Any]]:
     rows = db.execute(
-        select(ResourceInventory).where(ResourceInventory.incident_id == incident_id)
+        select(ResourceInventory)
+        .where(ResourceInventory.incident_id == incident_id)
+        .order_by(ResourceInventory.resource_type, ResourceInventory.id)
     ).scalars().all()
-    return [
-        {
-            "id": r.id,
-            "resource_type": r.resource_type,
-            "unit": r.unit,
-            "available_quantity": r.available_quantity,
-            "allocated_quantity": r.allocated_quantity,
-            "remaining_quantity": max(0, r.available_quantity - r.allocated_quantity),
-            "location_name": r.location_name,
-            "is_decision_support": r.is_decision_support,
-            "requires_human_review": r.requires_human_review,
-            "is_demo": r.is_demo,
-        }
-        for r in rows
-    ]
+    return [_serialize_resource(r) for r in rows]
 
 
 def upsert_resource(
@@ -41,19 +44,37 @@ def upsert_resource(
     inc = db.get(DisasterIncident, incident_id)
     if not inc:
         raise ValueError("Incident not found.")
-    rec = ResourceInventory(
-        id=new_id("res"),
-        incident_id=incident_id,
-        resource_type=resource_type,
-        unit=unit,
-        available_quantity=available_quantity,
-        allocated_quantity=allocated_quantity,
-        location_name=location_name,
-        is_decision_support=True,
-        requires_human_review=True,
-        is_demo=inc.is_demo,
-    )
-    db.add(rec)
+
+    clean_type = resource_type.strip()
+    clean_location = location_name.strip()
+    existing = db.execute(
+        select(ResourceInventory).where(
+            ResourceInventory.incident_id == incident_id,
+            ResourceInventory.resource_type == clean_type,
+            ResourceInventory.location_name == clean_location,
+        )
+    ).scalars().first()
+
+    if existing:
+        existing.unit = unit.strip()
+        existing.available_quantity = available_quantity
+        existing.allocated_quantity = allocated_quantity
+        rec = existing
+    else:
+        rec = ResourceInventory(
+            id=new_id("res"),
+            incident_id=incident_id,
+            resource_type=clean_type,
+            unit=unit.strip(),
+            available_quantity=available_quantity,
+            allocated_quantity=allocated_quantity,
+            location_name=clean_location,
+            is_decision_support=True,
+            requires_human_review=True,
+            is_demo=inc.is_demo,
+        )
+        db.add(rec)
+
     record_audit(
         db,
         action="resource_inventory_updated",
@@ -61,10 +82,11 @@ def upsert_resource(
         entity_id=rec.id,
         incident_id=incident_id,
         actor_role=actor_role,
-        details={"resource_type": resource_type, "available": available_quantity},
+        details={"resource_type": clean_type, "available": available_quantity},
     )
     db.commit()
-    return list_resources(db, incident_id)[-1]
+    db.refresh(rec)
+    return _serialize_resource(rec)
 
 
 def recommend_allocations(db: Session, incident_id: str) -> Dict[str, Any]:

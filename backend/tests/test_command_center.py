@@ -588,3 +588,82 @@ def test_optional_llm_narrative_provider_dispatch(monkeypatch):
     text2, mode2 = asyncio.run(command_center_service._optional_llm_narrative({"active": 1}))
     assert text2 == "Ollama grounded summary."
     assert mode2 == "llm_ollama:llama3.1"
+
+
+def test_websocket_disconnect_and_db_error_frames(caplog):
+    from starlette.websockets import WebSocketDisconnect
+
+    now = datetime(2026, 12, 17, 6, 0, tzinfo=timezone.utc)
+    with caplog.at_level("WARNING"):
+        client = TestClient(app)
+
+        # Case 1: immediate client disconnect after snapshot should not log DB error
+        with patch("app.api.command_center._fetch_activity_json") as m_ws:
+            m_ws.return_value = {"generated_at": now.isoformat(), "total": 0, "events": []}
+            with client.websocket_connect("/api/command-center/ws") as ws:
+                assert ws.receive_json()["type"] == "snapshot"
+        assert "WS initial activity fetch failed" not in caplog.text
+
+        # Case 2: DB failure sends structured error frame cleanly
+        with patch("app.api.command_center._fetch_activity_json", side_effect=OperationalError("SELECT 1", {}, Exception("role resqx does not exist"))):
+            with client.websocket_connect("/api/command-center/ws") as ws:
+                err_frame = ws.receive_json()
+                assert err_frame["type"] == "error"
+                assert err_frame["error_code"] == "db_auth_failed"
+
+        # Case 3: direct helper handles WebSocketDisconnect on send_json cleanly
+        with patch("app.api.command_center._fetch_activity_json", side_effect=WebSocketDisconnect(code=1006)):
+            with client.websocket_connect("/api/command-center/ws") as ws:
+                assert ws.receive_json()["type"] == "error"
+
+
+def test_validation_guards_across_services_and_routes(monkeypatch):
+    import httpx
+    from app.api import map_config as map_config_api
+    from app.services import incident_service
+
+    # Negative priority weights rejected cleanly with 400
+    def _override_db():
+        db = MagicMock()
+        db.get.return_value = DisasterIncident(id="inc_1", name="Test", hazard_type="flood", is_demo=False)
+        yield db
+
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        client = TestClient(app)
+        resp = client.post("/api/incidents/inc_1/priority/compute", json={"weights": {"flood_exposure": -0.5}})
+        assert resp.status_code == 400
+
+        # Unknown map layer returns 400 instead of 200
+        resp_layer = client.get("/api/incidents/inc_1/layers/unknown_layer_xyz")
+        assert resp_layer.status_code == 400
+
+        # Saved-incident toggle requires operator/field_team when AUTH_REQUIRED=true
+        with patch("app.core.security.get_settings") as m_sec:
+            m_sec.return_value = MagicMock(auth_required=True, operator_api_token="op", field_team_api_token="ft")
+            assert client.post("/api/saved-incidents/inc_1/toggle").status_code == 401
+
+        # Satellite discovery rejects start_date > end_date
+        resp_sat = client.post(
+            "/api/satellite/discover/sentinel1",
+            json={"start_date": "2026-07-01T00:00:00Z", "end_date": "2026-06-01T00:00:00Z"},
+        )
+        assert resp_sat.status_code == 400
+
+        # Custom tile proxy returns 504 on timeout instead of unhandled 500
+        class _TimeoutClient:
+            def __init__(self, *args, **kwargs):
+                pass
+            async def __aenter__(self):
+                return self
+            async def __aexit__(self, *args):
+                return False
+            async def get(self, url):
+                raise httpx.TimeoutException("timed out")
+
+        monkeypatch.setattr(map_config_api, "get_settings", lambda: MagicMock(basemap_custom_url="https://tiles.example.com/{z}/{x}/{y}.png"))
+        monkeypatch.setattr(map_config_api.httpx, "AsyncClient", _TimeoutClient)
+        assert client.get("/api/map/tiles/5/22/13").status_code == 504
+        assert incident_service is not None
+    finally:
+        app.dependency_overrides.clear()

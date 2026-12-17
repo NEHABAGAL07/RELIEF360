@@ -51,6 +51,7 @@ export const AppShell: React.FC = () => {
     selectIncident,
     copilotOpen,
     setCopilotOpen,
+    executeWorkspaceAction,
   } = useIncident();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -421,6 +422,39 @@ export const AppShell: React.FC = () => {
                           <li key={idx}>{unav}</li>
                         ))}
                       </ul>
+                    </div>
+                  )}
+
+                  {copilotReply.workspace_actions && copilotReply.workspace_actions.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {copilotReply.workspace_actions.map((act, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => executeWorkspaceAction?.(act, (p) => navigate(p))}
+                          className="rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-2 py-1 text-[11px] font-medium text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/20"
+                        >
+                          {act.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {copilotReply.proposed_actions && copilotReply.proposed_actions.length > 0 && (
+                    <div className="rounded-lg border border-rose-300 bg-rose-50/70 p-2.5 dark:border-rose-500/40 dark:bg-rose-950/20">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                        {copilotReply.proposed_actions.length} Critical Action(s) Pending Operator Approval
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCopilotOpen(false);
+                          navigate('/copilot');
+                        }}
+                        className="mt-1.5 rounded bg-rose-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-rose-700"
+                      >
+                        Review & Approve in Copilot
+                      </button>
                     </div>
                   )}
                 </div>

@@ -19,7 +19,14 @@ const INDIA_REGIONS: { label: string; center: [number, number]; zoom: number }[]
 ];
 
 export const DisasterMappingPage: React.FC = () => {
-  const { activeIncident, selectedFeature, featureLoading, clearFeature } = useIncident();
+  const {
+    activeIncident,
+    selectedFeature,
+    featureLoading,
+    clearFeature,
+    pendingMapFocus,
+    setPendingMapFocus,
+  } = useIncident();
   const [aois, setAois] = useState<AoiRecord[]>([]);
   const [preDate, setPreDate] = useState('2024-06-20');
   const [postDate, setPostDate] = useState('2024-07-15');
@@ -78,6 +85,19 @@ export const DisasterMappingPage: React.FC = () => {
     void loadAois();
     void loadSatelliteData();
   }, [loadAois, loadSatelliteData]);
+
+  useEffect(() => {
+    if (!pendingMapFocus) return;
+    setFlyTarget({
+      center: [pendingMapFocus.lon, pendingMapFocus.lat],
+      zoom: pendingMapFocus.zoom,
+      key: pendingMapFocus.key,
+    });
+    if (pendingMapFocus.label) {
+      setAoiNotice(`Copilot Map Focus: ${pendingMapFocus.label}`);
+    }
+    setPendingMapFocus?.(null);
+  }, [pendingMapFocus, setPendingMapFocus]);
 
   const handleDiscoverScenes = async () => {
     if (!activeIncident) return;

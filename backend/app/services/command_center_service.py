@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 import httpx
 from sqlalchemy import desc, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, load_only
 
 from app.core.config import get_settings
 from app.models.geospatial import (
@@ -1375,40 +1375,54 @@ async def build_or_get_situation_report(
 
     inc_ids = [i.id for i in incidents]
     alert_stmt = select(OfficialAlert).order_by(desc(OfficialAlert.retrieved_at))
-    news_stmt = select(NewsItem)
+    news_stmt = select(NewsItem).options(load_only(NewsItem.id))
     if incident_id:
         alert_stmt = alert_stmt.where(OfficialAlert.incident_id == incident_id)
         news_stmt = news_stmt.where(NewsItem.incident_id == incident_id)
     alerts = db.execute(alert_stmt.limit(10)).scalars().all()
     news_count = len(db.execute(news_stmt).scalars().all())
-    field_reports = (
-        db.execute(
-            select(FieldReport)
-            .where(FieldReport.incident_id.in_(inc_ids))
-            .order_by(desc(FieldReport.created_at))
-        ).scalars().all()
+    field_reports_count = (
+        len(
+            db.execute(
+                select(FieldReport)
+                .options(load_only(FieldReport.id))
+                .where(FieldReport.incident_id.in_(inc_ids))
+            )
+            .scalars()
+            .all()
+        )
         if inc_ids
-        else []
+        else 0
     )
     isolated_settlements = (
         db.execute(
-            select(Settlement).where(
+            select(Settlement)
+            .options(load_only(Settlement.id, Settlement.name, Settlement.isolation_status))
+            .where(
                 Settlement.incident_id.in_(inc_ids),
                 Settlement.isolation_status == "isolated",
             )
-        ).scalars().all()
+        )
+        .scalars()
+        .all()
         if inc_ids
         else []
     )
-    blocked_roads = (
-        db.execute(
-            select(RoadSegment).where(
-                RoadSegment.incident_id.in_(inc_ids),
-                RoadSegment.operational_status.in_(["blocked", "destroyed"]),
+    blocked_roads_count = (
+        len(
+            db.execute(
+                select(RoadSegment)
+                .options(load_only(RoadSegment.id))
+                .where(
+                    RoadSegment.incident_id.in_(inc_ids),
+                    RoadSegment.operational_status.in_(["blocked", "destroyed"]),
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         if inc_ids
-        else []
+        else 0
     )
 
     pop_kpi = next((k for k in overview["kpis"] if k["id"] == "people_affected"), None)
@@ -1449,8 +1463,8 @@ async def build_or_get_situation_report(
             "severity_breakdown": overview["severity_breakdown"],
             "has_demo_data": has_demo,
             "isolated_settlements": len(isolated_settlements),
-            "blocked_roads": len(blocked_roads),
-            "field_confirmations": len(field_reports),
+            "blocked_roads": blocked_roads_count,
+            "field_confirmations": field_reports_count,
         },
         "active_incidents": [
             {
@@ -1529,7 +1543,7 @@ async def build_or_get_situation_report(
     demo_prefix = "[INCLUDES DEMO DATA] " if has_demo else ""
     deterministic_narrative = (
         f"{demo_prefix}RESQ-X is tracking {len(incidents)} active disaster incident(s) "
-        f"with {len(isolated_settlements)} isolated settlement(s) and {len(blocked_roads)} blocked road segment(s). "
+        f"with {len(isolated_settlements)} isolated settlement(s) and {blocked_roads_count} blocked road segment(s). "
         f"{pop_str}. "
         f"Emergency operations report {ops['rescue_teams']['deployed']}/{ops['rescue_teams']['total_registered']} "
         f"rescue teams deployed, {ops['rescue_requests']['pending']} pending rescue request(s), and "

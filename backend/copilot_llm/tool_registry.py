@@ -56,6 +56,8 @@ class RegisteredTool:
 
 
 _TOOL_REGISTRY: Dict[str, RegisteredTool] = {}
+_CACHED_GEMINI_TOOLS_LEN: int = -1
+_CACHED_GEMINI_TOOLS: Optional[List[types.Tool]] = None
 
 
 def register_tool(
@@ -94,8 +96,13 @@ def list_registered_tools() -> List[Dict[str, str]]:
 
 
 def get_gemini_tools() -> List[types.Tool]:
-    declarations = [t.to_function_declaration() for t in _TOOL_REGISTRY.values()]
-    return [types.Tool(function_declarations=declarations)]
+    global _CACHED_GEMINI_TOOLS_LEN, _CACHED_GEMINI_TOOLS
+    current_len = len(_TOOL_REGISTRY)
+    if _CACHED_GEMINI_TOOLS is None or _CACHED_GEMINI_TOOLS_LEN != current_len:
+        declarations = [t.to_function_declaration() for t in _TOOL_REGISTRY.values()]
+        _CACHED_GEMINI_TOOLS = [types.Tool(function_declarations=declarations)]
+        _CACHED_GEMINI_TOOLS_LEN = current_len
+    return _CACHED_GEMINI_TOOLS
 
 
 def _forbid_write(*args: Any, **kwargs: Any) -> None:

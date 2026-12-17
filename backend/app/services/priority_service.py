@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from sqlalchemy import desc, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, load_only
 
 from app.models.geospatial import InfrastructureAsset, PopulationExposure, RoadSegment, Settlement, VulnerabilityAssessment
 from app.models.incident import DisasterIncident, new_id
@@ -240,18 +240,30 @@ def compute_national_intelligence(
     pop_by_inc: Dict[str, PopulationExposure] = {}
 
     if target_ids:
-        for rd in db.execute(select(RoadSegment).where(RoadSegment.incident_id.in_(target_ids))).scalars().all():
-            if rd.operational_status in ("blocked", "destroyed"):
-                roads_by_inc[rd.incident_id] = roads_by_inc.get(rd.incident_id, 0) + 1
+        for rd in db.execute(
+            select(RoadSegment)
+            .options(load_only(RoadSegment.id, RoadSegment.incident_id, RoadSegment.operational_status))
+            .where(
+                RoadSegment.incident_id.in_(target_ids),
+                RoadSegment.operational_status.in_(["blocked", "destroyed"]),
+            )
+        ).scalars().all():
+            roads_by_inc[rd.incident_id] = roads_by_inc.get(rd.incident_id, 0) + 1
         for ast in db.execute(
-            select(InfrastructureAsset).where(
+            select(InfrastructureAsset)
+            .options(load_only(InfrastructureAsset.id, InfrastructureAsset.incident_id))
+            .where(
                 InfrastructureAsset.incident_id.in_(target_ids),
                 InfrastructureAsset.asset_type == "bridge",
                 InfrastructureAsset.operational_status.in_(["blocked", "destroyed"]),
             )
         ).scalars().all():
             bridges_by_inc[ast.incident_id] = bridges_by_inc.get(ast.incident_id, 0) + 1
-        for fr in db.execute(select(FieldReport).where(FieldReport.incident_id.in_(target_ids))).scalars().all():
+        for fr in db.execute(
+            select(FieldReport)
+            .options(load_only(FieldReport.id, FieldReport.incident_id))
+            .where(FieldReport.incident_id.in_(target_ids))
+        ).scalars().all():
             reports_by_inc[fr.incident_id] = reports_by_inc.get(fr.incident_id, 0) + 1
         for pop in db.execute(
             select(PopulationExposure)

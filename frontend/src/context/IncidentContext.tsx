@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { apiClient } from '../api/client';
 import type {
   CopilotWorkspaceAction,
@@ -62,6 +62,8 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [includeDemo, setIncludeDemoState] = useState(true);
   const [pendingMapFocus, setPendingMapFocus] = useState<PendingMapFocus | null>(null);
+  const activeIncidentIdRef = useRef<string | undefined>(undefined);
+  activeIncidentIdRef.current = activeIncident?.id;
 
   const loadIncidentDetails = useCallback(async (inc: Incident) => {
     setActiveIncident(inc);
@@ -95,8 +97,9 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (mc) setMapConfig(mc);
         setIncidents(incList.items);
         if (incList.items.length > 0) {
-          const current = activeIncident
-            ? incList.items.find((i) => i.id === activeIncident.id) || incList.items[0]
+          const prevId = activeIncidentIdRef.current;
+          const current = prevId
+            ? incList.items.find((i) => i.id === prevId) || incList.items[0]
             : incList.items[0];
           await loadIncidentDetails(current);
         } else {
@@ -110,7 +113,7 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setLoading(false);
       }
     },
-    [activeIncident, includeDemo, loadIncidentDetails]
+    [includeDemo, loadIncidentDetails]
   );
 
   const setIncludeDemo = useCallback(
@@ -194,35 +197,54 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [inspectFeature, selectIncident]
   );
 
-  return (
-    <IncidentContext.Provider
-      value={{
-        health,
-        mapConfig,
-        incidents,
-        activeIncident,
-        summary,
-        availability,
-        selectedFeature,
-        featureLoading,
-        loading,
-        error,
-        includeDemo,
-        setIncludeDemo,
-        selectIncident,
-        refreshIncidents,
-        inspectFeature,
-        clearFeature,
-        copilotOpen,
-        setCopilotOpen,
-        pendingMapFocus,
-        setPendingMapFocus,
-        executeWorkspaceAction,
-      }}
-    >
-      {children}
-    </IncidentContext.Provider>
+  const value = useMemo<IncidentContextValue>(
+    () => ({
+      health,
+      mapConfig,
+      incidents,
+      activeIncident,
+      summary,
+      availability,
+      selectedFeature,
+      featureLoading,
+      loading,
+      error,
+      includeDemo,
+      setIncludeDemo,
+      selectIncident,
+      refreshIncidents,
+      inspectFeature,
+      clearFeature,
+      copilotOpen,
+      setCopilotOpen,
+      pendingMapFocus,
+      setPendingMapFocus,
+      executeWorkspaceAction,
+    }),
+    [
+      health,
+      mapConfig,
+      incidents,
+      activeIncident,
+      summary,
+      availability,
+      selectedFeature,
+      featureLoading,
+      loading,
+      error,
+      includeDemo,
+      setIncludeDemo,
+      selectIncident,
+      refreshIncidents,
+      inspectFeature,
+      clearFeature,
+      copilotOpen,
+      pendingMapFocus,
+      executeWorkspaceAction,
+    ]
   );
+
+  return <IncidentContext.Provider value={value}>{children}</IncidentContext.Provider>;
 };
 
 export function useIncident() {

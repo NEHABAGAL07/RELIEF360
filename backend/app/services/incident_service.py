@@ -4,7 +4,7 @@ from geoalchemy2.functions import ST_Intersects, ST_MakeEnvelope
 from geoalchemy2.shape import from_shape
 from shapely.geometry import MultiPolygon, Point, Polygon, shape
 from sqlalchemy import asc, desc, func, or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, load_only
 
 from app.models.geospatial import (
     FloodPolygon,
@@ -455,14 +455,34 @@ def get_incident_summary_stats(db: Session, incident_id: str) -> Optional[Incide
         .order_by(desc(FloodResult.processing_timestamp))
     ).scalars().first()
 
+    # Load only lightweight status columns (skipping heavy PostGIS geometries and JSON attributes)
     assets = db.execute(
-        select(InfrastructureAsset).where(InfrastructureAsset.incident_id == incident_id)
+        select(InfrastructureAsset)
+        .options(
+            load_only(
+                InfrastructureAsset.id,
+                InfrastructureAsset.asset_type,
+                InfrastructureAsset.exposure_status,
+                InfrastructureAsset.operational_status,
+            )
+        )
+        .where(InfrastructureAsset.incident_id == incident_id)
     ).scalars().all()
     roads = db.execute(
-        select(RoadSegment).where(RoadSegment.incident_id == incident_id)
+        select(RoadSegment)
+        .options(
+            load_only(
+                RoadSegment.id,
+                RoadSegment.flood_exposed,
+                RoadSegment.operational_status,
+            )
+        )
+        .where(RoadSegment.incident_id == incident_id)
     ).scalars().all()
     settlements = db.execute(
-        select(Settlement).where(Settlement.incident_id == incident_id)
+        select(Settlement)
+        .options(load_only(Settlement.id, Settlement.isolation_status))
+        .where(Settlement.incident_id == incident_id)
     ).scalars().all()
     pop_res = db.execute(
         select(PopulationExposure)

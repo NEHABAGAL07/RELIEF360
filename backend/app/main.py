@@ -6,6 +6,7 @@ import time
 import uuid
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -92,6 +93,24 @@ async def lifespan(app: FastAPI):
             watch_task.cancel()
 
 
+_SSE_EXEMPT_PREFIXES = ("/api/copilot/v2/stream", "/api/copilot/v2/chat-with-files")
+_MAX_RATE_BUCKET_IPS = 4096
+
+
+class _SseSafeGZipMiddleware:
+    """Apply GZip compression to REST/GeoJSON payloads while bypassing SSE streams."""
+
+    def __init__(self, app, minimum_size: int = 1024):
+        self.app = app
+        self.gzip = GZipMiddleware(app, minimum_size=minimum_size)
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http" or scope.get("path", "").startswith(_SSE_EXEMPT_PREFIXES):
+            await self.app(scope, receive, send)
+            return
+        await self.gzip(scope, receive, send)
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
@@ -102,6 +121,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    app.add_middleware(_SseSafeGZipMiddleware, minimum_size=1024)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
@@ -159,8 +179,14 @@ def create_app() -> FastAPI:
         ):
             client_ip = request.client.host if request.client else "unknown"
             now = time.monotonic()
-            bucket = _RATE_BUCKETS[client_ip]
             cutoff = now - 60.0
+            if len(_RATE_BUCKETS) > _MAX_RATE_BUCKET_IPS:
+                stale_ips = [
+                    ip for ip, q in _RATE_BUCKETS.items() if not q or q[-1] < cutoff
+                ]
+                for ip in stale_ips:
+                    del _RATE_BUCKETS[ip]
+            bucket = _RATE_BUCKETS[client_ip]
             while bucket and bucket[0] < cutoff:
                 bucket.popleft()
             if len(bucket) >= settings.rate_limit_requests_per_minute:

@@ -1,6 +1,6 @@
 import os
 import sys
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,23 +11,43 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
+# Import app modules
 from app.main import app  # noqa: E402
+from app.core.database import get_db  # noqa: E402
 from app.core.security import UserRole, get_current_role  # noqa: E402
 
 # Override auth to allow operator role
-def operator_override():
-    return UserRole.OPERATOR
-
 from app.core.security import UserRole as UR
 app.dependency_overrides[get_current_role] = lambda: UR.OPERATOR
+
+# Create mock database session
+mock_db = MagicMock()
+
+# Override database dependency with mock
+def override_get_db():
+    yield mock_db
+
+app.dependency_overrides[get_db] = override_get_db
+
+# Patch check_database_status at module level to avoid connection attempts during tests
+import app.core.database as database_module
+database_module.check_database_status = lambda: {"connected": True, "error": None, "postgis": True, "postgis_version": "3.4", "pgvector": True}
+
+# Patch SessionLocal to return mock session (avoids real DB connection in lifespan)
+database_module.SessionLocal = lambda: mock_db
 
 
 @pytest.fixture
 def client():
     from app.main import app as real_app
-    # FastAPI TestClient requires starlette version compatibility
     with TestClient(real_app) as c:
         yield c
+
+
+@pytest.fixture
+def db_session():
+    """Provide a mocked database session for tests."""
+    yield mock_db
 
 
 @pytest.fixture

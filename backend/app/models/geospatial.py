@@ -1,4 +1,5 @@
 from datetime import datetime
+from enum import Enum
 from typing import Optional
 from geoalchemy2 import Geometry
 from sqlalchemy import (
@@ -245,3 +246,38 @@ class VulnerabilityAssessment(Base):
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     data_role: Mapped[str] = mapped_column(String(32), nullable=False, default="model_estimate")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class SatelliteDownloadStatus(str, Enum):
+    """Lifecycle states for Sentinel-1 product downloads."""
+    DISCOVERED = "discovered"
+    PENDING = "pending"
+    DOWNLOADING = "downloading"
+    DOWNLOADED = "downloaded"
+    PREPROCESSING = "preprocessing"
+    PROCESSED = "processed"
+    FAILED = "failed"
+
+
+class SatelliteDownload(Base):
+    __tablename__ = "satellite_downloads"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: new_id("sdl"))
+    incident_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("disaster_incidents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    scene_id: Mapped[str] = mapped_column(String(64), ForeignKey("satellite_scenes.id", ondelete="SET NULL"), nullable=True, index=True)
+    product_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    product_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    provider: Mapped[str] = mapped_column(String(64), nullable=False, default="cdse")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default=SatelliteDownloadStatus.DISCOVERED.value, index=True)
+    local_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    file_size_bytes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    checksum: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    progress_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+    metadata_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)

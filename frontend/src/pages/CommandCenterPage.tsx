@@ -272,11 +272,7 @@ export const CommandCenterPage: React.FC = () => {
   const showIncidentDrawer = !showFeatureDrawer && Boolean(selectedMarkerIncident);
 
   return (
-<<<<<<< HEAD
-    <div className="flex h-full w-full flex-col overflow-hidden bg-[#060d18]">
-=======
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)]">
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
       {/* Compact Command Header Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-2 text-xs shrink-0">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
@@ -290,11 +286,7 @@ export const CommandCenterPage: React.FC = () => {
                   dataRole={activeIncident.data_role}
                 />
               </div>
-<<<<<<< HEAD
-              <div className="hidden 2xl:flex items-center gap-3 text-[11px] text-slate-300">
-=======
               <div className="hidden 2xl:flex items-center gap-3 text-[11px] text-[var(--text-secondary)]">
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
                 <span>
                   Flood Extent:{' '}
                   <strong className="font-mono-data text-blue-700 dark:text-blue-300">
@@ -408,11 +400,7 @@ export const CommandCenterPage: React.FC = () => {
             }}
             title="Refresh Command Center"
             aria-label="Refresh Command Center"
-<<<<<<< HEAD
-            className="rounded border border-[#1d3250] bg-[#101e34] p-1 text-slate-300 hover:text-white"
-=======
             className="rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
           >
             <RefreshCw className="h-3.5 w-3.5" />
           </button>

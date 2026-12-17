@@ -21,10 +21,9 @@ from app.schemas.satellite import (
 )
 from app.services import satellite_pipeline_service
 
-<<<<<<< HEAD
 logger = logging.getLogger("relief360.satellite")
 
-router = APIRouter(prefix="/api/satellite", tags=["satellite-discovery"])
+router = APIRouter(prefix="/api/satellite", tags=["satellite-intelligence"])
 
 
 def _validate_date_range(start_date: Optional[str], end_date: Optional[str]) -> None:
@@ -34,36 +33,16 @@ def _validate_date_range(start_date: Optional[str], end_date: Optional[str]) -> 
             try:
                 dt = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
                 parsed[idx] = dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
-=======
-router = APIRouter(prefix="/api/satellite", tags=["satellite-intelligence"])
-
-
-def _validate_iso_dates(*dates: Optional[str]) -> None:
-    for date_str in dates:
-        if date_str:
-            try:
-                datetime.fromisoformat(date_str.replace("Z", "+00:00"))
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
             except ValueError as exc:
                 raise HTTPException(
                     status_code=400,
                     detail=f"Invalid date format: {date_str}. Use ISO 8601 (e.g. 2026-06-01T00:00:00Z).",
                 ) from exc
-<<<<<<< HEAD
     if parsed[0] is not None and parsed[1] is not None and parsed[0] > parsed[1]:
         raise HTTPException(
             status_code=400,
             detail="start_date must be earlier than or equal to end_date.",
         )
-
-
-class SatelliteDiscoveryRequest(BaseModel):
-    bbox: Optional[List[float]] = Field(default=None, description="Bounding box as [minx, miny, maxx, maxy]")
-    start_date: Optional[str] = Field(default=None, description="ISO 8601 start date (e.g. 2026-06-01T00:00:00Z)")
-    end_date: Optional[str] = Field(default=None, description="ISO 8601 end date (e.g. 2026-06-15T23:59:59Z)")
-    limit: int = Field(default=10, ge=1, le=50, description="Maximum number of results")
-=======
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
 
 
 @router.get("/status")
@@ -83,14 +62,7 @@ async def discover_sentinel1(
     Strictly performs product discovery (not flood detection).
     """
     require_operator(role)
-<<<<<<< HEAD
     _validate_date_range(request.start_date, request.end_date)
-
-    # Validate bbox
-=======
-    _validate_iso_dates(request.start_date, request.end_date)
-
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
     if request.bbox is not None:
         if len(request.bbox) != 4:
             raise HTTPException(
@@ -171,27 +143,7 @@ async def discover_sentinel1_for_incident(
             detail="Incident has no geometry to use as AOI for satellite discovery.",
         )
 
-<<<<<<< HEAD
     _validate_date_range(start_date, end_date)
-
-    try:
-        return await discover_sentinel1_products(
-            bbox=bbox,
-            start_date=start_date,
-            end_date=end_date,
-            limit=limit,
-        )
-    except Exception as exc:
-        logger.warning("Incident satellite discovery failed for %s: %s", incident_id, exc)
-        return {
-            "status": "error",
-            "source": "Copernicus Data Space Ecosystem (CDSE) OData",
-            "total_matched": 0,
-            "error": f"Discovery failed: {exc}",
-            "products": [],
-        }
-=======
-    _validate_iso_dates(start_date, end_date)
     return await discover_sentinel1_products(
         bbox=bbox,
         start_date=start_date,
@@ -360,4 +312,3 @@ def create_incident_validation(
         }
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff

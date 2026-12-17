@@ -1,9 +1,6 @@
-<<<<<<< HEAD
-=======
 from datetime import datetime, timezone
 import logging
 from pathlib import Path
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
 from typing import Any, Dict, List, Optional
 import httpx
 

@@ -1,8 +1,5 @@
-<<<<<<< HEAD
-=======
 import json
 import math
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
 from typing import Any, Dict, Optional, Tuple
 from geoalchemy2.elements import WKBElement, WKTElement
 from geoalchemy2.shape import from_shape, to_shape

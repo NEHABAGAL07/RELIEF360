@@ -23,10 +23,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
-<<<<<<< HEAD
-=======
 import { useTheme } from '../context/ThemeContext';
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
 import type {
   BasemapOption,
   CommandCenterMapLayersResponse,
@@ -40,8 +37,6 @@ import { ProvenanceBadge, SeverityBadge } from './StatusBadges';
 const FALLBACK_BASEMAP: BasemapOption = {
   id: 'osm_dark',
   label: 'OSM Dark Mode (Operational)',
-<<<<<<< HEAD
-=======
   kind: 'raster',
   tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
   attribution: '© OpenStreetMap contributors',
@@ -53,7 +48,6 @@ const FALLBACK_BASEMAP: BasemapOption = {
 const FALLBACK_LIGHT_BASEMAP: BasemapOption = {
   id: 'osm_standard',
   label: 'OSM Light Mode (Standard)',
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
   kind: 'raster',
   tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
   attribution: '© OpenStreetMap contributors',
@@ -182,13 +176,6 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
 
   useEffect(() => {
     if (mapConfig?.default_basemap) {
-<<<<<<< HEAD
-      setBasemapId(mapConfig.default_basemap);
-    }
-  }, [mapConfig?.default_basemap]);
-
-  const activeBasemap = mapConfig?.basemaps.find((b) => b.id === basemapId) || FALLBACK_BASEMAP;
-=======
       if (resolvedTheme === 'light' && mapConfig.default_basemap === 'osm_dark') {
         const hasLight = mapConfig.basemaps.some((b) => b.id === 'osm_standard');
         setBasemapId(hasLight ? 'osm_standard' : mapConfig.default_basemap);
@@ -211,7 +198,6 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
   const activeBasemap =
     mapConfig?.basemaps.find((b) => b.id === basemapId) ||
     (basemapId === 'osm_standard' ? FALLBACK_LIGHT_BASEMAP : FALLBACK_BASEMAP);
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
   const isDarkBasemap = activeBasemap.id === 'osm_dark';
   const tilesKey = activeBasemap.tiles.join('|');
 
@@ -403,11 +389,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-<<<<<<< HEAD
-    ['relief360-flood-fill', 'cc-flood_risk-fill'].forEach((lid) => {
-=======
     ['relief360-flood-fill', 'resqx-flood-fill', 'cc-flood_risk-fill'].forEach((lid) => {
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
       if (map.getLayer(lid)) {
         map.setPaintProperty(lid, 'fill-opacity', compareMode ? floodOpacity : floodOpacity);
       }
@@ -727,11 +709,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
   };
 
   return (
-<<<<<<< HEAD
-    <div className={`relative w-full overflow-hidden bg-[#060d18] ${heightClass}`}>
-=======
     <div className={`relative w-full overflow-hidden bg-[var(--bg-canvas)] ${heightClass}`}>
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
       <div
         aria-hidden="true"
         data-testid="resqx-basemap-tiles"
@@ -776,11 +754,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       )}
 
       {mapError && (
-<<<<<<< HEAD
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#02060f]/90 p-6 text-center text-xs text-slate-300">
-=======
-        <div className="absolute inset-0 flex items-center justify-center bg-[var(--bg-canvas)]/92 p-6 text-center text-xs text-[var(--text-secondary)]">
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-[var(--bg-canvas)]/92 p-6 text-center text-xs text-[var(--text-secondary)]">
           <div>
             <div className="font-semibold text-amber-600 dark:text-amber-300">
               Interactive Map Fallback
@@ -1141,11 +1115,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
 
       {/* Layer Drawer */}
       {layerDrawerOpen && (
-<<<<<<< HEAD
-        <div className="absolute top-14 left-3 z-20 w-64 shadow-xl layerbox">
-=======
-        <div className="layerbox r360-drawer-enter absolute top-3 left-32 z-20 w-64">
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
+        <div className="layerbox r360-drawer-enter absolute top-14 left-3 z-20 w-64 shadow-xl">
           <LayerPanel
             layers={commandCenterMode ? COMMAND_CENTER_LAYERS : MAP_LAYERS}
             visibleLayers={visibleLayers}
@@ -1312,15 +1282,9 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       )}
 
       {/* Visible Basemap Attribution & Non-Analysis Disclaimer */}
-<<<<<<< HEAD
-      <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 max-w-[55%] truncate rounded border border-[#1d3250] bg-[#060d18]/90 px-2.5 py-1 text-[10px] text-slate-300 shadow">
-        <span className="font-medium text-slate-200">Basemap:</span> {activeBasemap.attribution} ·{' '}
-        <span className="text-slate-400">{activeBasemap.notice}</span>
-=======
       <div className="r360-panel pointer-events-none absolute bottom-2 left-1/2 z-10 max-w-[55%] -translate-x-1/2 truncate rounded-md px-2.5 py-1 text-[10px] text-[var(--text-muted)] backdrop-blur-md">
         <span className="font-medium text-[var(--text-primary)]">Basemap:</span>{' '}
         {activeBasemap.attribution} · <span>{activeBasemap.notice}</span>
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
       </div>
     </div>
   );

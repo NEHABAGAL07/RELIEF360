@@ -377,10 +377,7 @@ def submit_field_report(
             actor_role=role.value,
         )
     except ValueError as exc:
-<<<<<<< HEAD
         _raise_http_for_value_error(exc)
-=======
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.patch("/field-reports/{report_id}")
@@ -403,4 +400,3 @@ def update_field_report(
     if not updated:
         raise HTTPException(status_code=404, detail="Field report not found.")
     return updated
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff

@@ -9,9 +9,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-<<<<<<< HEAD
-from app.api import command_center, explore, health, impact, incidents, map_config, operations, satellite
-=======
 from app.api import (
     command_center,
     copilot,
@@ -28,7 +25,6 @@ from app.api import (
     satellite_download,
     watch,
 )
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
 from app.core.config import get_settings
 from app.core.database import SessionLocal, check_database_status, classify_database_error
 from app.core.logging_config import configure_logging
@@ -209,14 +205,11 @@ def create_app() -> FastAPI:
     app.include_router(satellite_download.router)
     app.include_router(explore.router)
     app.include_router(command_center.router)
-<<<<<<< HEAD
-=======
     app.include_router(realtime.router)
     app.include_router(reports.router)
     app.include_router(preparedness.router)
     app.include_router(watch.router)
     app.include_router(copilot.router)
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
 
     return app
 

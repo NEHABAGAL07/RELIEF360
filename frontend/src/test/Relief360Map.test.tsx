@@ -198,7 +198,6 @@ describe('OSM Dark Mode basemap rendering', () => {
     expect(screen.getByLabelText('Search state, district, or location')).toBeInTheDocument();
     expect(screen.getByText('Map Legend')).toBeInTheDocument();
     expect(screen.getByText(/Last Satellite Observation/i)).toBeInTheDocument();
-<<<<<<< HEAD
   });
 
   it('surfaces a non-blocking basemap warning on tile error and clears once loaded', async () => {
@@ -239,7 +238,5 @@ describe('OSM Dark Mode basemap rendering', () => {
     await waitFor(() => {
       expect(screen.queryByText(/Basemap tiles failed to load/i)).not.toBeInTheDocument();
     });
-=======
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
   });
 });

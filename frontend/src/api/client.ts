@@ -42,15 +42,11 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const text = await res.text();
-<<<<<<< HEAD
     let message =
       text ||
       (res.status >= 500
         ? 'Cannot reach the backend. Start it on port 8000, then refresh.'
         : `HTTP ${res.status}`);
-=======
-    let message = text || `HTTP ${res.status}`;
->>>>>>> 86141b654dd012b17c616003a3b45046332198ff
     let errorCode: string | undefined;
     if (text) {
       try {

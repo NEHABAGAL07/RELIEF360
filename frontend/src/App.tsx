@@ -4,6 +4,7 @@ import { IncidentProvider } from './context/IncidentContext';
 import { AppShell } from './components/AppShell';
 import { CommandCenterPage } from './pages/CommandCenterPage';
 import { DisasterMappingPage } from './pages/DisasterMappingPage';
+import { ImpactAssessmentPage } from './pages/ImpactAssessmentPage';
 import { AreaStatusPage } from './pages/AreaStatusPage';
 
 export const App: React.FC = () => {
@@ -14,16 +15,7 @@ export const App: React.FC = () => {
           <Route element={<AppShell />}>
             <Route path="/" element={<CommandCenterPage />} />
             <Route path="/mapping" element={<DisasterMappingPage />} />
-            <Route
-              path="/impact"
-              element={
-                <AreaStatusPage
-                  title="Impact Assessment"
-                  phaseLabel="Phases 4 & 5"
-                  description="Pre-event OpenStreetMap infrastructure ingestion, flood intersection exposure for buildings/roads/bridges/settlements, and population exposure where permitted datasets exist."
-                />
-              }
-            />
+            <Route path="/impact" element={<ImpactAssessmentPage />} />
             <Route
               path="/rescue"
               element={

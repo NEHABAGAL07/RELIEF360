@@ -72,4 +72,24 @@ export const apiClient = {
     requestJson<AppNotification>(`/api/incidents/notifications/${notificationId}/read`, {
       method: 'POST',
     }),
+  ingestOsm: (id: string) =>
+    requestJson<{ status: string; attribution?: string; error?: string; roads_added: number; assets_added: number; settlements_added: number }>(
+      `/api/incidents/${id}/osm/ingest`,
+      { method: 'POST' }
+    ),
+  recomputeImpact: (id: string) =>
+    requestJson<Record<string, unknown>>(`/api/incidents/${id}/impact/recompute`, {
+      method: 'POST',
+    }),
+  getImpactSummary: (id: string) =>
+    requestJson<Record<string, any>>(`/api/incidents/${id}/impact/summary`),
+  getImpactAssets: (id: string, assetType?: string, exposureStatus?: string) => {
+    const qs = new URLSearchParams();
+    if (assetType) qs.set('asset_type', assetType);
+    if (exposureStatus) qs.set('exposure_status', exposureStatus);
+    const q = qs.toString();
+    return requestJson<Array<Record<string, any>>>(`/api/incidents/${id}/impact/assets${q ? `?${q}` : ''}`);
+  },
+  getImpactSettlements: (id: string) =>
+    requestJson<Array<Record<string, any>>>(`/api/incidents/${id}/impact/settlements`),
 };

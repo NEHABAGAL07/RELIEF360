@@ -157,6 +157,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
 
   const pointsRef = useRef(draftPoints);
   pointsRef.current = draftPoints;
+  const mapSearchSeqRef = useRef(0);
 
   // Before/After comparison state
   const [compareMode, setCompareMode] = useState(false);
@@ -604,24 +605,35 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
     e.preventDefault();
     const q = searchInput.trim();
     if (q.length < 2) {
+      mapSearchSeqRef.current += 1;
       setPlaceResults([]);
       setSearchOpen(false);
       return;
     }
+    const seq = ++mapSearchSeqRef.current;
     setSearchingPlaces(true);
     setSearchNotice(null);
     setSearchOpen(true);
     try {
-      const resp = await apiClient.searchPlaces(q, 5);
+      const resp = await apiClient.searchPlaces(q, 5, {
+        state: activeIncident?.state,
+        district: activeIncident?.district,
+        lat: activeIncident?.centroid?.[1],
+        lon: activeIncident?.centroid?.[0],
+      });
+      if (seq !== mapSearchSeqRef.current) return;
       setPlaceResults(resp.results || []);
       if (resp.error) {
         setSearchNotice(resp.error);
       }
     } catch (err) {
+      if (seq !== mapSearchSeqRef.current) return;
       setPlaceResults([]);
       setSearchNotice(err instanceof Error ? err.message : 'Location search unavailable');
     } finally {
-      setSearchingPlaces(false);
+      if (seq === mapSearchSeqRef.current) {
+        setSearchingPlaces(false);
+      }
     }
   };
 
@@ -956,11 +968,18 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
                       >
                         <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
                         <div className="min-w-0">
-                          <div className="truncate font-medium text-[var(--text-primary)]">
-                            {p.name}
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate font-medium text-[var(--text-primary)]">
+                              {p.name}
+                            </span>
+                            <span className="shrink-0 rounded bg-[var(--bg-muted)] px-1 text-[9px] uppercase text-[var(--text-muted)]">
+                              {p.feature_type}
+                            </span>
                           </div>
                           <div className="truncate text-[10px] text-[var(--text-muted)]">
-                            {p.display_name}
+                            {[p.subdistrict, p.district, p.state, p.country]
+                              .filter(Boolean)
+                              .join(' · ') || p.display_name}
                           </div>
                         </div>
                       </button>

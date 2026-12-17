@@ -13,10 +13,23 @@ router = APIRouter(tags=["explore-and-geocoding"])
 async def geocoding_search(
     q: str = Query(..., min_length=1, max_length=200),
     country_codes: str = Query(default="in", max_length=20),
-    limit: int = Query(default=8, ge=1, le=20),
+    limit: int = Query(default=6, ge=1, le=20),
+    context_state: Optional[str] = Query(default=None, max_length=128),
+    context_district: Optional[str] = Query(default=None, max_length=128),
+    context_lat: Optional[float] = Query(default=None, ge=-90.0, le=90.0),
+    context_lon: Optional[float] = Query(default=None, ge=-180.0, le=180.0),
     db: Session = Depends(get_db),
 ):
-    return await geocoding_service.search_places(db, q=q, country_codes=country_codes, limit=limit)
+    return await geocoding_service.search_places(
+        db,
+        q=q,
+        country_codes=country_codes,
+        limit=limit,
+        context_state=context_state,
+        context_district=context_district,
+        context_lat=context_lat,
+        context_lon=context_lon,
+    )
 
 
 @router.get("/api/places/{place_id}")

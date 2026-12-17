@@ -495,11 +495,16 @@ export interface PlaceSearchResult {
   country?: string | null;
   state?: string | null;
   district?: string | null;
+  subdistrict?: string | null;
+  city_or_town?: string | null;
+  postcode?: string | null;
   lat: number;
   lon: number;
   bbox?: [number, number, number, number] | null;
   provider: string;
   attribution: string;
+  relevance_score?: number;
+  is_top_match?: boolean;
 }
 
 export interface GeocodingSearchResponse {
@@ -507,6 +512,7 @@ export interface GeocodingSearchResponse {
   status: string;
   cached?: boolean;
   ambiguous?: boolean;
+  total_candidates?: number;
   results: PlaceSearchResult[];
   error?: string;
 }

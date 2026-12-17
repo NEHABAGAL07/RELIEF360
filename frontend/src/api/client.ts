@@ -168,10 +168,29 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  searchPlaces: (q: string, limit = 6) =>
-    requestJson<GeocodingSearchResponse>(
-      `/api/geocoding/search?q=${encodeURIComponent(q)}&country_codes=in&limit=${limit}`
-    ),
+  searchPlaces: (
+    q: string,
+    limit = 6,
+    context?: {
+      state?: string | null;
+      district?: string | null;
+      lat?: number | null;
+      lon?: number | null;
+    }
+  ) => {
+    const qs = new URLSearchParams({
+      q,
+      country_codes: 'in',
+      limit: String(limit),
+    });
+    if (context?.state) qs.set('context_state', context.state);
+    if (context?.district) qs.set('context_district', context.district);
+    if (context?.lat !== undefined && context?.lat !== null)
+      qs.set('context_lat', String(context.lat));
+    if (context?.lon !== undefined && context?.lon !== null)
+      qs.set('context_lon', String(context.lon));
+    return requestJson<GeocodingSearchResponse>(`/api/geocoding/search?${qs.toString()}`);
+  },
   getCommandCenterOverview: (params?: { include_demo?: boolean; incident_id?: string }) => {
     const qs = new URLSearchParams();
     if (params?.include_demo !== undefined) qs.set('include_demo', String(params.include_demo));

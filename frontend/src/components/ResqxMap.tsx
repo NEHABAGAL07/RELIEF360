@@ -15,7 +15,52 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
+import type { BasemapOption } from '../types/resqx';
 import { LayerPanel } from './LayerPanel';
+
+const FALLBACK_BASEMAP: BasemapOption = {
+  id: 'carto_dark',
+  label: 'CARTO Dark Matter (Operational)',
+  kind: 'raster',
+  tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'],
+  attribution: '© OpenStreetMap contributors © CARTO',
+  max_zoom: 19,
+  is_satellite: false,
+  notice: 'Basemap for geographic orientation only.',
+};
+
+/**
+ * Append CARTO's `key` query parameter to CARTO tile/style URLs without
+ * percent-encoding `{z}/{x}/{y}` template placeholders.
+ */
+export function applyCartoApiKey(tileUrl: string, apiKey?: string): string {
+  const key = apiKey?.trim();
+  if (!key || !/^https?:\/\//i.test(tileUrl)) {
+    return tileUrl;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(tileUrl);
+  } catch {
+    return tileUrl;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const isCartoHost =
+    host === 'cartocdn.com' ||
+    host.endsWith('.cartocdn.com') ||
+    host === 'carto.com' ||
+    host.endsWith('.carto.com');
+  if (!isCartoHost || parsed.searchParams.has('key')) {
+    return tileUrl;
+  }
+
+  const [base, hash] = tileUrl.split('#', 2);
+  const separator = base.includes('?') ? '&' : '?';
+  const withKey = `${base}${separator}key=${encodeURIComponent(key)}`;
+  return hash !== undefined ? `${withKey}#${hash}` : withKey;
+}
 
 const DEFAULT_VISIBLE_LAYERS: Record<string, boolean> = {
   flood: true,
@@ -85,17 +130,11 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
     }
   }, [mapConfig?.default_basemap]);
 
-  const activeBasemap =
-    mapConfig?.basemaps.find((b) => b.id === basemapId) || {
-      id: 'carto_dark',
-      label: 'CARTO Dark Matter (Operational)',
-      kind: 'raster',
-      tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'],
-      attribution: '© OpenStreetMap contributors © CARTO',
-      max_zoom: 19,
-      is_satellite: false,
-      notice: 'Basemap for geographic orientation only.',
-    };
+  const selectedBasemap = mapConfig?.basemaps.find((b) => b.id === basemapId) || FALLBACK_BASEMAP;
+  const activeBasemap: BasemapOption = {
+    ...selectedBasemap,
+    tiles: selectedBasemap.tiles.map((url) => applyCartoApiKey(url, import.meta.env.VITE_CARTO_API_KEY)),
+  };
 
   // Initialize MapLibre instance
   useEffect(() => {

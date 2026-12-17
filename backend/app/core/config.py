@@ -106,6 +106,21 @@ class Settings(BaseSettings):
             url = url.replace("postgresql+asyncpg://", "postgresql+psycopg2://", 1)
         return url
 
+    def validate_production_security(self) -> List[str]:
+        """Return list of security warnings/violations when running in production mode."""
+        issues: List[str] = []
+        if self.app_env.strip().lower() != "production":
+            return issues
+        if self.secret_key == "dev-only-change-me" or len(self.secret_key.strip()) < 24:
+            issues.append("SECRET_KEY must be set to a strong unique secret (>=24 chars) in production.")
+        if "relief360_dev_password" in self.database_url:
+            issues.append("DATABASE_URL uses the default development password in production.")
+        if not self.auth_required:
+            issues.append("AUTH_REQUIRED=false in production; enable token auth before exposing APIs.")
+        elif not self.operator_api_token:
+            issues.append("AUTH_REQUIRED=true in production, but OPERATOR_API_TOKEN is empty.")
+        return issues
+
 
 @lru_cache
 def get_settings() -> Settings:

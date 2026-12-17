@@ -16,6 +16,7 @@ from app.models.operations import (
 from app.repositories import OperationsRepository, transactional
 from app.services.geometry_utils import geom_to_centroid_lonlat
 from app.services.incident_service import record_audit
+from app.services.privacy_service import hash_contact, mask_contact
 
 _GEOD = Geod(ellps="WGS84")
 
@@ -282,6 +283,8 @@ def create_evacuation_request(
     if not inc:
         raise ValueError("Incident not found.")
     geom = from_shape(Point(lon, lat), srid=4326) if (lat is not None and lon is not None) else None
+    safe_masked = mask_contact(masked_contact)
+    safe_hash = hash_contact(masked_contact)
     with transactional(db):
         req = OperationsRepository(db).create_evacuation_request(
             incident_id=incident_id,
@@ -291,7 +294,8 @@ def create_evacuation_request(
             settlement_id=settlement_id,
             shelter_asset_id=shelter_asset_id,
             mission_id=mission_id,
-            masked_contact=masked_contact,
+            masked_contact=safe_masked,
+            contact_hash=safe_hash,
             vulnerability_tags=vulnerability_tags,
             geom=geom,
             is_demo=inc.is_demo,

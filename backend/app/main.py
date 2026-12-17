@@ -54,6 +54,8 @@ async def _watch_scheduler_loop(interval_minutes: int) -> None:
 async def lifespan(app: FastAPI):
     settings = get_settings()
     configure_logging(settings.log_level)
+    for sec_issue in settings.validate_production_security():
+        logger.warning("SECURITY CONFIGURATION WARNING: %s", sec_issue)
     db_status = check_database_status()
     if db_status["connected"] and db_status.get("schema_ready", True):
         try:

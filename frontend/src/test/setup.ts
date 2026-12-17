@@ -24,6 +24,8 @@ vi.mock('maplibre-gl', () => {
     getPitch = vi.fn(() => 0);
     hasImage = vi.fn(() => false);
     addImage = vi.fn();
+    getStyle = vi.fn(() => ({ version: 8, sources: {}, layers: [] }));
+    setStyle = vi.fn();
     getLayer = vi.fn(() => undefined);
     getSource = vi.fn(() => undefined);
     addSource = vi.fn();

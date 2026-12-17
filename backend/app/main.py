@@ -30,6 +30,7 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal, check_database_status, classify_database_error
 from app.core.logging_config import configure_logging
 from app.seeds.seed_runner import seed_all
+from copilot_llm import router as copilot_v2_router
 
 logger = logging.getLogger("relief360")
 
@@ -212,6 +213,7 @@ def create_app() -> FastAPI:
     app.include_router(watch.router)
     app.include_router(copilot.router)
     app.include_router(telemetry.router)
+    app.include_router(copilot_v2_router)
 
     return app
 

@@ -18,7 +18,7 @@ import type {
   TimelineEvent,
 } from '../types/relief360';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+export const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 
 export class ApiError extends Error {
   status: number;
@@ -180,13 +180,14 @@ export const apiClient = {
       district?: string | null;
       lat?: number | null;
       lon?: number | null;
+      countryCodes?: string | null;
     }
   ) => {
     const qs = new URLSearchParams({
       q,
-      country_codes: 'in',
       limit: String(limit),
     });
+    if (context?.countryCodes) qs.set('country_codes', context.countryCodes);
     if (context?.state) qs.set('context_state', context.state);
     if (context?.district) qs.set('context_district', context.district);
     if (context?.lat !== undefined && context?.lat !== null)

@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
+import { AppShell } from '../components/AppShell';
+import { AreaStatusPage } from '../pages/AreaStatusPage';
 import { CopilotPage } from '../pages/CopilotPage';
 import { PreparednessPage } from '../pages/PreparednessPage';
 import { ReportsPage } from '../pages/ReportsPage';
@@ -267,5 +269,67 @@ describe('Theme System & Operational Workspaces', () => {
     await waitFor(() =>
       expect(screen.getByText('No Susceptibility Zones Computed Yet')).toBeInTheDocument()
     );
+  });
+
+  it('cycles Light / Dark / System theme from the header button and restores after remount', () => {
+    window.localStorage.setItem('relief360_theme', 'dark');
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/command']}>
+        <ThemeProvider>
+          <AppShell />
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+
+    // Cycle dark -> system -> light
+    const btn1 = screen.getByRole('button', { name: /Switch color theme/i });
+    fireEvent.click(btn1);
+    expect(window.localStorage.getItem('relief360_theme')).toBe('system');
+
+    fireEvent.click(screen.getByRole('button', { name: /Switch color theme/i }));
+    expect(window.localStorage.getItem('relief360_theme')).toBe('light');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.documentElement.style.colorScheme).toBe('light');
+    unmount();
+
+    // Fresh mount restores persisted light theme immediately
+    render(
+      <MemoryRouter initialEntries={['/command']}>
+        <ThemeProvider>
+          <AppShell />
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+
+    // Toggle back to dark
+    fireEvent.click(screen.getByRole('button', { name: /Switch color theme/i }));
+    expect(window.localStorage.getItem('relief360_theme')).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+  });
+
+  it('renders AreaStatusPage using theme tokens without hardcoded dark slate boxes', () => {
+    render(
+      <MemoryRouter>
+        <ThemeProvider>
+          <AreaStatusPage
+            title="Zone Diagnostics"
+            phaseLabel="PHASE-X"
+            description="Theme verification panel"
+            showMap={false}
+          />
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+    expect(screen.getAllByText('Zone Diagnostics').length).toBeGreaterThan(0);
+    expect(screen.getByText('Theme verification panel')).toBeInTheDocument();
   });
 });

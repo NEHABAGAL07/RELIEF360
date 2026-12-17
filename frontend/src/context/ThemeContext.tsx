@@ -60,6 +60,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return () => media.removeEventListener('change', onChange);
   }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY) return;
+      const next = event.newValue;
+      if (next === 'light' || next === 'dark' || next === 'system') {
+        setThemeState(next);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const resolvedTheme: ResolvedTheme = theme === 'system' ? systemTheme : theme;
 
   useEffect(() => {
@@ -68,6 +81,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const setTheme = (next: ThemePreference) => {
     setThemeState(next);
+    applyThemeToDom(next === 'system' ? getSystemTheme() : next);
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch {

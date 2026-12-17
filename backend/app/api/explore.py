@@ -12,7 +12,7 @@ router = APIRouter(tags=["explore-and-geocoding"])
 @router.get("/api/geocoding/search")
 async def geocoding_search(
     q: str = Query(..., min_length=1, max_length=200),
-    country_codes: str = Query(default="in", max_length=20),
+    country_codes: str = Query(default="", max_length=20),
     limit: int = Query(default=6, ge=1, le=20),
     context_state: Optional[str] = Query(default=None, max_length=128),
     context_district: Optional[str] = Query(default=None, max_length=128),

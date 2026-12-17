@@ -101,6 +101,7 @@ export interface BasemapOption {
   id: string;
   label: string;
   kind: string;
+  style_url?: string | null;
   tiles: string[];
   attribution: string;
   max_zoom: number;

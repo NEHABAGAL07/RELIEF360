@@ -23,6 +23,8 @@ import {
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
 import { ProvenanceBadge } from '../components/StatusBadges';
+import { CopilotAssistantPanel } from '../components/copilot/CopilotAssistantPanel';
+import { getCopilotV2Status } from '../components/copilot/copilotApi';
 import type {
   CopilotActionProposal,
   CopilotConversationSummary,
@@ -58,6 +60,7 @@ export const CopilotPage: React.FC = () => {
   } = useIncident();
   const navigate = useNavigate();
 
+  const [sarthiV2Available, setSarthiV2Available] = useState(false);
   const [status, setStatus] = useState<CopilotStatusResponse | null>(null);
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
@@ -73,6 +76,26 @@ export const CopilotPage: React.FC = () => {
 
   const [rightTab, setRightTab] = useState<'knowledge' | 'actions' | 'risk' | 'intake'>('knowledge');
 
+  useEffect(() => {
+    let active = true;
+    const ctrl = new AbortController();
+    getCopilotV2Status(ctrl.signal)
+      .then(() => {
+        if (active) setSarthiV2Available(true);
+      })
+      .catch(() => {
+        if (active) {
+          setSarthiV2Available(false);
+          void apiClient.getCopilotStatus().then((res) => {
+            if (active) setStatus(res);
+          }).catch(() => {});
+        }
+      });
+    return () => {
+      active = false;
+      ctrl.abort();
+    };
+  }, []);
   const [kbQuery, setKbQuery] = useState('');
   const [kbDocs, setKbDocs] = useState<Array<Record<string, any>>>([]);
   const [kbChunks, setKbChunks] = useState<Array<Record<string, any>>>([]);
@@ -127,10 +150,6 @@ export const CopilotPage: React.FC = () => {
   }, [activeIncident]);
 
   useEffect(() => {
-    apiClient
-      .getCopilotStatus()
-      .then(setStatus)
-      .catch(() => setStatus(null));
     void loadKnowledge();
     void loadSidebarTelemetry();
   }, [loadKnowledge, loadSidebarTelemetry]);
@@ -296,7 +315,8 @@ export const CopilotPage: React.FC = () => {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
-      {/* Top Header */}
+      {/* Legacy Header only shown when Sarthi v2 streaming endpoint is absent */}
+      {!sarthiV2Available && (
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-2.5 text-xs">
         <div className="flex items-center gap-2">
           <Bot className="h-4 w-4 text-[var(--accent-primary)]" />
@@ -347,9 +367,16 @@ export const CopilotPage: React.FC = () => {
           )}
         </div>
       </div>
+      )}
 
-      {/* Main 3-Column Workspace */}
+      {/* Main Workspace */}
       <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-12">
+        {sarthiV2Available ? (
+          <div className="flex min-h-0 flex-col lg:col-span-9 border-r border-[var(--border-subtle)]">
+            <CopilotAssistantPanel variant="page" />
+          </div>
+        ) : (
+        <>
         {/* Left: Conversation Sessions & Live Monitoring */}
         <aside className="hidden lg:flex lg:col-span-3 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] overflow-y-auto p-3 space-y-3 text-xs">
           <div className="flex items-center justify-between">
@@ -705,6 +732,8 @@ export const CopilotPage: React.FC = () => {
             )}
           </div>
         </div>
+        </>
+        )}
 
         {/* Right: Tabbed Operational Panels (SOP Knowledge Default + Actions + Predictive Risk + Field Intake) */}
         <aside className="flex min-h-0 flex-col lg:col-span-3 bg-[var(--bg-canvas)] overflow-hidden text-xs">

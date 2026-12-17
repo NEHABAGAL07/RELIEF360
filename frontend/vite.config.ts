@@ -5,15 +5,32 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '..', '')
+  const apiTarget = (env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(
+    '://localhost:',
+    '://127.0.0.1:'
+  )
+
   return {
     plugins: [react(), tailwindcss()],
     server: {
       port: 5173,
       proxy: {
         '/api': {
-          target: env.VITE_API_BASE_URL || 'http://localhost:8000',
+          target: apiTarget,
           changeOrigin: true,
           ws: true,
+          configure: (proxy) => {
+            proxy.on('error', (_err, _req, res) => {
+              if (res && 'writeHead' in res && !res.headersSent) {
+                res.writeHead(503, { 'Content-Type': 'application/json' })
+                res.end(
+                  JSON.stringify({
+                    detail: `Backend API server unreachable at ${apiTarget}. Start uvicorn on port 8000.`,
+                  })
+                )
+              }
+            })
+          },
         },
       },
     },

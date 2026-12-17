@@ -98,7 +98,9 @@ export const AppShell: React.FC = () => {
   const dbConnected = health?.database.connected ?? false;
   const schemaReady = health?.database.schema_ready ?? true;
   const dbErrorCode = health?.database.error_code;
-  const dbLabel = !dbConnected
+  const dbLabel = !health
+    ? 'API Offline'
+    : !dbConnected
     ? dbErrorCode === 'db_auth_failed'
       ? 'DB Auth Failed'
       : dbErrorCode === 'db_not_found'

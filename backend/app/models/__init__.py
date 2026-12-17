@@ -1,12 +1,4 @@
-from app.models.incident import (
-    AppNotification,
-    AreaOfInterest,
-    AuditLog,
-    DisasterIncident,
-    IncidentSource,
-    Place,
-    SavedIncident,
-)
+from app.models.geography import AdminRegion
 from app.models.geospatial import (
     FloodPolygon,
     FloodResult,
@@ -18,11 +10,31 @@ from app.models.geospatial import (
     SatelliteDownloadStatus,
     SatelliteScene,
     Settlement,
+    ShelterStatus,
     ValidationRun,
     VulnerabilityAssessment,
 )
+from app.models.identity import (
+    NotificationDelivery,
+    Organization,
+    User,
+    UserSession,
+)
+from app.models.incident import (
+    AppNotification,
+    AreaOfInterest,
+    AuditLog,
+    DisasterIncident,
+    IncidentSource,
+    Place,
+    SavedIncident,
+)
 from app.models.operations import (
     ConnectivityResult,
+    CopilotActionProposal,
+    CopilotConversation,
+    CopilotMessage,
+    EvacuationRequest,
     FieldReport,
     KnowledgeChunk,
     KnowledgeDocument,
@@ -33,41 +45,67 @@ from app.models.operations import (
     RescueMission,
     RescueRoute,
     RescueTeam,
+    ResourceAllocation,
     ResourceInventory,
     SituationReport,
 )
+from app.models.telemetry import (
+    HydroWeatherObservation,
+    MonitoringStation,
+    WeatherForecast,
+)
 
 __all__ = [
+    # Identity, RBAC & Audit
+    "Organization",
+    "User",
+    "UserSession",
+    "NotificationDelivery",
+    "AuditLog",
+    "AppNotification",
+    # Geography & Incidents
+    "AdminRegion",
+    "Place",
     "DisasterIncident",
     "IncidentSource",
     "AreaOfInterest",
-    "Place",
     "SavedIncident",
-    "AuditLog",
-    "AppNotification",
+    # Satellite, Flood & Infrastructure
     "SatelliteScene",
+    "SatelliteDownload",
+    "SatelliteDownloadStatus",
     "ProcessingJob",
     "FloodResult",
     "FloodPolygon",
+    "ValidationRun",
     "InfrastructureAsset",
+    "ShelterStatus",
     "Settlement",
     "PopulationExposure",
     "RoadSegment",
-    "SatelliteDownload",
-    "SatelliteDownloadStatus",
-    "ValidationRun",
     "VulnerabilityAssessment",
+    # Telemetry & Watch
+    "MonitoringStation",
+    "HydroWeatherObservation",
+    "WeatherForecast",
+    "ProviderSyncStatus",
+    "OfficialAlert",
+    "NewsItem",
+    # Rescue, Relief & Evacuation
     "ConnectivityResult",
     "RescueTeam",
     "RescueMission",
     "RescueRoute",
     "PriorityAssessment",
-    "ProviderSyncStatus",
     "ResourceInventory",
+    "ResourceAllocation",
     "FieldReport",
-    "NewsItem",
-    "OfficialAlert",
+    "EvacuationRequest",
+    # Reports & Copilot 2.0
+    "SituationReport",
     "KnowledgeDocument",
     "KnowledgeChunk",
-    "SituationReport",
+    "CopilotConversation",
+    "CopilotMessage",
+    "CopilotActionProposal",
 ]

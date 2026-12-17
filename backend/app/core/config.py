@@ -10,14 +10,14 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "RESQ-X"
+    app_name: str = "RELIEF360"
     app_env: str = "development"
     log_level: str = "INFO"
     secret_key: str = "dev-only-change-me"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     # Authoritative PostgreSQL + PostGIS database URL
-    database_url: str = "postgresql+psycopg2://resqx:resqx_dev_password@localhost:5432/resqx"
+    database_url: str = "postgresql+psycopg2://relief360:relief360_dev_password@localhost:5432/relief360"
 
     # Lightweight configurable role auth
     auth_required: bool = False
@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     # Geocoding provider
     geocoding_provider: str = "nominatim"
     nominatim_base_url: str = "https://nominatim.openstreetmap.org"
-    nominatim_user_agent: str = "RESQ-X/1.0 (disaster-intelligence-platform)"
+    nominatim_user_agent: str = "RELIEF360/1.0 (disaster-intelligence-platform)"
     geocoding_rate_limit_seconds: float = 1.1
 
     # Satellite provider (Copernicus Data Space Ecosystem)

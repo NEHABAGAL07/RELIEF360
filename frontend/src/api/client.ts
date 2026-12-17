@@ -9,7 +9,7 @@ import type {
   IncidentSummaryStats,
   MapConfig,
   TimelineEvent,
-} from '../types/resqx';
+} from '../types/relief360';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -23,7 +23,9 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(text || `HTTP ${res.status}`);
+    throw new Error(
+      text || (res.status >= 500 ? 'Cannot reach the backend. Start it on port 8000, then refresh.' : `HTTP ${res.status}`)
+    );
   }
   return res.json() as Promise<T>;
 }

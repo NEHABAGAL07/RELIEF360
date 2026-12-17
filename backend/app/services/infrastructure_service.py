@@ -11,7 +11,7 @@ from app.models.geospatial import InfrastructureAsset, RoadSegment, Settlement
 from app.models.incident import DisasterIncident, new_id
 from app.services.incident_service import record_audit
 
-logger = logging.getLogger("resqx.osm")
+logger = logging.getLogger("relief360.osm")
 _GEOD = Geod(ellps="WGS84")
 
 OVERPASS_ENDPOINTS = [
@@ -176,7 +176,7 @@ async def ingest_osm_for_incident(
         minx, miny, maxx, maxy = cx - 0.15, cy - 0.15, cx + 0.15, cy + 0.15
 
     query = build_overpass_query(minx, miny, maxx, maxy)
-    headers = {"User-Agent": "RESQ-X/1.0 (disaster-intelligence-platform)"}
+    headers = {"User-Agent": "RELIEF360/1.0 (disaster-intelligence-platform)"}
 
     last_error = None
     payload = None

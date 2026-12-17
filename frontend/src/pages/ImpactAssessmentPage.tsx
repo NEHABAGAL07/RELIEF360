@@ -4,7 +4,7 @@ import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
 import { DataTable, type ColumnDef } from '../components/DataTable';
 import { FeatureDetailPanel } from '../components/FeatureDetailPanel';
-import { ResqxMap } from '../components/ResqxMap';
+import { Relief360Map } from '../components/Relief360Map';
 import { EmptyOrUnavailableState, ProvenanceBadge } from '../components/StatusBadges';
 
 interface ImpactAssetRow {
@@ -143,7 +143,7 @@ export const ImpactAssessmentPage: React.FC = () => {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d3250] bg-[#0b1526] px-4 py-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1c2c5c] bg-[#081126] px-4 py-2 text-xs">
         <div className="flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 text-amber-400" />
           <h1 className="text-sm font-semibold text-white">Impact Assessment</h1>
@@ -161,7 +161,7 @@ export const ImpactAssessmentPage: React.FC = () => {
             type="button"
             onClick={handleIngestOsm}
             disabled={!activeIncident}
-            className="flex items-center gap-1 rounded border border-[#1d3250] bg-[#101e34] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-500/50 disabled:opacity-50"
+            className="flex items-center gap-1 rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-500/50 disabled:opacity-50"
           >
             <Server className="h-3.5 w-3.5 text-cyan-400" />
             Fetch OSM Infrastructure
@@ -170,7 +170,7 @@ export const ImpactAssessmentPage: React.FC = () => {
             type="button"
             onClick={handleRecompute}
             disabled={!activeIncident}
-            className="flex items-center gap-1 rounded border border-[#1d3250] bg-[#101e34] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-500/50 disabled:opacity-50"
+            className="flex items-center gap-1 rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-500/50 disabled:opacity-50"
           >
             <RefreshCw className="h-3.5 w-3.5 text-cyan-400" />
             Recompute Exposure
@@ -189,7 +189,7 @@ export const ImpactAssessmentPage: React.FC = () => {
 
       <div className="flex flex-1 overflow-hidden">
         {/* Left Analytical Panel */}
-        <div className="w-full md:w-[480px] shrink-0 overflow-y-auto border-r border-[#1d3250] bg-[#091220] p-3 text-xs space-y-3">
+        <div className="w-full md:w-[480px] shrink-0 overflow-y-auto border-r border-[#1c2c5c] bg-[#050b1a] p-3 text-xs space-y-3">
           {actionNotice && (
             <div className="rounded border border-cyan-500/40 bg-cyan-950/30 p-2 text-[11px] text-cyan-100">
               {actionNotice}
@@ -210,14 +210,14 @@ export const ImpactAssessmentPage: React.FC = () => {
 
               {/* Compact Metrics */}
               <div className="grid grid-cols-2 gap-2">
-                <div className="rounded border border-[#1d3250] bg-[#0d1829] p-2">
+                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
                   <div className="text-[10px] uppercase text-slate-400">Buildings Exposed</div>
                   <div className="mt-0.5 font-mono text-sm font-semibold text-amber-300">
                     {infra?.buildings?.potentially_exposed ?? 'Not analyzed'} /{' '}
                     {infra?.buildings?.total ?? 0}
                   </div>
                 </div>
-                <div className="rounded border border-[#1d3250] bg-[#0d1829] p-2">
+                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
                   <div className="text-[10px] uppercase text-slate-400">Exposed Road Length</div>
                   <div className="mt-0.5 font-mono text-sm font-semibold text-blue-300">
                     {roads?.exposed_length_km !== null && roads?.exposed_length_km !== undefined
@@ -225,14 +225,14 @@ export const ImpactAssessmentPage: React.FC = () => {
                       : 'Not analyzed'}
                   </div>
                 </div>
-                <div className="rounded border border-[#1d3250] bg-[#0d1829] p-2">
+                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
                   <div className="text-[10px] uppercase text-slate-400">Bridges (Exposed / Damaged)</div>
                   <div className="mt-0.5 font-mono text-sm font-semibold text-cyan-300">
                     {infra?.bridges?.potentially_exposed ?? 'N/A'} /{' '}
                     {infra?.bridges?.field_damaged_or_destroyed ?? 0}
                   </div>
                 </div>
-                <div className="rounded border border-[#1d3250] bg-[#0d1829] p-2">
+                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
                   <div className="text-[10px] uppercase text-slate-400">Population Exposure</div>
                   <div className="mt-0.5 font-mono text-sm font-semibold text-slate-200">
                     {pop?.status === 'completed' && pop.total_exposed !== null
@@ -251,7 +251,7 @@ export const ImpactAssessmentPage: React.FC = () => {
                   aria-label="Filter by asset type"
                   value={assetTypeFilter}
                   onChange={(e) => setAssetTypeFilter(e.target.value)}
-                  className="flex-1 rounded border border-[#1d3250] bg-[#101e34] px-2 py-1.5 text-xs text-slate-100"
+                  className="flex-1 rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-xs text-slate-100"
                 >
                   <option value="">All Asset Types</option>
                   <option value="building">Buildings</option>
@@ -263,7 +263,7 @@ export const ImpactAssessmentPage: React.FC = () => {
                   aria-label="Filter by exposure status"
                   value={exposureFilter}
                   onChange={(e) => setExposureFilter(e.target.value)}
-                  className="flex-1 rounded border border-[#1d3250] bg-[#101e34] px-2 py-1.5 text-xs text-slate-100"
+                  className="flex-1 rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-xs text-slate-100"
                 >
                   <option value="">All Exposure States</option>
                   <option value="potentially_exposed">Potentially Exposed</option>
@@ -289,7 +289,7 @@ export const ImpactAssessmentPage: React.FC = () => {
 
         {/* Map View */}
         <div className="hidden md:block flex-1 relative overflow-hidden">
-          <ResqxMap heightClass="h-full" />
+          <Relief360Map heightClass="h-full" />
         </div>
 
         {(selectedFeature || featureLoading) && (

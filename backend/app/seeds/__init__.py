@@ -1,1 +1,1 @@
-"""Seed utilities for RESQ-X clearly labelled demo datasets."""
+"""Seed utilities for RELIEF360 clearly labelled demo datasets."""

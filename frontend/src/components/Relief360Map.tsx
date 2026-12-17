@@ -15,12 +15,12 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
-import type { BasemapOption } from '../types/resqx';
+import type { BasemapOption } from '../types/relief360';
 import { LayerPanel } from './LayerPanel';
 
 const FALLBACK_BASEMAP: BasemapOption = {
   id: 'carto_dark',
-  label: 'CARTO Dark Matter (Operational)',
+  label: 'Dark basemap',
   kind: 'raster',
   tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'],
   attribution: '© OpenStreetMap contributors © CARTO',
@@ -79,7 +79,7 @@ const DEFAULT_VISIBLE_LAYERS: Record<string, boolean> = {
   vulnerability: false,
 };
 
-interface ResqxMapProps {
+interface Relief360MapProps {
   heightClass?: string;
   showLayerDrawerByDefault?: boolean;
   allowAoiDraw?: boolean;
@@ -93,7 +93,7 @@ interface ResqxMapProps {
   } | null;
 }
 
-export const ResqxMap: React.FC<ResqxMapProps> = ({
+export const Relief360Map: React.FC<Relief360MapProps> = ({
   heightClass = 'h-full',
   showLayerDrawerByDefault = false,
   allowAoiDraw = false,
@@ -120,6 +120,9 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
   const [drawMode, setDrawMode] = useState<'none' | 'polygon' | 'rectangle'>('none');
   const [draftPoints, setDraftPoints] = useState<[number, number][]>([]);
 
+  const pointsRef = useRef(draftPoints);
+  pointsRef.current = draftPoints;
+
   // Before/After comparison state
   const [compareMode, setCompareMode] = useState(false);
   const [splitPct, setSplitPct] = useState(50);
@@ -131,10 +134,19 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
   }, [mapConfig?.default_basemap]);
 
   const selectedBasemap = mapConfig?.basemaps.find((b) => b.id === basemapId) || FALLBACK_BASEMAP;
-  const activeBasemap: BasemapOption = {
-    ...selectedBasemap,
-    tiles: selectedBasemap.tiles.map((url) => applyCartoApiKey(url, import.meta.env.VITE_CARTO_API_KEY)),
-  };
+  const cartoWithoutKey =
+    !import.meta.env.VITE_CARTO_API_KEY?.trim() && !!selectedBasemap.tiles[0]?.includes('cartocdn');
+  const activeBasemap: BasemapOption = cartoWithoutKey
+    ? {
+        ...selectedBasemap,
+        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
+        attribution: 'Tiles © Esri',
+        max_zoom: 16,
+      }
+    : {
+        ...selectedBasemap,
+        tiles: selectedBasemap.tiles.map((url) => applyCartoApiKey(url, import.meta.env.VITE_CARTO_API_KEY)),
+      };
 
   // Initialize MapLibre instance
   useEffect(() => {
@@ -237,8 +249,8 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-    if (map.getLayer('resqx-flood-fill')) {
-      map.setPaintProperty('resqx-flood-fill', 'fill-opacity', compareMode ? floodOpacity : floodOpacity);
+    if (map.getLayer('relief360-flood-fill')) {
+      map.setPaintProperty('relief360-flood-fill', 'fill-opacity', compareMode ? floodOpacity : floodOpacity);
     }
   }, [floodOpacity, compareMode, mapReady]);
 
@@ -249,20 +261,18 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
 
     const handleClick = (e: maplibregl.MapMouseEvent) => {
       const pt: [number, number] = [Number(e.lngLat.lng.toFixed(6)), Number(e.lngLat.lat.toFixed(6))];
-      setDraftPoints((prev) => {
-        if (drawMode === 'rectangle' && prev.length === 1) {
-          const [x1, y1] = prev[0];
-          const [x2, y2] = pt;
-          const poly: Polygon = {
-            type: 'Polygon',
-            coordinates: [[[x1, y1], [x2, y1], [x2, y2], [x1, y2], [x1, y1]]],
-          };
-          onAoiDrawn?.(poly);
-          setDrawMode('none');
-          return [];
-        }
-        return [...prev, pt];
-      });
+      const prev = pointsRef.current;
+      if (drawMode === 'rectangle' && prev.length === 1) {
+        const [x1, y1] = prev[0];
+        const [x2, y2] = pt;
+        pointsRef.current = [];
+        setDraftPoints([]);
+        setDrawMode('none');
+        onAoiDrawn?.({ type: 'Polygon', coordinates: [[[x1, y1], [x2, y1], [x2, y2], [x1, y2], [x1, y1]]] });
+        return;
+      }
+      pointsRef.current = [...prev, pt];
+      setDraftPoints(pointsRef.current);
     };
 
     map.getCanvas().style.cursor = 'crosshair';
@@ -297,13 +307,13 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
     } else {
       map.addSource(srcId, { type: 'geojson', data: fc });
       map.addLayer({
-        id: 'resqx-aoi-draft-fill',
+        id: 'relief360-aoi-draft-fill',
         type: 'fill',
         source: srcId,
         paint: { 'fill-color': '#22d3ee', 'fill-opacity': 0.18 },
       });
       map.addLayer({
-        id: 'resqx-aoi-draft-line',
+        id: 'relief360-aoi-draft-line',
         type: 'line',
         source: srcId,
         paint: { 'line-color': '#22d3ee', 'line-width': 2, 'line-dasharray': [2, 2] },
@@ -323,7 +333,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
       for (const lid of layerIds) {
         const isVisible = visibleLayers[lid];
         const sourceId = `src-${lid}`;
-        const layerLayerIds = [`resqx-${lid}-fill`, `resqx-${lid}-line`, `resqx-${lid}-circle`];
+        const layerLayerIds = [`relief360-${lid}-fill`, `relief360-${lid}-line`, `relief360-${lid}-circle`];
 
         if (!isVisible) {
           layerLayerIds.forEach((mlid) => {
@@ -398,8 +408,8 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
   };
 
   return (
-    <div className={`relative w-full overflow-hidden bg-[#060d18] ${heightClass}`}>
-      <div ref={containerRef} className="h-full w-full" data-testid="resqx-map-canvas" />
+    <div className={`relative w-full overflow-hidden bg-[#02060f] ${heightClass}`}>
+      <div ref={containerRef} className="h-full w-full" data-testid="relief360-map-canvas" />
 
       {/* Before/After Swipe Comparison Overlay */}
       {compareMode && (
@@ -408,16 +418,16 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
             style={{ width: `${splitPct}%` }}
             className="h-full border-r-2 border-cyan-400 bg-slate-950/25 backdrop-grayscale-[0.4] relative"
           >
-            <span className="absolute top-16 left-4 rounded border border-slate-500/60 bg-[#060d18]/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-200">
+            <span className="absolute top-16 left-4 rounded border border-slate-500/60 bg-[#02060f]/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-200">
               Pre-Event Baseline (No Flood Mask)
             </span>
           </div>
           <div className="flex-1 relative">
-            <span className="absolute top-16 right-14 rounded border border-blue-500/60 bg-[#060d18]/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blue-200">
+            <span className="absolute top-16 right-14 rounded border border-blue-500/60 bg-[#02060f]/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blue-200">
               Post-Event Flood Extent
             </span>
           </div>
-          <div className="pointer-events-auto absolute bottom-12 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded border border-[#1d3250] bg-[#0b1526]/95 px-3 py-1.5 text-[11px] shadow-xl">
+          <div className="pointer-events-auto absolute bottom-12 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded border border-[#1c2c5c] bg-[#081126]/95 px-3 py-1.5 text-[11px] shadow-xl">
             <span className="text-slate-300">Swipe Compare:</span>
             <input
               type="range"
@@ -434,7 +444,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
       )}
 
       {mapError && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#060d18]/90 p-6 text-center text-xs text-slate-300">
+        <div className="absolute inset-0 flex items-center justify-center bg-[#02060f]/90 p-6 text-center text-xs text-slate-300">
           <div>
             <div className="font-semibold text-amber-300">Interactive Map Fallback</div>
             <p className="mt-1 text-slate-400">{mapError}</p>
@@ -443,14 +453,14 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
       )}
 
       {/* Top-Left Map Controls */}
-      <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5">
+      <div className="maptools absolute top-3 left-3 z-20 flex flex-col items-start gap-1.5">
         <button
           type="button"
           onClick={() => setLayerDrawerOpen((v) => !v)}
           className={`flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium shadow-md backdrop-blur-sm transition-colors ${
             layerDrawerOpen
               ? 'border-cyan-400/70 bg-cyan-950/80 text-cyan-200'
-              : 'border-[#1d3250] bg-[#0b1526]/90 text-slate-200 hover:border-cyan-500/50'
+              : 'border-[#1c2c5c] bg-[#081126]/90 text-slate-200 hover:border-cyan-500/50'
           }`}
         >
           <Layers className="h-3.5 w-3.5 text-cyan-400" />
@@ -461,7 +471,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
           aria-label="Basemap provider"
           value={basemapId}
           onChange={(e) => setBasemapId(e.target.value)}
-          className="rounded border border-[#1d3250] bg-[#0b1526]/90 px-2 py-1.5 text-xs text-slate-200 shadow-md backdrop-blur-sm focus:border-cyan-400 focus:outline-none"
+          className="rounded border border-[#1c2c5c] bg-[#081126]/90 px-2 py-1.5 text-xs text-slate-200 shadow-md backdrop-blur-sm focus:border-cyan-400 focus:outline-none"
         >
           {(mapConfig?.basemaps || [activeBasemap]).map((b) => (
             <option key={b.id} value={b.id}>
@@ -478,7 +488,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
           className={`flex items-center gap-1 rounded border px-2 py-1.5 text-xs shadow-md backdrop-blur-sm ${
             isGlobe
               ? 'border-cyan-400/70 bg-cyan-950/80 text-cyan-200'
-              : 'border-[#1d3250] bg-[#0b1526]/90 text-slate-300 hover:text-white'
+              : 'border-[#1c2c5c] bg-[#081126]/90 text-slate-300 hover:text-white'
           }`}
         >
           <Globe className="h-3.5 w-3.5" />
@@ -493,7 +503,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
           className={`flex items-center gap-1 rounded border px-2 py-1.5 text-xs shadow-md backdrop-blur-sm ${
             terrainEnabled
               ? 'border-amber-400/60 bg-amber-950/70 text-amber-200'
-              : 'border-[#1d3250] bg-[#0b1526]/90 text-slate-300 hover:text-white'
+              : 'border-[#1c2c5c] bg-[#081126]/90 text-slate-300 hover:text-white'
           }`}
         >
           <Mountain className="h-3.5 w-3.5" />
@@ -503,7 +513,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
         <button
           type="button"
           onClick={handleFlyIndia}
-          className="flex items-center gap-1 rounded border border-[#1d3250] bg-[#0b1526]/90 px-2 py-1.5 text-xs text-slate-300 shadow-md hover:text-white"
+          className="flex items-center gap-1 rounded border border-[#1c2c5c] bg-[#081126]/90 px-2 py-1.5 text-xs text-slate-300 shadow-md hover:text-white"
         >
           <Compass className="h-3.5 w-3.5 text-cyan-400" />
           India
@@ -513,7 +523,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
           <button
             type="button"
             onClick={handleFlyIncident}
-            className="flex items-center gap-1 rounded border border-[#1d3250] bg-[#0b1526]/90 px-2 py-1.5 text-xs text-slate-200 shadow-md hover:border-cyan-500/50"
+            className="flex items-center gap-1 rounded border border-[#1c2c5c] bg-[#081126]/90 px-2 py-1.5 text-xs text-slate-200 shadow-md hover:border-cyan-500/50"
           >
             <LocateFixed className="h-3.5 w-3.5 text-cyan-400" />
             Zoom Incident
@@ -531,7 +541,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
               className={`flex items-center gap-1 rounded border px-2 py-1.5 text-xs shadow-md ${
                 drawMode === 'rectangle'
                   ? 'border-cyan-400 bg-cyan-950/80 text-cyan-200'
-                  : 'border-[#1d3250] bg-[#0b1526]/90 text-slate-200 hover:border-cyan-500/50'
+                  : 'border-[#1c2c5c] bg-[#081126]/90 text-slate-200 hover:border-cyan-500/50'
               }`}
             >
               <Square className="h-3.5 w-3.5 text-cyan-400" />
@@ -546,7 +556,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
               className={`flex items-center gap-1 rounded border px-2 py-1.5 text-xs shadow-md ${
                 drawMode === 'polygon'
                   ? 'border-cyan-400 bg-cyan-950/80 text-cyan-200'
-                  : 'border-[#1d3250] bg-[#0b1526]/90 text-slate-200 hover:border-cyan-500/50'
+                  : 'border-[#1c2c5c] bg-[#081126]/90 text-slate-200 hover:border-cyan-500/50'
               }`}
             >
               <PenTool className="h-3.5 w-3.5 text-cyan-400" />
@@ -563,7 +573,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
             className={`flex items-center gap-1 rounded border px-2 py-1.5 text-xs shadow-md ${
               compareMode
                 ? 'border-cyan-400 bg-cyan-950/80 text-cyan-200'
-                : 'border-[#1d3250] bg-[#0b1526]/90 text-slate-200 hover:border-cyan-500/50'
+                : 'border-[#1c2c5c] bg-[#081126]/90 text-slate-200 hover:border-cyan-500/50'
             }`}
           >
             <SplitSquareHorizontal className="h-3.5 w-3.5 text-cyan-400" />
@@ -574,7 +584,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
 
       {/* AOI Drawing Instructions Bar */}
       {drawMode !== 'none' && (
-        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded border border-cyan-400/60 bg-[#0b1526]/95 px-3 py-1.5 text-xs text-cyan-100 shadow-xl">
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded border border-cyan-400/60 bg-[#081126]/95 px-3 py-1.5 text-xs text-cyan-100 shadow-xl">
           <span>
             {drawMode === 'rectangle'
               ? draftPoints.length === 0
@@ -597,7 +607,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
               setDraftPoints([]);
               setDrawMode('none');
             }}
-            className="flex items-center gap-1 rounded border border-[#1d3250] px-2 py-0.5 text-[11px] text-slate-300"
+            className="flex items-center gap-1 rounded border border-[#1c2c5c] px-2 py-0.5 text-[11px] text-slate-300"
           >
             <X className="h-3 w-3" /> Cancel
           </button>
@@ -606,14 +616,14 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
 
       {/* Terrain unavailable honest notice */}
       {terrainEnabled && !mapConfig?.terrain.enabled && (
-        <div className="absolute top-14 left-3 z-10 max-w-xs rounded border border-amber-500/40 bg-[#0b1526]/95 px-2.5 py-1.5 text-[11px] text-amber-200 shadow-lg">
+        <div className="absolute bottom-20 left-16 z-10 max-w-xs rounded border border-amber-500/40 bg-[#081126]/95 px-2.5 py-1.5 text-[11px] text-amber-200 shadow-lg">
           {mapConfig?.terrain.notice || 'Terrain DEM tile source not configured; showing 2D elevation fallback.'}
         </div>
       )}
 
       {/* Layer Drawer */}
       {layerDrawerOpen && (
-        <div className="absolute top-14 left-3 z-20 w-72 shadow-xl">
+        <div className="absolute top-3 left-32 z-20 w-64 shadow-xl layerbox">
           <LayerPanel
             visibleLayers={visibleLayers}
             layerCounts={layerCounts}
@@ -628,7 +638,7 @@ export const ResqxMap: React.FC<ResqxMapProps> = ({
       )}
 
       {/* Visible Basemap Attribution & Non-Analysis Disclaimer */}
-      <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 rounded border border-[#1d3250] bg-[#060d18]/90 px-2.5 py-1 text-[10px] text-slate-300 shadow">
+      <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 rounded border border-[#1c2c5c] bg-[#02060f]/90 px-2.5 py-1 text-[10px] text-slate-300 shadow">
         <span className="font-medium text-slate-200">Basemap:</span> {activeBasemap.attribution} ·{' '}
         <span className="text-slate-400">{activeBasemap.notice}</span>
       </div>
@@ -660,8 +670,8 @@ function addStyledMapLayer(
   };
 
   if (lid === 'flood' || lid === 'vulnerability') {
-    const fillLayer = `resqx-${lid}-fill`;
-    const lineLayer = `resqx-${lid}-line`;
+    const fillLayer = `relief360-${lid}-fill`;
+    const lineLayer = `relief360-${lid}-line`;
     map.addLayer({
       id: fillLayer,
       type: 'fill',
@@ -670,7 +680,7 @@ function addStyledMapLayer(
         'fill-color':
           lid === 'flood'
             ? ['match', ['get', 'severity_class'], 'critical', '#1d4ed8', 'moderate', '#3b82f6', '#2563eb']
-            : '#eab308',
+            : '#a78bfa',
         'fill-opacity': lid === 'flood' ? floodOpacity : 0.28,
       },
     });
@@ -679,7 +689,7 @@ function addStyledMapLayer(
       type: 'line',
       source: sourceId,
       paint: {
-        'line-color': lid === 'flood' ? '#60a5fa' : '#facc15',
+        'line-color': lid === 'flood' ? '#60a5fa' : '#a78bfa',
         'line-width': 1.5,
       },
     });
@@ -688,9 +698,9 @@ function addStyledMapLayer(
   }
 
   if (lid === 'roads' || lid === 'blocked_roads' || lid === 'rescue_routes' || lid === 'alternate_routes') {
-    const lineLayer = `resqx-${lid}-line`;
+    const lineLayer = `relief360-${lid}-line`;
     const colorMap: Record<string, unknown> = {
-      roads: ['case', ['get', 'flood_exposed'], '#f59e0b', '#64748b'],
+      roads: ['case', ['get', 'flood_exposed'], '#a78bfa', '#64748b'],
       blocked_roads: '#ef4444',
       rescue_routes: '#38bdf8',
       alternate_routes: '#a855f7',
@@ -709,10 +719,10 @@ function addStyledMapLayer(
     return;
   }
 
-  const circleLayer = `resqx-${lid}-circle`;
+  const circleLayer = `relief360-${lid}-circle`;
   const circleColors: Record<string, string> = {
     buildings: '#94a3b8',
-    affected_buildings: '#f59e0b',
+    affected_buildings: '#a78bfa',
     bridges: '#22d3ee',
     settlements: '#f8fafc',
     isolated_settlements: '#ef4444',
@@ -728,7 +738,7 @@ function addStyledMapLayer(
       'circle-radius': lid === 'isolated_settlements' || lid === 'hospitals' ? 7 : 5.5,
       'circle-color': circleColors[lid] || '#38bdf8',
       'circle-stroke-width': 1.5,
-      'circle-stroke-color': '#060d18',
+      'circle-stroke-color': '#02060f',
     },
   });
   bindClick(circleLayer);

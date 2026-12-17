@@ -3,7 +3,7 @@ import { Bell, Flag, Navigation, RefreshCw, Route as RouteIcon, ShieldCheck, Use
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
 import { FeatureDetailPanel } from '../components/FeatureDetailPanel';
-import { ResqxMap } from '../components/ResqxMap';
+import { Relief360Map } from '../components/Relief360Map';
 import { EmptyOrUnavailableState, ProvenanceBadge } from '../components/StatusBadges';
 
 export const RescueOperationsPage: React.FC = () => {
@@ -59,7 +59,7 @@ export const RescueOperationsPage: React.FC = () => {
       setTeams(tms);
       setFieldReports(frs);
       setNotifications(ntfs);
-      if (stls.length >= 2 && !originId) {
+      if (stls.length >= 2 && !stls.some((s) => s.id === originId)) {
         setOriginId(stls[0].id);
         setDestId(stls[1].id);
       }
@@ -124,7 +124,7 @@ export const RescueOperationsPage: React.FC = () => {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d3250] bg-[#0b1526] px-4 py-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1c2c5c] bg-[#081126] px-4 py-2 text-xs">
         <div className="flex items-center gap-2">
           <RouteIcon className="h-4 w-4 text-cyan-400" />
           <h1 className="text-sm font-semibold text-white">Rescue Operations</h1>
@@ -146,7 +146,7 @@ export const RescueOperationsPage: React.FC = () => {
               className={`rounded border px-2.5 py-1 text-[11px] font-medium capitalize ${
                 tab === t
                   ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
-                  : 'border-[#1d3250] bg-[#101e34] text-slate-300 hover:text-white'
+                  : 'border-[#1c2c5c] bg-[#0e1a38] text-slate-300 hover:text-white'
               }`}
             >
               {t === 'field' ? 'Field Team & Reports' : t}
@@ -156,7 +156,7 @@ export const RescueOperationsPage: React.FC = () => {
             type="button"
             onClick={handleRecomputeGraph}
             disabled={!activeIncident}
-            className="flex items-center gap-1 rounded border border-[#1d3250] bg-[#101e34] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-500/50"
+            className="flex items-center gap-1 rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-500/50"
           >
             <RefreshCw className="h-3.5 w-3.5 text-cyan-400" />
             Recompute Graph
@@ -166,7 +166,7 @@ export const RescueOperationsPage: React.FC = () => {
 
       <div className="flex flex-1 overflow-hidden">
         {/* Left Operations Panel (Mobile-First Responsive Width) */}
-        <div className="w-full md:w-[500px] shrink-0 overflow-y-auto border-r border-[#1d3250] bg-[#091220] p-3 text-xs space-y-3">
+        <div className="w-full md:w-[500px] shrink-0 overflow-y-auto border-r border-[#1c2c5c] bg-[#050b1a] p-3 text-xs space-y-3">
           {notice && (
             <div className="rounded border border-cyan-500/40 bg-cyan-950/30 p-2 text-[11px] text-cyan-100">
               {notice}
@@ -196,20 +196,20 @@ export const RescueOperationsPage: React.FC = () => {
             <>
               {/* Connectivity KPI Bar */}
               <div className="grid grid-cols-3 gap-2">
-                <div className="rounded border border-[#1d3250] bg-[#0d1829] p-2">
+                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
                   <div className="text-[10px] text-slate-400 uppercase">Isolated</div>
                   <div className="font-mono text-sm font-semibold text-red-400">
                     {connectivity?.isolated_settlements ?? 'Not analyzed'} /{' '}
                     {connectivity?.total_settlements ?? settlements.length}
                   </div>
                 </div>
-                <div className="rounded border border-[#1d3250] bg-[#0d1829] p-2">
+                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
                   <div className="text-[10px] text-slate-400 uppercase">Active Missions</div>
                   <div className="font-mono text-sm font-semibold text-cyan-300">
                     {missions.length}
                   </div>
                 </div>
-                <div className="rounded border border-[#1d3250] bg-[#0d1829] p-2">
+                <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2">
                   <div className="text-[10px] text-slate-400 uppercase">Rescue Teams</div>
                   <div className="font-mono text-sm font-semibold text-emerald-300">
                     {teams.length}
@@ -219,7 +219,7 @@ export const RescueOperationsPage: React.FC = () => {
 
               {tab === 'routes' && (
                 <div className="space-y-3">
-                  <div className="rounded border border-[#1d3250] bg-[#0d1829] p-2.5 space-y-2">
+                  <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2.5 space-y-2">
                     <div className="flex items-center gap-1.5 font-semibold text-slate-200">
                       <Navigation className="h-3.5 w-3.5 text-cyan-400" />
                       Compute Primary &amp; Alternate Route
@@ -229,7 +229,7 @@ export const RescueOperationsPage: React.FC = () => {
                         aria-label="Origin settlement"
                         value={originId}
                         onChange={(e) => setOriginId(e.target.value)}
-                        className="rounded border border-[#1d3250] bg-[#101e34] px-2 py-1.5 text-xs text-slate-100"
+                        className="rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-xs text-slate-100"
                       >
                         {settlements.map((s) => (
                           <option key={s.id} value={s.id}>
@@ -241,7 +241,7 @@ export const RescueOperationsPage: React.FC = () => {
                         aria-label="Destination settlement"
                         value={destId}
                         onChange={(e) => setDestId(e.target.value)}
-                        className="rounded border border-[#1d3250] bg-[#101e34] px-2 py-1.5 text-xs text-slate-100"
+                        className="rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-xs text-slate-100"
                       >
                         {settlements.map((s) => (
                           <option key={s.id} value={s.id}>
@@ -266,7 +266,7 @@ export const RescueOperationsPage: React.FC = () => {
                     {routes.map((r) => (
                       <div
                         key={r.id}
-                        className="rounded border border-[#1d3250] bg-[#0b1526] p-2.5 space-y-1"
+                        className="rounded border border-[#1c2c5c] bg-[#081126] p-2.5 space-y-1"
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-medium text-slate-100">
@@ -301,7 +301,7 @@ export const RescueOperationsPage: React.FC = () => {
                     {missions.map((m) => (
                       <div
                         key={m.id}
-                        className="rounded border border-[#1d3250] bg-[#0b1526] p-2 flex items-center justify-between gap-2"
+                        className="rounded border border-[#1c2c5c] bg-[#081126] p-2 flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
                           <div className="truncate font-medium text-slate-100">{m.title}</div>
@@ -332,7 +332,7 @@ export const RescueOperationsPage: React.FC = () => {
                   {priorities.map((p) => (
                     <div
                       key={p.id || p.settlement_id}
-                      className="rounded border border-[#1d3250] bg-[#0b1526] p-2.5 space-y-1.5"
+                      className="rounded border border-[#1c2c5c] bg-[#081126] p-2.5 space-y-1.5"
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-white">
@@ -344,7 +344,7 @@ export const RescueOperationsPage: React.FC = () => {
                       </div>
                       <div className="grid grid-cols-2 gap-1 text-[10px] text-slate-300">
                         {Object.entries(p.factor_breakdown || {}).map(([k, v]) => (
-                          <div key={k} className="flex justify-between rounded bg-[#101e34] px-2 py-1">
+                          <div key={k} className="flex justify-between rounded bg-[#0e1a38] px-2 py-1">
                             <span>{k.replace(/_/g, ' ')}</span>
                             <span className="font-mono text-cyan-300">+{String(v)}</span>
                           </div>
@@ -369,7 +369,7 @@ export const RescueOperationsPage: React.FC = () => {
                     {resources.map((res) => (
                       <div
                         key={res.id}
-                        className="rounded border border-[#1d3250] bg-[#0b1526] p-2.5 flex items-center justify-between"
+                        className="rounded border border-[#1c2c5c] bg-[#081126] p-2.5 flex items-center justify-between"
                       >
                         <div>
                           <div className="font-medium text-slate-100">{res.resource_type}</div>
@@ -388,12 +388,12 @@ export const RescueOperationsPage: React.FC = () => {
                   </div>
 
                   {(recommendations?.recommendations?.length ?? 0) > 0 && (
-                    <div className="rounded border border-[#1d3250] bg-[#0d1829] p-2.5 space-y-1.5">
+                    <div className="rounded border border-[#1c2c5c] bg-[#0a1530] p-2.5 space-y-1.5">
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                         Suggested Allocation Plan
                       </div>
                       {recommendations!.recommendations.map((rec: Record<string, any>) => (
-                        <div key={rec.settlement_id} className="border-b border-[#1d3250]/60 pb-1 last:border-0">
+                        <div key={rec.settlement_id} className="border-b border-[#1c2c5c]/60 pb-1 last:border-0">
                           <div className="font-medium text-slate-200">
                             #{rec.priority_rank} {rec.settlement_name}
                           </div>
@@ -411,7 +411,7 @@ export const RescueOperationsPage: React.FC = () => {
                 <div className="space-y-3">
                   <form
                     onSubmit={handleFieldReportSubmit}
-                    className="rounded border border-[#1d3250] bg-[#0d1829] p-3 space-y-2.5"
+                    className="rounded border border-[#1c2c5c] bg-[#0a1530] p-3 space-y-2.5"
                   >
                     <div className="flex items-center gap-1.5 font-semibold text-white">
                       <Flag className="h-3.5 w-3.5 text-amber-400" />
@@ -423,14 +423,14 @@ export const RescueOperationsPage: React.FC = () => {
                       value={reporterName}
                       onChange={(e) => setReporterName(e.target.value)}
                       placeholder="Reporter / Team Callsign (e.g. NDRF Unit 2)"
-                      className="w-full rounded border border-[#1d3250] bg-[#101e34] px-2.5 py-1.5 text-slate-100"
+                      className="w-full rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1.5 text-slate-100"
                     />
 
                     <div className="grid grid-cols-2 gap-2">
                       <select
                         value={reportType}
                         onChange={(e) => setReportType(e.target.value)}
-                        className="rounded border border-[#1d3250] bg-[#101e34] px-2 py-1.5 text-slate-100"
+                        className="rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-slate-100"
                       >
                         <option value="bridge_blocked">Bridge Blocked/Destroyed</option>
                         <option value="road_blocked">Road Blocked</option>
@@ -440,7 +440,7 @@ export const RescueOperationsPage: React.FC = () => {
                       <select
                         value={opStatus}
                         onChange={(e) => setOpStatus(e.target.value)}
-                        className="rounded border border-[#1d3250] bg-[#101e34] px-2 py-1.5 text-slate-100"
+                        className="rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-slate-100"
                       >
                         <option value="blocked">Status: Blocked</option>
                         <option value="destroyed">Status: Destroyed</option>
@@ -452,7 +452,7 @@ export const RescueOperationsPage: React.FC = () => {
                       <select
                         value={targetType}
                         onChange={(e) => setTargetType(e.target.value)}
-                        className="rounded border border-[#1d3250] bg-[#101e34] px-2 py-1.5 text-slate-100"
+                        className="rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1.5 text-slate-100"
                       >
                         <option value="bridge">Target: Bridge</option>
                         <option value="road">Target: Road Segment</option>
@@ -462,7 +462,7 @@ export const RescueOperationsPage: React.FC = () => {
                         value={targetId}
                         onChange={(e) => setTargetId(e.target.value)}
                         placeholder="Target feature ID (optional)"
-                        className="rounded border border-[#1d3250] bg-[#101e34] px-2.5 py-1.5 text-slate-100 font-mono"
+                        className="rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1.5 text-slate-100 font-mono"
                       />
                     </div>
 
@@ -472,7 +472,7 @@ export const RescueOperationsPage: React.FC = () => {
                       value={reportSummary}
                       onChange={(e) => setReportSummary(e.target.value)}
                       placeholder="Observed field condition..."
-                      className="w-full rounded border border-[#1d3250] bg-[#101e34] px-2.5 py-1.5 text-slate-100"
+                      className="w-full rounded border border-[#1c2c5c] bg-[#0e1a38] px-2.5 py-1.5 text-slate-100"
                     />
 
                     <button
@@ -489,7 +489,7 @@ export const RescueOperationsPage: React.FC = () => {
                       Confirmed Field Reports ({fieldReports.length})
                     </div>
                     {fieldReports.map((fr) => (
-                      <div key={fr.id} className="rounded border border-[#1d3250] bg-[#0b1526] p-2 space-y-1">
+                      <div key={fr.id} className="rounded border border-[#1c2c5c] bg-[#081126] p-2 space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="font-medium text-slate-100">{fr.reporter_name}</span>
                           <ProvenanceBadge isDemo={fr.is_demo} dataRole={fr.data_role} />
@@ -506,7 +506,7 @@ export const RescueOperationsPage: React.FC = () => {
 
         {/* Map */}
         <div className="hidden md:block flex-1 relative overflow-hidden">
-          <ResqxMap heightClass="h-full" />
+          <Relief360Map heightClass="h-full" />
         </div>
 
         {(selectedFeature || featureLoading) && (

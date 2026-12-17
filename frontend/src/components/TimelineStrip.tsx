@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, Clock, Cpu, Flag, Radio, Satellite } from 'lucide-react';
 import { apiClient } from '../api/client';
-import type { TimelineEvent } from '../types/resqx';
+import type { TimelineEvent } from '../types/relief360';
 import { ProvenanceBadge } from './StatusBadges';
 
 interface TimelineStripProps {
@@ -52,12 +52,12 @@ export const TimelineStrip: React.FC<TimelineStripProps> = ({ incidentId }) => {
   };
 
   return (
-    <div className="shrink-0 border-t border-[#1d3250] bg-[#091220] text-xs">
+    <div className="shrink-0 border-t border-[#1c2c5c] bg-[#050b1a] text-xs">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#0e1b30]"
+        className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#0c1836]"
       >
         <div className="flex items-center gap-2">
           <Clock className="h-3.5 w-3.5 text-cyan-400" />
@@ -76,7 +76,7 @@ export const TimelineStrip: React.FC<TimelineStripProps> = ({ incidentId }) => {
       </button>
 
       {expanded && (
-        <div className="max-h-40 overflow-y-auto border-t border-[#1d3250] px-3 py-2">
+        <div className="max-h-40 overflow-y-auto border-t border-[#1c2c5c] px-3 py-2">
           {events.length === 0 ? (
             <div className="text-[11px] text-slate-400">
               No satellite scenes, processing jobs, or field events recorded for this incident yet.
@@ -86,7 +86,7 @@ export const TimelineStrip: React.FC<TimelineStripProps> = ({ incidentId }) => {
               {events.map((ev) => (
                 <div
                   key={ev.id}
-                  className="w-64 shrink-0 rounded border border-[#1d3250] bg-[#0d1829] p-2 space-y-1"
+                  className="w-64 shrink-0 rounded border border-[#1c2c5c] bg-[#0a1530] p-2 space-y-1"
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="flex items-center gap-1.5 font-medium text-slate-200 truncate">

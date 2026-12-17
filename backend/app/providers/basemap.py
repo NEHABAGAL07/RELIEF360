@@ -41,7 +41,7 @@ BASEMAP_CATALOG: Dict[str, BasemapOption] = {
         attribution="Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
         max_zoom=18,
         is_satellite=True,
-        notice="Reference satellite basemap only. Flood extent comes strictly from RESQ-X Sentinel-1/2 analysis.",
+        notice="Reference satellite basemap only. Flood extent comes strictly from RELIEF360 Sentinel-1/2 analysis.",
     ),
     "osm_standard": BasemapOption(
         id="osm_standard",
@@ -73,7 +73,7 @@ def get_map_config() -> dict:
                 attribution=settings.basemap_attribution or "Configured Basemap Provider",
                 max_zoom=18,
                 is_satellite=False,
-                notice="Served via RESQ-X backend proxy.",
+                notice="Served via RELIEF360 backend proxy.",
             )
             options.insert(0, custom)
         else:

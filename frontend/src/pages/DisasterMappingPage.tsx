@@ -4,10 +4,10 @@ import { Calendar, MapPin, PlusCircle, Satellite } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
 import { FeatureDetailPanel } from '../components/FeatureDetailPanel';
-import { ResqxMap } from '../components/ResqxMap';
+import { Relief360Map } from '../components/Relief360Map';
 import { ProvenanceBadge } from '../components/StatusBadges';
 import { TimelineStrip } from '../components/TimelineStrip';
-import type { AoiRecord } from '../types/resqx';
+import type { AoiRecord } from '../types/relief360';
 
 const INDIA_REGIONS: { label: string; center: [number, number]; zoom: number }[] = [
   { label: 'India Overview', center: [78.9629, 22.5937], zoom: 4.3 },
@@ -66,7 +66,7 @@ export const DisasterMappingPage: React.FC = () => {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
       {/* Top Workspace Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d3250] bg-[#0b1526] px-3 py-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1c2c5c] bg-[#081126] px-3 py-2 text-xs">
         <div className="flex items-center gap-2">
           <Satellite className="h-4 w-4 text-cyan-400" />
           <h1 className="text-sm font-semibold text-white">Disaster Mapping</h1>
@@ -81,7 +81,7 @@ export const DisasterMappingPage: React.FC = () => {
 
         {/* Date Window & India-First Region Presets */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded border border-[#1d3250] bg-[#101e34] px-2 py-1">
+          <div className="flex items-center gap-1 rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1">
             <Calendar className="h-3.5 w-3.5 text-slate-400" />
             <label htmlFor="pre-date" className="text-[10px] text-slate-400">
               Pre:
@@ -115,7 +115,7 @@ export const DisasterMappingPage: React.FC = () => {
                   setFlyTarget({ center: reg.center, zoom: reg.zoom, key: Date.now() });
                 }
               }}
-              className="rounded border border-[#1d3250] bg-[#101e34] px-2 py-1 text-[11px] text-slate-100"
+              className="rounded border border-[#1c2c5c] bg-[#0e1a38] px-2 py-1 text-[11px] text-slate-100"
             >
               {INDIA_REGIONS.map((r) => (
                 <option key={r.label} value={r.label}>
@@ -129,8 +129,8 @@ export const DisasterMappingPage: React.FC = () => {
 
       {/* Main Split: Left AOI/Imagery Panel + Center Map + Right Feature Detail */}
       <div className="flex flex-1 overflow-hidden">
-        <aside className="hidden lg:flex w-72 shrink-0 flex-col border-r border-[#1d3250] bg-[#091220] p-3 text-xs space-y-3 overflow-y-auto">
-          <div className="rounded border border-[#1d3250] bg-[#101e34] p-2.5 space-y-1.5">
+        <aside className="hidden lg:flex w-72 shrink-0 flex-col border-r border-[#1c2c5c] bg-[#050b1a] p-3 text-xs space-y-3 overflow-y-auto">
+          <div className="rounded border border-[#1c2c5c] bg-[#0e1a38] p-2.5 space-y-1.5">
             <div className="flex items-center justify-between font-semibold text-slate-200">
               <span className="flex items-center gap-1.5">
                 <PlusCircle className="h-3.5 w-3.5 text-cyan-400" />
@@ -153,7 +153,7 @@ export const DisasterMappingPage: React.FC = () => {
                 aois.map((a) => (
                   <div
                     key={a.id}
-                    className="flex items-center justify-between rounded border border-[#1d3250] bg-[#0b1526] px-2 py-1.5"
+                    className="flex items-center justify-between rounded border border-[#1c2c5c] bg-[#081126] px-2 py-1.5"
                   >
                     <span className="truncate text-slate-200">{a.name}</span>
                     <span className="ml-2 shrink-0 font-mono text-[10px] text-cyan-300">
@@ -165,20 +165,20 @@ export const DisasterMappingPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded border border-[#1d3250] bg-[#0b1526] p-2.5 space-y-1.5">
+          <div className="rounded border border-[#1c2c5c] bg-[#081126] p-2.5 space-y-1.5">
             <div className="font-semibold text-slate-200">Sentinel-1 / Sentinel-2 Pipeline</div>
             <div className="text-[11px] text-slate-400">
               Selected Window: <span className="font-mono text-slate-200">{preDate}</span> →{' '}
               <span className="font-mono text-slate-200">{postDate}</span>
             </div>
             <div className="text-[11px] text-amber-300/90">
-              Live CDSE scene discovery &amp; AI flood inference run in Phase 8 (configure <code className="text-amber-200">CDSE_CLIENT_ID</code> / <code className="text-amber-200">CDSE_CLIENT_SECRET</code>).
+              Satellite scene search is not connected yet. It arrives with the backend work.
             </div>
           </div>
         </aside>
 
         <div className="relative flex-1 overflow-hidden">
-          <ResqxMap
+          <Relief360Map
             heightClass="h-full"
             showLayerDrawerByDefault
             allowAoiDraw

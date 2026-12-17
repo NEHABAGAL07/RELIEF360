@@ -1,2 +1,2 @@
-"""RESQ-X Disaster Intelligence & Geospatial Response Backend."""
+"""RELIEF360 Disaster Intelligence & Geospatial Response Backend."""
 

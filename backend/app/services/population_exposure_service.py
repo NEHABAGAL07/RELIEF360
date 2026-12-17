@@ -38,7 +38,7 @@ def compute_population_exposure(
             dataset_name=None,
             dataset_license=None,
             methodology=reason,
-            uncertainty_notes="RESQ-X never infers headcount from building footprints.",
+            uncertainty_notes="RELIEF360 never infers headcount from building footprints.",
             source_data="Unavailable",
             pipeline_version="pop-exp-v0.1",
             processing_timestamp=now,

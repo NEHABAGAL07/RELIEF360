@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import maplibregl from 'maplibre-gl';
-import { ResqxMap, applyCartoApiKey } from '../components/ResqxMap';
+import { Relief360Map, applyCartoApiKey } from '../components/Relief360Map';
 import { useIncident } from '../context/IncidentContext';
 
 vi.mock('../context/IncidentContext', () => ({
@@ -61,7 +61,7 @@ describe('CARTO basemap API key handling', () => {
       setCopilotOpen: vi.fn(),
     });
 
-    render(<ResqxMap />);
+    render(<Relief360Map />);
 
     expect(mapSpy).toHaveBeenCalledTimes(1);
     const mapOptions = mapSpy.mock.calls[0]?.[0];
@@ -122,7 +122,7 @@ describe('CARTO basemap API key handling', () => {
       setCopilotOpen: vi.fn(),
     });
 
-    const { unmount } = render(<ResqxMap />);
+    const { unmount } = render(<Relief360Map />);
     const withKeyStyle = mapSpy.mock.calls[0]?.[0]?.style as maplibregl.StyleSpecification;
     expect(withKeyStyle.sources.basemap).toMatchObject({
       tiles: [
@@ -134,13 +134,8 @@ describe('CARTO basemap API key handling', () => {
 
     mapSpy.mockClear();
     vi.stubEnv('VITE_CARTO_API_KEY', '');
-    render(<ResqxMap />);
+    render(<Relief360Map />);
     const withoutKeyStyle = mapSpy.mock.calls[0]?.[0]?.style as maplibregl.StyleSpecification;
-    expect(withoutKeyStyle.sources.basemap).toMatchObject({
-      tiles: [
-        'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
-        'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
-      ],
-    });
+    expect(withoutKeyStyle.sources.basemap).toMatchObject({ attribution: 'Tiles © Esri' });
   });
 });

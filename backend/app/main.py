@@ -3,12 +3,12 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health, impact, incidents, map_config, operations, satellite
+from app.api import explore, health, impact, incidents, map_config, operations, satellite
 from app.core.config import get_settings
 from app.core.database import SessionLocal, check_database_status
 from app.seeds.demo_seed import seed_demo_incident
 
-logger = logging.getLogger("resqx")
+logger = logging.getLogger("relief360")
 
 
 @asynccontextmanager
@@ -28,7 +28,7 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
-        title="RESQ-X Disaster Intelligence API",
+        title="RELIEF360 Disaster Intelligence API",
         version="0.1.0",
         description="India-first disaster intelligence, geospatial analysis, and rescue coordination API.",
         lifespan=lifespan,
@@ -48,6 +48,7 @@ def create_app() -> FastAPI:
     app.include_router(impact.router)
     app.include_router(operations.router)
     app.include_router(satellite.router)
+    app.include_router(explore.router)
 
     return app
 

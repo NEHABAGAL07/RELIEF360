@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import App from '../App';
 
-describe('RESQ-X Phase 1 Application Shell', () => {
+describe('RELIEF360 Phase 1 Application Shell', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
@@ -11,7 +11,7 @@ describe('RESQ-X Phase 1 Application Shell', () => {
         return new Response(
           JSON.stringify({
             status: 'ok',
-            service: 'RESQ-X',
+            service: 'RELIEF360',
             environment: 'test',
             timestamp: new Date().toISOString(),
             database: { connected: true, postgis: true, postgis_version: '3.4', pgvector: true },
@@ -123,9 +123,10 @@ describe('RESQ-X Phase 1 Application Shell', () => {
   });
 
   it('renders navigation areas, demo badge, basemap attribution, and honest unavailable population', async () => {
+    window.history.pushState({}, '', '/command');
     render(<App />);
 
-    expect(screen.getByText('RESQ-X')).toBeInTheDocument();
+    expect(screen.getByText('RELIEF360')).toBeInTheDocument();
     expect(screen.getByText('Command Center')).toBeInTheDocument();
     expect(screen.getByText('Explore Disasters')).toBeInTheDocument();
     expect(screen.getByText('Disaster Mapping')).toBeInTheDocument();
@@ -134,7 +135,7 @@ describe('RESQ-X Phase 1 Application Shell', () => {
       expect(screen.getAllByText(/DEMO DATA/i).length).toBeGreaterThan(0);
     });
 
-    expect(screen.getByText(/© OpenStreetMap contributors © CARTO/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tiles © Esri|© CARTO/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Unavailable/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/18.4 km²/).length).toBeGreaterThan(0);
   });

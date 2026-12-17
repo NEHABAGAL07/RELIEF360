@@ -114,5 +114,5 @@ def export_impact_csv(incident_id: str, db: Session = Depends(get_db)):
     return Response(
         content=buf.getvalue(),
         media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="resqx_impact_{incident_id}.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="relief360_impact_{incident_id}.csv"'},
     )

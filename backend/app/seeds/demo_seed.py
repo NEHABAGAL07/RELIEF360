@@ -76,7 +76,7 @@ def seed_demo_incident(db: Session) -> bool:
         affected_area_geom=from_shape(MultiPolygon([aoi_poly]), srid=4326),
         description=(
             "DEMO SCENARIO: Geographically consistent synthetic flood dataset along the Brahmaputra "
-            "south bank floodplain (Mayong–Pobitora–Jagiroad) for end-to-end verification of RESQ-X "
+            "south bank floodplain (Mayong–Pobitora–Jagiroad) for end-to-end verification of RELIEF360 "
             "mapping, exposure intersection, road-graph connectivity, and rescue coordination."
         ),
         severity="high",
@@ -94,7 +94,7 @@ def seed_demo_incident(db: Session) -> bool:
         confidence=0.84,
         limitations="DEMO DATA ONLY: Not derived from live satellite downloads or live field sensors.",
         provenance={
-            "dataset": "RESQ-X India Demo Seed v1",
+            "dataset": "RELIEF360 India Demo Seed v1",
             "is_demo": True,
             "attribution": "Synthetic geometry anchored to Assam OSM geography (ODbL reference)",
         },
@@ -109,7 +109,7 @@ def seed_demo_incident(db: Session) -> bool:
         IncidentSource(
             id="src_demo_assam_1",
             incident_id=DEMO_INCIDENT_ID,
-            source_organization="RESQ-X Synthetic Demo Generator",
+            source_organization="RELIEF360 Synthetic Demo Generator",
             external_ref="DEMO-ASSAM-2024",
             source_url=None,
             source_publication_date=now,
@@ -334,7 +334,7 @@ def seed_demo_incident(db: Session) -> bool:
             total_exposed=None,
             dataset_name=None,
             methodology="Not computed: no permitted gridded population raster (WorldPop/GPW) configured.",
-            uncertainty_notes="RESQ-X never estimates population by multiplying building count by a constant.",
+            uncertainty_notes="RELIEF360 never estimates population by multiplying building count by a constant.",
             source_data="Unavailable",
             pipeline_version="pop-exp-v0.1",
             processing_timestamp=now,

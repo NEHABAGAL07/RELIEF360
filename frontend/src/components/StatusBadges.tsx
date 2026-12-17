@@ -57,7 +57,7 @@ export const HazardBadge: React.FC<{ hazard: string }> = ({ hazard }) => {
     cyclone: 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300',
     landslide: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
     earthquake: 'border-red-500/40 bg-red-500/15 text-red-300',
-    wildfire: 'border-orange-500/40 bg-orange-500/15 text-orange-300',
+    wildfire: 'border-violet-500/40 bg-violet-500/15 text-violet-300',
   };
   return (
     <span
@@ -80,7 +80,7 @@ export const EmptyOrUnavailableState: React.FC<{
       ? 'border-red-500/40 bg-red-950/30 text-red-200'
       : tone === 'warning'
       ? 'border-amber-500/40 bg-amber-950/25 text-amber-100'
-      : 'border-[#1d3250] bg-[#0b1526] text-slate-200';
+      : 'border-[#1c2c5c] bg-[#081126] text-slate-200';
   return (
     <div className={`rounded border p-3 text-xs ${border}`} role="status">
       <div className="font-semibold">{title}</div>

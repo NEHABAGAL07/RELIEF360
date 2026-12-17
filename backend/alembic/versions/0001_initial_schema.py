@@ -1,4 +1,4 @@
-"""Initial RESQ-X PostGIS schema
+"""Initial RELIEF360 PostGIS schema
 
 Revision ID: 0001_initial_schema
 Revises:

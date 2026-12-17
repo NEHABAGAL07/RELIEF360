@@ -7,7 +7,7 @@ import type {
   Incident,
   IncidentSummaryStats,
   MapConfig,
-} from '../types/resqx';
+} from '../types/relief360';
 
 interface IncidentContextValue {
   health: HealthResponse | null;
@@ -81,7 +81,7 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setSummary(null);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reach RESQ-X backend API.');
+      setError(err instanceof Error ? err.message : 'Unable to reach RELIEF360 backend API.');
     } finally {
       setLoading(false);
     }

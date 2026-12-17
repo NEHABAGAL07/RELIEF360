@@ -7,14 +7,19 @@ import { DisasterMappingPage } from './pages/DisasterMappingPage';
 import { ImpactAssessmentPage } from './pages/ImpactAssessmentPage';
 import { RescueOperationsPage } from './pages/RescueOperationsPage';
 import { AreaStatusPage } from './pages/AreaStatusPage';
+import { ExplorePage } from './pages/ExplorePage';
+import { LandingPage } from './pages/LandingPage';
+import { Curtain } from './motion/Curtain';
 
 export const App: React.FC = () => {
   return (
     <IncidentProvider>
       <BrowserRouter>
+        <Curtain />
         <Routes>
+          <Route path="/" element={<LandingPage />} />
           <Route element={<AppShell />}>
-            <Route path="/" element={<CommandCenterPage />} />
+            <Route path="/command" element={<CommandCenterPage />} />
             <Route path="/mapping" element={<DisasterMappingPage />} />
             <Route path="/impact" element={<ImpactAssessmentPage />} />
             <Route path="/rescue" element={<RescueOperationsPage />} />
@@ -22,7 +27,7 @@ export const App: React.FC = () => {
               path="/copilot"
               element={
                 <AreaStatusPage
-                  title="RESQ Copilot"
+                  title="RELIEF360 Copilot"
                   phaseLabel="Phase 9"
                   description="Disaster-specialized LLM assistant with RAG over curated Indian disaster guidelines and strict tool-first database/GIS queries."
                 />
@@ -58,16 +63,7 @@ export const App: React.FC = () => {
                 />
               }
             />
-            <Route
-              path="/explore"
-              element={
-                <AreaStatusPage
-                  title="Explore Disasters"
-                  phaseLabel="Phase 7"
-                  description="Historical disaster archive and place-name search with geocoding autocomplete, date/hazard filters, map search, and saved incidents."
-                />
-              }
-            />
+            <Route path="/explore" element={<ExplorePage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

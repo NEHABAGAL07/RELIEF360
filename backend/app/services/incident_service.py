@@ -413,7 +413,7 @@ def get_layer_geojson(
         env = ST_MakeEnvelope(minx, miny, maxx, maxy, 4326)
 
     features: List[Dict[str, Any]] = []
-    source_attr = "RESQ-X"
+    source_attr = "RELIEF360"
     data_role = "demo" if inc.is_demo else "official_reported"
     status = "available"
 
@@ -768,7 +768,7 @@ def get_feature_detail(
                 "capacity": obj.capacity,
             },
             geometry=geom_to_geojson(obj.current_geom),
-            source_data="RESQ-X Operations",
+            source_data="RELIEF360 Operations",
             data_role="demo" if obj.is_demo else "field_confirmed",
             is_demo=obj.is_demo,
             timestamp=obj.updated_at,
@@ -793,7 +793,7 @@ def get_feature_detail(
                 "graph_version": obj.graph_version,
             },
             geometry=geom_to_geojson(obj.geom),
-            source_data="RESQ-X Routing Engine",
+            source_data="RELIEF360 Routing Engine",
             data_role="demo" if obj.is_demo else "model_estimate",
             is_demo=obj.is_demo,
             timestamp=obj.created_at,

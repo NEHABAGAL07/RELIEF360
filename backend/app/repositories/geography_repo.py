@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from typing import Any, List, Optional
+import uuid
 
 from sqlalchemy import asc, select
 from sqlalchemy.orm import Session
 
 from app.models.geography import AdminRegion
-from app.models.incident import new_id
 from app.repositories.base import BaseRepository
 from app.services.spatial_queries import contains_point, intersects_envelope
 
@@ -21,80 +21,70 @@ class GeographyRepository(BaseRepository[AdminRegion]):
     def __init__(self, db: Session) -> None:
         super().__init__(db)
 
-    def get_by_iso_or_lgd(self, iso_code: Optional[str] = None, lgd_code: Optional[str] = None) -> Optional[AdminRegion]:
-        if lgd_code:
-            row = self.db.execute(
-                select(AdminRegion).where(AdminRegion.lgd_code == lgd_code)
-            ).scalars().first()
-            if row:
-                return row
-        if iso_code:
-            return self.db.execute(
-                select(AdminRegion).where(AdminRegion.iso_code == iso_code)
-            ).scalars().first()
-        return None
+    def get_by_lgd_code(self, lgd_code: str) -> Optional[AdminRegion]:
+        return self.db.execute(
+            select(AdminRegion).where(AdminRegion.lgd_code == lgd_code)
+        ).scalars().first()
 
     def list_regions(
         self,
-        admin_level: Optional[str] = None,
-        parent_id: Optional[str] = None,
+        region_level: Optional[str] = None,
+        parent_id: Optional[uuid.UUID] = None,
         name_query: Optional[str] = None,
         limit: int = 200,
     ) -> List[AdminRegion]:
         stmt = select(AdminRegion)
-        if admin_level:
-            stmt = stmt.where(AdminRegion.admin_level == admin_level)
-        if parent_id:
+        if region_level:
+            stmt = stmt.where(AdminRegion.region_level == region_level)
+        if parent_id is not None:
             stmt = stmt.where(AdminRegion.parent_id == parent_id)
         if name_query:
             stmt = stmt.where(AdminRegion.name.ilike(f"%{name_query.strip()}%"))
-        stmt = stmt.order_by(asc(AdminRegion.admin_level), asc(AdminRegion.name)).limit(limit)
+        stmt = stmt.order_by(asc(AdminRegion.region_level), asc(AdminRegion.name)).limit(limit)
         return list(self.db.execute(stmt).scalars().all())
 
     def upsert_region(
         self,
+        *,
         name: str,
-        admin_level: str,
-        parent_id: Optional[str] = None,
-        iso_code: Optional[str] = None,
+        region_level: str,
+        country_code: str = "IN",
+        parent_id: Optional[uuid.UUID] = None,
         lgd_code: Optional[str] = None,
-        population: Optional[int] = None,
         centroid_geom: Any = None,
         boundary_geom: Any = None,
-        source_data: str = "LGD / OSM",
     ) -> AdminRegion:
-        existing = self.get_by_iso_or_lgd(iso_code=iso_code, lgd_code=lgd_code)
-        if not existing:
-            stmt = select(AdminRegion).where(
-                AdminRegion.name == name.strip(),
-                AdminRegion.admin_level == admin_level,
-            )
-            if parent_id is not None:
-                stmt = stmt.where(AdminRegion.parent_id == parent_id)
-            else:
-                stmt = stmt.where(AdminRegion.parent_id.is_(None))
-            existing = self.db.execute(stmt).scalars().first()
+        stmt = select(AdminRegion).where(
+            AdminRegion.country_code == country_code,
+            AdminRegion.region_level == region_level,
+            AdminRegion.name == name.strip(),
+        )
+        if parent_id is not None:
+            stmt = stmt.where(AdminRegion.parent_id == parent_id)
+        else:
+            stmt = stmt.where(AdminRegion.parent_id.is_(None))
+        existing = self.db.execute(stmt).scalars().first()
+
+        if not existing and lgd_code:
+            existing = self.get_by_lgd_code(lgd_code)
 
         if existing:
-            existing.population = population if population is not None else existing.population
+            if lgd_code is not None:
+                existing.lgd_code = lgd_code
             if centroid_geom is not None:
                 existing.centroid_geom = centroid_geom
             if boundary_geom is not None:
                 existing.boundary_geom = boundary_geom
-            existing.source_data = source_data
             return existing
 
         region = AdminRegion(
-            id=new_id("reg"),
             parent_id=parent_id,
-            admin_level=admin_level,
+            country_code=country_code,
+            region_level=region_level,
             name=name.strip(),
-            iso_code=iso_code,
             lgd_code=lgd_code,
-            population=population,
             centroid_geom=centroid_geom,
             boundary_geom=boundary_geom,
-            source_data=source_data,
         )
         self.db.add(region)
         return region
@@ -107,7 +97,7 @@ class GeographyRepository(BaseRepository[AdminRegion]):
                 AdminRegion.boundary_geom.is_not(None),
                 contains_point(AdminRegion.boundary_geom, lon, lat),
             )
-            .order_by(asc(AdminRegion.admin_level))
+            .order_by(asc(AdminRegion.region_level))
         )
         return list(self.db.execute(stmt).scalars().all())
 
@@ -117,12 +107,12 @@ class GeographyRepository(BaseRepository[AdminRegion]):
         miny: float,
         maxx: float,
         maxy: float,
-        admin_level: Optional[str] = None,
+        region_level: Optional[str] = None,
     ) -> List[AdminRegion]:
         stmt = select(AdminRegion).where(
             AdminRegion.boundary_geom.is_not(None),
             intersects_envelope(AdminRegion.boundary_geom, minx, miny, maxx, maxy),
         )
-        if admin_level:
-            stmt = stmt.where(AdminRegion.admin_level == admin_level)
+        if region_level:
+            stmt = stmt.where(AdminRegion.region_level == region_level)
         return list(self.db.execute(stmt).scalars().all())

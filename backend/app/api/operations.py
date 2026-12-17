@@ -52,25 +52,24 @@ class ResourceAllocateRequest(BaseModel):
 
 
 class ShelterStatusUpdateRequest(BaseModel):
-    capacity: Optional[int] = Field(default=None, ge=0)
-    current_occupancy: int = Field(default=0, ge=0)
-    status: str = Field(default="open", pattern="^(open|full|closed|damaged|evacuated)$")
-    water_available: Optional[bool] = None
-    medical_aid_available: Optional[bool] = None
-    power_backup: Optional[bool] = None
-    notes: Optional[str] = None
+    total_capacity: Optional[int] = Field(default=None, ge=0)
+    current_occupancy: Optional[int] = Field(default=0, ge=0)
+    water_supply_status: str = Field(default="unknown", pattern="^(available|limited|unavailable|unknown)$")
+    medical_aid_available: bool = False
+    power_backup: bool = False
 
 
 class EvacuationCreateRequest(BaseModel):
-    people_count: int = Field(default=1, ge=1)
+    headcount: int = Field(default=1, ge=1)
     vulnerable_count: int = Field(default=0, ge=0)
-    medical_urgency: str = Field(default="medium", pattern="^(critical|high|medium|low)$")
+    priority_level: str = Field(default="high", pattern="^(critical|high|moderate|low)$")
     settlement_id: Optional[str] = None
-    requester_name: Optional[str] = Field(default=None, max_length=128)
-    contact_info: Optional[str] = Field(default=None, max_length=128)
+    shelter_asset_id: Optional[str] = None
+    mission_id: Optional[str] = None
+    masked_contact: Optional[str] = Field(default=None, max_length=64)
+    vulnerability_tags: Optional[List[str]] = None
     lat: Optional[float] = Field(default=None, ge=-90, le=90)
     lon: Optional[float] = Field(default=None, ge=-180, le=180)
-    notes: Optional[str] = Field(default=None, max_length=2000)
 
 
 class TeamCreateRequest(BaseModel):
@@ -322,13 +321,11 @@ def update_shelter_status(
             db,
             incident_id=incident_id,
             asset_id=asset_id,
-            capacity=payload.capacity,
+            total_capacity=payload.total_capacity,
             current_occupancy=payload.current_occupancy,
-            status=payload.status,
-            water_available=payload.water_available,
+            water_supply_status=payload.water_supply_status,
             medical_aid_available=payload.medical_aid_available,
             power_backup=payload.power_backup,
-            notes=payload.notes,
             actor_role=role.value,
         )
     except ValueError as exc:
@@ -359,15 +356,16 @@ def create_evacuation_request(
         return resource_service.create_evacuation_request(
             db,
             incident_id=incident_id,
-            people_count=payload.people_count,
+            headcount=payload.headcount,
             vulnerable_count=payload.vulnerable_count,
-            medical_urgency=payload.medical_urgency,
+            priority_level=payload.priority_level,
             settlement_id=payload.settlement_id,
-            requester_name=payload.requester_name,
-            contact_info=payload.contact_info,
+            shelter_asset_id=payload.shelter_asset_id,
+            mission_id=payload.mission_id,
+            masked_contact=payload.masked_contact,
+            vulnerability_tags=payload.vulnerability_tags,
             lat=payload.lat,
             lon=payload.lon,
-            notes=payload.notes,
             actor_role=role.value,
         )
     except ValueError as exc:

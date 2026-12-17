@@ -29,8 +29,7 @@ from app.api import (
 from app.core.config import get_settings
 from app.core.database import SessionLocal, check_database_status, classify_database_error
 from app.core.logging_config import configure_logging
-from app.seeds.demo_seed import seed_demo_incident
-from app.services.copilot_service import seed_default_knowledge_base
+from app.seeds.seed_runner import seed_all
 
 logger = logging.getLogger("relief360")
 
@@ -59,8 +58,7 @@ async def lifespan(app: FastAPI):
     if db_status["connected"] and db_status.get("schema_ready", True):
         try:
             with SessionLocal() as db:
-                seed_demo_incident(db)
-                seed_default_knowledge_base(db)
+                seed_all(db, include_demo=True)
         except Exception as exc:
             info = classify_database_error(exc)
             logger.warning(

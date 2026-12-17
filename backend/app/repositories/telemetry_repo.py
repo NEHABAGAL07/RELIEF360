@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+import uuid
 
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from app.models.incident import new_id
 from app.models.telemetry import HydroWeatherObservation, MonitoringStation, WeatherForecast
 from app.repositories.base import BaseRepository
 from app.services.spatial_queries import (
@@ -27,63 +27,50 @@ class TelemetryRepository(BaseRepository[MonitoringStation]):
     def __init__(self, db: Session) -> None:
         super().__init__(db)
 
-    def get_station_by_external_code(self, external_code: str, provider: str) -> Optional[MonitoringStation]:
+    def get_station_by_code(self, station_code: str) -> Optional[MonitoringStation]:
         return self.db.execute(
-            select(MonitoringStation).where(
-                MonitoringStation.external_code == external_code,
-                MonitoringStation.provider == provider,
-            )
+            select(MonitoringStation).where(MonitoringStation.station_code == station_code)
         ).scalars().first()
 
     def upsert_station(
         self,
+        *,
+        station_code: str,
         name: str,
         station_type: str,
-        provider: str,
+        source_agency: str,
         geom: Any,
-        external_code: Optional[str] = None,
-        admin_region_id: Optional[str] = None,
+        admin_region_id: Optional[uuid.UUID] = None,
         river_basin: Optional[str] = None,
         warning_level_m: Optional[float] = None,
         danger_level_m: Optional[float] = None,
-        metadata_json: Optional[Dict[str, Any]] = None,
         is_active: bool = True,
-        is_demo: bool = False,
     ) -> MonitoringStation:
-        existing = (
-            self.get_station_by_external_code(external_code, provider)
-            if external_code
-            else None
-        )
+        existing = self.get_station_by_code(station_code)
         if existing:
             existing.name = name
             existing.station_type = station_type
+            existing.source_agency = source_agency
             existing.geom = geom
             existing.admin_region_id = admin_region_id or existing.admin_region_id
             existing.river_basin = river_basin or existing.river_basin
             existing.warning_level_m = warning_level_m
             existing.danger_level_m = danger_level_m
             existing.is_active = is_active
-            existing.is_demo = is_demo
-            if metadata_json is not None:
-                existing.metadata_json = metadata_json
             existing.updated_at = datetime.now(timezone.utc)
             return existing
 
         station = MonitoringStation(
-            id=new_id("stn"),
-            external_code=external_code,
+            station_code=station_code,
             name=name,
             station_type=station_type,
-            provider=provider,
+            source_agency=source_agency,
             admin_region_id=admin_region_id,
             river_basin=river_basin,
             geom=geom,
             warning_level_m=warning_level_m,
             danger_level_m=danger_level_m,
             is_active=is_active,
-            is_demo=is_demo,
-            metadata_json=metadata_json or {},
         )
         self.db.add(station)
         return station
@@ -94,7 +81,6 @@ class TelemetryRepository(BaseRepository[MonitoringStation]):
         lat: float,
         radius_m: float = 50_000.0,
         station_type: Optional[str] = None,
-        include_demo: bool = True,
         limit: int = 25,
     ) -> List[Dict[str, Any]]:
         """PostGIS geography proximity + GiST KNN search for nearby hydro/weather stations."""
@@ -111,8 +97,6 @@ class TelemetryRepository(BaseRepository[MonitoringStation]):
         )
         if station_type:
             stmt = stmt.where(MonitoringStation.station_type == station_type)
-        if not include_demo:
-            stmt = stmt.where(MonitoringStation.is_demo.is_(False))
 
         rows = self.db.execute(stmt).all()
         return [
@@ -126,47 +110,52 @@ class TelemetryRepository(BaseRepository[MonitoringStation]):
     # --- Observations ---
     def record_observation(
         self,
-        station_id: str,
+        *,
+        station_id: uuid.UUID,
         observed_at: datetime,
         incident_id: Optional[str] = None,
         water_level_m: Optional[float] = None,
-        discharge_m3s: Optional[float] = None,
-        rainfall_mm_1h: Optional[float] = None,
+        discharge_cumecs: Optional[float] = None,
         rainfall_mm_24h: Optional[float] = None,
         temperature_c: Optional[float] = None,
         wind_speed_kmh: Optional[float] = None,
-        pressure_hpa: Optional[float] = None,
-        alert_state: str = "normal",
+        humidity_pct: Optional[float] = None,
+        alert_status: str = "normal",
         raw_payload: Optional[Dict[str, Any]] = None,
-        is_demo: bool = False,
     ) -> HydroWeatherObservation:
+        existing = self.db.execute(
+            select(HydroWeatherObservation).where(
+                HydroWeatherObservation.station_id == station_id,
+                HydroWeatherObservation.observed_at == observed_at,
+            )
+        ).scalars().first()
+        if existing:
+            return existing
+
         obs = HydroWeatherObservation(
-            id=new_id("obs"),
             station_id=station_id,
             incident_id=incident_id,
             observed_at=observed_at,
             water_level_m=water_level_m,
-            discharge_m3s=discharge_m3s,
-            rainfall_mm_1h=rainfall_mm_1h,
+            discharge_cumecs=discharge_cumecs,
             rainfall_mm_24h=rainfall_mm_24h,
             temperature_c=temperature_c,
             wind_speed_kmh=wind_speed_kmh,
-            pressure_hpa=pressure_hpa,
-            alert_state=alert_state,
+            humidity_pct=humidity_pct,
+            alert_status=alert_status,
             raw_payload=raw_payload,
-            is_demo=is_demo,
         )
         self.db.add(obs)
         return obs
 
     def list_latest_observations(
         self,
-        station_id: Optional[str] = None,
+        station_id: Optional[uuid.UUID] = None,
         incident_id: Optional[str] = None,
         limit: int = 50,
     ) -> List[HydroWeatherObservation]:
         stmt = select(HydroWeatherObservation).order_by(desc(HydroWeatherObservation.observed_at))
-        if station_id:
+        if station_id is not None:
             stmt = stmt.where(HydroWeatherObservation.station_id == station_id)
         if incident_id:
             stmt = stmt.where(HydroWeatherObservation.incident_id == incident_id)
@@ -175,35 +164,33 @@ class TelemetryRepository(BaseRepository[MonitoringStation]):
     # --- Forecasts ---
     def record_forecast(
         self,
-        provider: str,
-        issued_at: datetime,
-        valid_from: datetime,
-        valid_to: datetime,
+        *,
+        issuer: str,
+        forecast_for_start: datetime,
+        forecast_for_end: datetime,
+        summary: str,
+        severity: str = "moderate",
         incident_id: Optional[str] = None,
-        admin_region_id: Optional[str] = None,
+        admin_region_id: Optional[uuid.UUID] = None,
         forecast_geom: Any = None,
-        rainfall_expected_mm: Optional[float] = None,
-        wind_gust_kmh: Optional[float] = None,
-        severity_outlook: Optional[str] = None,
-        summary: Optional[str] = None,
+        rainfall_mm_expected: Optional[float] = None,
+        wind_speed_max_kmh: Optional[float] = None,
         raw_payload: Optional[Dict[str, Any]] = None,
-        is_demo: bool = False,
+        issued_at: Optional[datetime] = None,
     ) -> WeatherForecast:
         fc = WeatherForecast(
-            id=new_id("wfc"),
             incident_id=incident_id,
             admin_region_id=admin_region_id,
-            provider=provider,
-            issued_at=issued_at,
-            valid_from=valid_from,
-            valid_to=valid_to,
-            geom=forecast_geom,
-            rainfall_expected_mm=rainfall_expected_mm,
-            wind_gust_kmh=wind_gust_kmh,
-            severity_outlook=severity_outlook,
+            issuer=issuer,
+            forecast_for_start=forecast_for_start,
+            forecast_for_end=forecast_for_end,
+            rainfall_mm_expected=rainfall_mm_expected,
+            wind_speed_max_kmh=wind_speed_max_kmh,
+            severity=severity,
             summary=summary,
+            geom=forecast_geom,
             raw_payload=raw_payload,
-            is_demo=is_demo,
+            issued_at=issued_at or datetime.now(timezone.utc),
         )
         self.db.add(fc)
         return fc
@@ -217,7 +204,7 @@ class TelemetryRepository(BaseRepository[MonitoringStation]):
         ref_now = as_of or datetime.now(timezone.utc)
         stmt = (
             select(WeatherForecast)
-            .where(WeatherForecast.valid_to >= ref_now)
+            .where(WeatherForecast.forecast_for_end >= ref_now)
             .order_by(desc(WeatherForecast.issued_at))
         )
         if incident_id:

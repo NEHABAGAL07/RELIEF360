@@ -376,9 +376,10 @@ def find_nearby_shelters(
                 "exposure_status": asset.exposure_status,
                 "coordinates": geom_to_centroid_lonlat(asset.geom),
                 "distance_km": item["distance_km"],
-                "capacity": ss.capacity if ss else (asset.attributes or {}).get("capacity"),
+                "capacity": ss.total_capacity if ss else (asset.attributes or {}).get("capacity"),
                 "current_occupancy": ss.current_occupancy if ss else (asset.attributes or {}).get("occupancy"),
-                "shelter_status": ss.status if ss else asset.operational_status,
+                "water_supply_status": ss.water_supply_status if ss else "unknown",
+                "medical_aid_available": ss.medical_aid_available if ss else False,
             }
         )
     return out

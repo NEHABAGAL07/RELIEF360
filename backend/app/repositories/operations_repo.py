@@ -117,14 +117,13 @@ class OperationsRepository(BaseRepository[RescueMission]):
             rec.updated_at = now
 
         alloc = ResourceAllocation(
-            id=new_id("ral"),
             resource_id=rec.id,
             incident_id=incident_id,
             target_settlement_id=target_settlement_id,
             mission_id=mission_id,
             quantity=quantity,
             allocated_by=allocated_by,
-            status="allocated",
+            status="reserved",
             notes=notes,
             allocated_at=now,
         )
@@ -150,14 +149,12 @@ class OperationsRepository(BaseRepository[RescueMission]):
         *,
         incident_id: str,
         asset_id: str,
-        capacity: Optional[int] = None,
-        current_occupancy: int = 0,
-        status: str = "open",
-        water_available: Optional[bool] = None,
-        medical_aid_available: Optional[bool] = None,
-        power_backup: Optional[bool] = None,
+        total_capacity: Optional[int] = None,
+        current_occupancy: Optional[int] = 0,
+        water_supply_status: str = "unknown",
+        medical_aid_available: bool = False,
+        power_backup: bool = False,
         updated_by: Optional[str] = None,
-        notes: Optional[str] = None,
     ) -> ShelterStatus:
         asset = self.db.get(InfrastructureAsset, asset_id)
         if not asset or asset.incident_id != incident_id:
@@ -168,33 +165,25 @@ class OperationsRepository(BaseRepository[RescueMission]):
             select(ShelterStatus).where(ShelterStatus.asset_id == asset_id)
         ).scalars().first()
         if existing:
-            if capacity is not None:
-                existing.capacity = capacity
+            if total_capacity is not None:
+                existing.total_capacity = total_capacity
             existing.current_occupancy = current_occupancy
-            existing.status = status
-            if water_available is not None:
-                existing.water_available = water_available
-            if medical_aid_available is not None:
-                existing.medical_aid_available = medical_aid_available
-            if power_backup is not None:
-                existing.power_backup = power_backup
+            existing.water_supply_status = water_supply_status
+            existing.medical_aid_available = medical_aid_available
+            existing.power_backup = power_backup
             existing.updated_by = updated_by
-            existing.notes = notes
             existing.updated_at = now
             return existing
 
         ss = ShelterStatus(
-            id=new_id("shl"),
             asset_id=asset_id,
             incident_id=incident_id,
-            capacity=capacity,
+            total_capacity=total_capacity,
             current_occupancy=current_occupancy,
-            status=status,
-            water_available=water_available,
+            water_supply_status=water_supply_status,
             medical_aid_available=medical_aid_available,
             power_backup=power_backup,
             updated_by=updated_by,
-            notes=notes,
             updated_at=now,
         )
         self.db.add(ss)
@@ -213,28 +202,31 @@ class OperationsRepository(BaseRepository[RescueMission]):
         self,
         *,
         incident_id: str,
-        people_count: int = 1,
+        headcount: int = 1,
         vulnerable_count: int = 0,
-        medical_urgency: str = "medium",
+        priority_level: str = "high",
         settlement_id: Optional[str] = None,
-        requester_name: Optional[str] = None,
-        contact_info: Optional[str] = None,
+        shelter_asset_id: Optional[str] = None,
+        mission_id: Optional[str] = None,
+        masked_contact: Optional[str] = None,
+        contact_hash: Optional[str] = None,
+        vulnerability_tags: Optional[List[str]] = None,
         geom: Any = None,
-        notes: Optional[str] = None,
         is_demo: bool = False,
     ) -> EvacuationRequest:
         req = EvacuationRequest(
-            id=new_id("evc"),
             incident_id=incident_id,
             settlement_id=settlement_id,
-            requester_name=requester_name,
-            contact_info=contact_info,
-            people_count=people_count,
+            shelter_asset_id=shelter_asset_id,
+            mission_id=mission_id,
+            headcount=headcount,
             vulnerable_count=vulnerable_count,
-            medical_urgency=medical_urgency,
-            status="pending",
+            vulnerability_tags=vulnerability_tags,
+            masked_contact=masked_contact,
+            contact_hash=contact_hash,
+            priority_level=priority_level,
+            status="requested",
             geom=geom,
-            notes=notes,
             is_demo=is_demo,
         )
         self.db.add(req)

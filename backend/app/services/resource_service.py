@@ -181,7 +181,7 @@ def list_resource_allocations(
     rows = OperationsRepository(db).list_resource_allocations(incident_id, status=status, limit=limit)
     return [
         {
-            "id": a.id,
+            "id": str(a.id),
             "resource_id": a.resource_id,
             "incident_id": a.incident_id,
             "target_settlement_id": a.target_settlement_id,
@@ -191,7 +191,7 @@ def list_resource_allocations(
             "status": a.status,
             "notes": a.notes,
             "allocated_at": a.allocated_at.isoformat() if a.allocated_at else None,
-            "released_at": a.released_at.isoformat() if a.released_at else None,
+            "updated_at": a.updated_at.isoformat() if a.updated_at else None,
         }
         for a in rows
     ]
@@ -202,47 +202,42 @@ def upsert_shelter_status(
     incident_id: str,
     asset_id: str,
     *,
-    capacity: Optional[int] = None,
-    current_occupancy: int = 0,
-    status: str = "open",
-    water_available: Optional[bool] = None,
-    medical_aid_available: Optional[bool] = None,
-    power_backup: Optional[bool] = None,
-    notes: Optional[str] = None,
+    total_capacity: Optional[int] = None,
+    current_occupancy: Optional[int] = 0,
+    water_supply_status: str = "unknown",
+    medical_aid_available: bool = False,
+    power_backup: bool = False,
     actor_role: str = "operator",
 ) -> Dict[str, Any]:
     with transactional(db):
         ss = OperationsRepository(db).upsert_shelter_status(
             incident_id=incident_id,
             asset_id=asset_id,
-            capacity=capacity,
+            total_capacity=total_capacity,
             current_occupancy=current_occupancy,
-            status=status,
-            water_available=water_available,
+            water_supply_status=water_supply_status,
             medical_aid_available=medical_aid_available,
             power_backup=power_backup,
             updated_by=actor_role,
-            notes=notes,
         )
         db.flush()
         record_audit(
             db,
             action="shelter_status_updated",
             entity_type="ShelterStatus",
-            entity_id=ss.id,
+            entity_id=str(ss.id),
             incident_id=incident_id,
             actor_role=actor_role,
-            details={"asset_id": asset_id, "status": status, "occupancy": current_occupancy},
+            details={"asset_id": asset_id, "occupancy": current_occupancy},
         )
     db.refresh(ss)
     return {
-        "id": ss.id,
+        "id": str(ss.id),
         "asset_id": ss.asset_id,
         "incident_id": ss.incident_id,
-        "capacity": ss.capacity,
+        "total_capacity": ss.total_capacity,
         "current_occupancy": ss.current_occupancy,
-        "status": ss.status,
-        "water_available": ss.water_available,
+        "water_supply_status": ss.water_supply_status,
         "medical_aid_available": ss.medical_aid_available,
         "power_backup": ss.power_backup,
         "updated_at": ss.updated_at.isoformat() if ss.updated_at else None,
@@ -253,13 +248,12 @@ def list_shelter_statuses(db: Session, incident_id: str) -> List[Dict[str, Any]]
     rows = OperationsRepository(db).list_shelter_statuses(incident_id)
     return [
         {
-            "id": ss.id,
+            "id": str(ss.id),
             "asset_id": ss.asset_id,
             "incident_id": ss.incident_id,
-            "capacity": ss.capacity,
+            "total_capacity": ss.total_capacity,
             "current_occupancy": ss.current_occupancy,
-            "status": ss.status,
-            "water_available": ss.water_available,
+            "water_supply_status": ss.water_supply_status,
             "medical_aid_available": ss.medical_aid_available,
             "power_backup": ss.power_backup,
             "updated_at": ss.updated_at.isoformat() if ss.updated_at else None,
@@ -272,15 +266,16 @@ def create_evacuation_request(
     db: Session,
     incident_id: str,
     *,
-    people_count: int = 1,
+    headcount: int = 1,
     vulnerable_count: int = 0,
-    medical_urgency: str = "medium",
+    priority_level: str = "high",
     settlement_id: Optional[str] = None,
-    requester_name: Optional[str] = None,
-    contact_info: Optional[str] = None,
+    shelter_asset_id: Optional[str] = None,
+    mission_id: Optional[str] = None,
+    masked_contact: Optional[str] = None,
+    vulnerability_tags: Optional[List[str]] = None,
     lat: Optional[float] = None,
     lon: Optional[float] = None,
-    notes: Optional[str] = None,
     actor_role: str = "field_team",
 ) -> Dict[str, Any]:
     inc = db.get(DisasterIncident, incident_id)
@@ -290,14 +285,15 @@ def create_evacuation_request(
     with transactional(db):
         req = OperationsRepository(db).create_evacuation_request(
             incident_id=incident_id,
-            people_count=people_count,
+            headcount=headcount,
             vulnerable_count=vulnerable_count,
-            medical_urgency=medical_urgency,
+            priority_level=priority_level,
             settlement_id=settlement_id,
-            requester_name=requester_name,
-            contact_info=contact_info,
+            shelter_asset_id=shelter_asset_id,
+            mission_id=mission_id,
+            masked_contact=masked_contact,
+            vulnerability_tags=vulnerability_tags,
             geom=geom,
-            notes=notes,
             is_demo=inc.is_demo,
         )
         db.flush()
@@ -305,19 +301,19 @@ def create_evacuation_request(
             db,
             action="evacuation_request_created",
             entity_type="EvacuationRequest",
-            entity_id=req.id,
+            entity_id=str(req.id),
             incident_id=incident_id,
             actor_role=actor_role,
-            details={"people_count": people_count, "medical_urgency": medical_urgency},
+            details={"headcount": headcount, "priority_level": priority_level},
         )
     db.refresh(req)
     return {
-        "id": req.id,
+        "id": str(req.id),
         "incident_id": req.incident_id,
         "settlement_id": req.settlement_id,
-        "people_count": req.people_count,
+        "headcount": req.headcount,
         "vulnerable_count": req.vulnerable_count,
-        "medical_urgency": req.medical_urgency,
+        "priority_level": req.priority_level,
         "status": req.status,
         "coordinates": geom_to_centroid_lonlat(req.geom),
         "created_at": req.created_at.isoformat() if req.created_at else None,
@@ -330,16 +326,16 @@ def list_evacuation_requests(
     rows = OperationsRepository(db).list_evacuation_requests(incident_id, status=status, limit=limit)
     return [
         {
-            "id": r.id,
+            "id": str(r.id),
             "incident_id": r.incident_id,
             "settlement_id": r.settlement_id,
-            "requester_name": r.requester_name,
-            "people_count": r.people_count,
+            "shelter_asset_id": r.shelter_asset_id,
+            "mission_id": r.mission_id,
+            "headcount": r.headcount,
             "vulnerable_count": r.vulnerable_count,
-            "medical_urgency": r.medical_urgency,
+            "priority_level": r.priority_level,
             "status": r.status,
-            "assigned_team_id": r.assigned_team_id,
-            "destination_shelter_id": r.destination_shelter_id,
+            "vulnerability_tags": r.vulnerability_tags or [],
             "coordinates": geom_to_centroid_lonlat(r.geom),
             "created_at": r.created_at.isoformat() if r.created_at else None,
         }

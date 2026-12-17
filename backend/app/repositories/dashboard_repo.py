@@ -250,23 +250,21 @@ class DashboardRepository(BaseRepository[DisasterIncident]):
             })
         return features
 
-    def get_telemetry_alert_summary(self, include_demo: bool = True) -> Dict[str, int]:
+    def get_telemetry_alert_summary(self) -> Dict[str, int]:
         """Count monitoring stations currently reporting warning/danger/extreme observations."""
         obs_stmt = (
-            select(HydroWeatherObservation.station_id, HydroWeatherObservation.alert_state)
+            select(HydroWeatherObservation.station_id, HydroWeatherObservation.alert_status)
             .distinct(HydroWeatherObservation.station_id)
             .order_by(
                 HydroWeatherObservation.station_id,
                 desc(HydroWeatherObservation.observed_at),
             )
         )
-        if not include_demo:
-            obs_stmt = obs_stmt.where(HydroWeatherObservation.is_demo.is_(False))
         sub = obs_stmt.subquery()
         row = self.db.execute(
             select(
                 func.count(sub.c.station_id).label("stations_reporting"),
-                func.count(case((sub.c.alert_state.in_(["warning", "danger", "extreme"]), 1))).label(
+                func.count(case((sub.c.alert_status.in_(["above_warning", "above_danger", "extreme"]), 1))).label(
                     "elevated_stations"
                 ),
             )
@@ -277,3 +275,4 @@ class DashboardRepository(BaseRepository[DisasterIncident]):
             "stations_reporting": int(row[0] or 0),
             "elevated_stations": int(row[1] or 0),
         }
+

@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import List, Optional
+import uuid
 
 from sqlalchemy import desc, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.identity import NotificationDelivery, Organization, User, UserSession
-from app.models.incident import new_id
 from app.repositories.base import BaseRepository
 
 
@@ -22,12 +22,12 @@ class IdentityRepository(BaseRepository[User]):
         super().__init__(db)
 
     # --- Organizations ---
-    def get_organization(self, org_id: str) -> Optional[Organization]:
+    def get_organization(self, org_id: uuid.UUID | str) -> Optional[Organization]:
         return self.db.get(Organization, org_id)
 
-    def get_organization_by_slug(self, slug: str) -> Optional[Organization]:
+    def get_organization_by_code(self, short_code: str) -> Optional[Organization]:
         return self.db.execute(
-            select(Organization).where(Organization.slug == slug)
+            select(Organization).where(Organization.short_code == short_code.strip().upper())
         ).scalars().first()
 
     def list_organizations(self, active_only: bool = True) -> List[Organization]:
@@ -39,36 +39,32 @@ class IdentityRepository(BaseRepository[User]):
     def upsert_organization(
         self,
         name: str,
-        slug: str,
-        org_type: str = "government",
-        state_scope: Optional[str] = None,
+        short_code: str,
+        org_type: str = "other",
         contact_email: Optional[str] = None,
-        is_verified: bool = False,
+        is_active: bool = True,
     ) -> Organization:
-        existing = self.get_organization_by_slug(slug)
+        clean_code = short_code.strip().upper()
+        existing = self.get_organization_by_code(clean_code)
         if existing:
             existing.name = name
             existing.org_type = org_type
-            existing.state_scope = state_scope
             existing.contact_email = contact_email
-            existing.is_verified = is_verified
+            existing.is_active = is_active
             existing.updated_at = datetime.now(timezone.utc)
             return existing
         org = Organization(
-            id=new_id("org"),
             name=name,
-            slug=slug,
+            short_code=clean_code,
             org_type=org_type,
-            state_scope=state_scope,
             contact_email=contact_email,
-            is_verified=is_verified,
-            is_active=True,
+            is_active=is_active,
         )
         self.db.add(org)
         return org
 
     # --- Users ---
-    def get_user(self, user_id: str) -> Optional[User]:
+    def get_user(self, user_id: uuid.UUID | str) -> Optional[User]:
         stmt = select(User).options(joinedload(User.organization)).where(User.id == user_id)
         return self.db.execute(stmt).unique().scalar_one_or_none()
 
@@ -76,10 +72,13 @@ class IdentityRepository(BaseRepository[User]):
         norm = email.strip().lower()
         return self.db.execute(select(User).where(User.email == norm)).scalars().first()
 
+    def get_user_by_username(self, username: str) -> Optional[User]:
+        return self.db.execute(select(User).where(User.username == username.strip().lower())).scalars().first()
+
     def list_users(
         self,
         role: Optional[str] = None,
-        organization_id: Optional[str] = None,
+        organization_id: Optional[uuid.UUID] = None,
         active_only: bool = True,
         limit: int = 100,
     ) -> List[User]:
@@ -95,20 +94,19 @@ class IdentityRepository(BaseRepository[User]):
     def create_user(
         self,
         email: str,
+        username: str,
         full_name: str,
+        password_hash: str,
         role: str = "viewer",
-        organization_id: Optional[str] = None,
-        password_hash: Optional[str] = None,
-        phone: Optional[str] = None,
+        organization_id: Optional[uuid.UUID] = None,
     ) -> User:
         user = User(
-            id=new_id("usr"),
             email=email.strip().lower(),
+            username=username.strip().lower(),
             full_name=full_name.strip(),
+            password_hash=password_hash,
             role=role,
             organization_id=organization_id,
-            password_hash=password_hash,
-            phone=phone,
             is_active=True,
         )
         self.db.add(user)
@@ -117,14 +115,13 @@ class IdentityRepository(BaseRepository[User]):
     # --- Sessions ---
     def create_session(
         self,
-        user_id: str,
+        user_id: uuid.UUID,
         token_hash: str,
         expires_at: datetime,
         ip_address: Optional[str] = None,
         user_agent: Optional[str] = None,
     ) -> UserSession:
         sess = UserSession(
-            id=new_id("ses"),
             user_id=user_id,
             token_hash=token_hash,
             expires_at=expires_at,
@@ -147,7 +144,7 @@ class IdentityRepository(BaseRepository[User]):
         )
         return self.db.execute(stmt).unique().scalar_one_or_none()
 
-    def revoke_session(self, session_id: str) -> bool:
+    def revoke_session(self, session_id: uuid.UUID) -> bool:
         now = datetime.now(timezone.utc)
         res = self.db.execute(
             update(UserSession)
@@ -160,21 +157,17 @@ class IdentityRepository(BaseRepository[User]):
     def record_delivery(
         self,
         notification_id: str,
-        user_id: Optional[str] = None,
+        user_id: Optional[uuid.UUID] = None,
         channel: str = "in_app",
-        status: str = "pending",
-        provider_message_id: Optional[str] = None,
-        error_detail: Optional[str] = None,
+        delivery_status: str = "pending",
+        error_message: Optional[str] = None,
     ) -> NotificationDelivery:
         delivery = NotificationDelivery(
-            id=new_id("dlv"),
             notification_id=notification_id,
             user_id=user_id,
             channel=channel,
-            status=status,
-            provider_message_id=provider_message_id,
-            error_detail=error_detail,
-            delivered_at=datetime.now(timezone.utc) if status == "delivered" else None,
+            delivery_status=delivery_status,
+            error_message=error_message,
         )
         self.db.add(delivery)
         return delivery

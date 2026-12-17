@@ -1,4 +1,5 @@
 import json
+import math
 from typing import Any, Dict, Optional, Tuple
 from geoalchemy2.elements import WKBElement, WKTElement
 from geoalchemy2.shape import from_shape, to_shape
@@ -11,33 +12,58 @@ _GEOD = Geod(ellps="WGS84")
 def geom_to_geojson(geom: Any) -> Optional[Dict[str, Any]]:
     if geom is None:
         return None
-    if isinstance(geom, (WKBElement, WKTElement)):
-        shp = to_shape(geom)
-        return mapping(shp)
-    if isinstance(geom, str):
-        # WKT fallback
-        from shapely import wkt
-        return mapping(wkt.loads(geom))
-    if hasattr(geom, "__geo_interface__"):
-        return dict(geom.__geo_interface__)
+    try:
+        if isinstance(geom, (WKBElement, WKTElement)):
+            shp = to_shape(geom)
+            if shp.is_empty:
+                return None
+            return mapping(shp)
+        if isinstance(geom, str):
+            from shapely import wkt
+
+            shp = wkt.loads(geom)
+            if shp.is_empty:
+                return None
+            return mapping(shp)
+        if hasattr(geom, "__geo_interface__"):
+            return dict(geom.__geo_interface__)
+    except Exception:
+        return None
     return None
 
 
 def geom_to_centroid_lonlat(geom: Any) -> Optional[list]:
     if geom is None:
         return None
-    if isinstance(geom, (WKBElement, WKTElement)):
-        pt = to_shape(geom).centroid
-        return [round(pt.x, 6), round(pt.y, 6)]
+    try:
+        if isinstance(geom, (WKBElement, WKTElement)):
+            shp = to_shape(geom)
+            if shp.is_empty:
+                return None
+            pt = shp.centroid
+            if pt.is_empty or not (math.isfinite(pt.x) and math.isfinite(pt.y)):
+                return None
+            return [round(pt.x, 6), round(pt.y, 6)]
+    except Exception:
+        return None
     return None
 
 
 def geom_to_bbox(geom: Any) -> Optional[list]:
     if geom is None:
         return None
-    if isinstance(geom, (WKBElement, WKTElement)):
-        minx, miny, maxx, maxy = to_shape(geom).bounds
-        return [round(minx, 6), round(miny, 6), round(maxx, 6), round(maxy, 6)]
+    try:
+        if isinstance(geom, (WKBElement, WKTElement)):
+            shp = to_shape(geom)
+            if shp.is_empty:
+                return None
+            bounds = shp.bounds
+            if len(bounds) != 4 or not all(math.isfinite(v) for v in bounds):
+                return None
+            minx, miny, maxx, maxy = bounds
+            return [round(minx, 6), round(miny, 6), round(maxx, 6), round(maxy, 6)]
+    except Exception:
+        return None
     return None
 
 
@@ -93,7 +119,12 @@ def simplify_geom_geojson(geom: Any, tolerance: Optional[float] = None) -> Optio
     """Serialize geometry to GeoJSON, optionally preserving topology at given degree tolerance."""
     if geom is None:
         return None
-    if tolerance and tolerance > 0 and isinstance(geom, (WKBElement, WKTElement)):
-        shp = to_shape(geom).simplify(tolerance, preserve_topology=True)
-        return mapping(shp)
+    try:
+        if tolerance and tolerance > 0 and isinstance(geom, (WKBElement, WKTElement)):
+            shp = to_shape(geom)
+            if shp.is_empty:
+                return None
+            return mapping(shp.simplify(tolerance, preserve_topology=True))
+    except Exception:
+        return None
     return geom_to_geojson(geom)

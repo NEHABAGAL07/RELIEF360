@@ -295,11 +295,14 @@ def list_incidents(
     start_date: Optional[datetime] = None,
     end_date: Optional[datetime] = None,
     bbox: Optional[str] = None,
+    include_demo: bool = True,
     sort: str = "updated_desc",
     page: int = 1,
     page_size: int = 20,
 ) -> IncidentListResponse:
     stmt = select(DisasterIncident).options(joinedload(DisasterIncident.sources))
+    if not include_demo:
+        stmt = stmt.where(DisasterIncident.is_demo.is_(False))
 
     if q:
         like = f"%{q.strip()}%"

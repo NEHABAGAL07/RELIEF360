@@ -41,12 +41,22 @@ export const CommandCenterPage: React.FC = () => {
     refreshIncidents,
     loading: contextLoading,
     error: contextError,
+    includeDemo: ctxIncludeDemo,
+    setIncludeDemo: ctxSetIncludeDemo,
   } = useIncident();
   const navigate = useNavigate();
 
   // Scope & operational dashboard state
   const [scopeMode, setScopeMode] = useState<'national' | 'incident'>('national');
-  const [includeDemo, setIncludeDemo] = useState(true);
+  const [localIncludeDemo, setLocalIncludeDemo] = useState(true);
+  const includeDemo =
+    typeof ctxSetIncludeDemo === 'function' ? (ctxIncludeDemo ?? true) : localIncludeDemo;
+  const setIncludeDemo = (val: boolean) => {
+    setLocalIncludeDemo(val);
+    if (typeof ctxSetIncludeDemo === 'function') {
+      ctxSetIncludeDemo(val);
+    }
+  };
 
   const [overview, setOverview] = useState<NationalOverviewResponse | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
@@ -405,7 +415,10 @@ export const CommandCenterPage: React.FC = () => {
           loading={overviewLoading}
           error={overviewError}
           onCardClick={handleKpiClick}
-          onRetry={() => void loadOverview()}
+          onRetry={() => {
+            void refreshIncidents(includeDemo);
+            void loadOverview();
+          }}
         />
 
         {/* Compact Active Incident Summary Bar for smaller screens where 2xl bar is hidden */}

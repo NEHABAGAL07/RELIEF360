@@ -71,7 +71,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 export const apiClient = {
   getHealth: () => requestJson<HealthResponse>('/api/health'),
   getMapConfig: () => requestJson<MapConfig>('/api/map/config'),
-  listIncidents: (params?: Record<string, string | number | undefined>) => {
+  listIncidents: (params?: Record<string, string | number | boolean | undefined>) => {
     const qs = new URLSearchParams();
     if (params) {
       Object.entries(params).forEach(([k, v]) => {

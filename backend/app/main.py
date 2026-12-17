@@ -110,13 +110,18 @@ def create_app() -> FastAPI:
     )
 
     @app.exception_handler(SQLAlchemyError)
-    async def sqlalchemy_exception_handler(_request: Request, exc: SQLAlchemyError):
+    async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
+        request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
         info = classify_database_error(exc)
-        logger.error(
-            "%s [%s -> %s]: %s",
+        log_fn = logger.exception if info["http_status"] >= 500 else logger.error
+        log_fn(
+            "%s [%s -> %s] on %s %s (request_id=%s): %s",
             info["log_category"],
             exc.__class__.__name__,
             info["error_code"],
+            request.method,
+            request.url.path,
+            request_id,
             info["safe_detail"],
         )
         return JSONResponse(
@@ -124,6 +129,7 @@ def create_app() -> FastAPI:
             content={
                 "error_code": info["error_code"],
                 "detail": info["user_message"],
+                "request_id": request_id,
             },
         )
 

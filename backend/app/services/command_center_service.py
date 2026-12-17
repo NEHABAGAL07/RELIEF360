@@ -134,7 +134,7 @@ def get_national_overview(
     all_incidents = db.execute(all_inc_stmt).scalars().all()
 
     active_incidents = [
-        inc for inc in all_incidents if inc.status.lower() not in _ACTIVE_INCIDENT_EXCLUSIONS
+        inc for inc in all_incidents if (inc.status or "").lower() not in _ACTIVE_INCIDENT_EXCLUSIONS
     ]
     active_ids = [inc.id for inc in active_incidents]
     has_demo = any(inc.is_demo for inc in active_incidents)
@@ -175,14 +175,28 @@ def get_national_overview(
                     pop_is_demo = True
 
     # Alerts (official alerts + critical notifications + critical active incidents)
+    demo_ids: List[str] = []
+    if not include_demo and not incident_id:
+        demo_ids = list(
+            db.execute(select(DisasterIncident.id).where(DisasterIncident.is_demo.is_(True))).scalars().all()
+        )
+
     alert_stmt = select(OfficialAlert).order_by(desc(OfficialAlert.retrieved_at))
     if incident_id:
         alert_stmt = alert_stmt.where(OfficialAlert.incident_id == incident_id)
+    elif demo_ids:
+        alert_stmt = alert_stmt.where(
+            (OfficialAlert.incident_id.is_(None)) | (OfficialAlert.incident_id.notin_(demo_ids))
+        )
     official_alerts = db.execute(alert_stmt).scalars().all()
 
     notif_stmt = select(AppNotification).where(AppNotification.severity.in_(["critical", "high"]))
     if incident_id:
         notif_stmt = notif_stmt.where(AppNotification.incident_id == incident_id)
+    elif demo_ids:
+        notif_stmt = notif_stmt.where(
+            (AppNotification.incident_id.is_(None)) | (AppNotification.incident_id.notin_(demo_ids))
+        )
     crit_notifs = db.execute(notif_stmt).scalars().all()
     crit_incidents = [i for i in active_incidents if (i.severity or "").lower() in ("critical", "high")]
     critical_alert_count = (
@@ -542,7 +556,7 @@ def get_national_map_layers(
             },
         }
         disaster_features.append(feat)
-        hz = inc.hazard_type.lower()
+        hz = (inc.hazard_type or "unknown").lower()
         if hz == "cyclone":
             cyclone_features.append(feat)
         elif hz == "earthquake":
@@ -818,7 +832,7 @@ def get_activity_feed(
         coords = geom_to_centroid_lonlat(inc.centroid_geom)
         src = inc.sources[0].source_organization if inc.sources else "RESQ-X Registry"
         ver = inc.sources[0].official_verification_status if inc.sources else ("demo" if inc.is_demo else "unverified")
-        is_resolved = inc.status.lower() in ("resolved", "closed", "archived")
+        is_resolved = (inc.status or "").lower() in ("resolved", "closed", "archived")
         _add_event({
             "id": f"inc_evt_{inc.id}_{inc.version}",
             "activity_type": "incident_resolved" if is_resolved else "disaster_reported",
@@ -891,7 +905,7 @@ def get_activity_feed(
             msn_stmt = msn_stmt.where(RescueMission.is_demo.is_(False))
         for msn in db.execute(msn_stmt).scalars().all():
             inc = inc_by_id.get(msn.incident_id)
-            is_done = msn.status.lower() == "completed"
+            is_done = (msn.status or "").lower() == "completed"
             _add_event({
                 "id": f"msn_evt_{msn.id}_{msn.status}",
                 "activity_type": "rescue_completed" if is_done else "rescue_started",
@@ -922,7 +936,7 @@ def get_activity_feed(
             _add_event({
                 "id": f"scn_evt_{scn.id}",
                 "activity_type": "satellite_updated",
-                "description": f"{scn.sensor} ({scn.role.replace('_', ' ')}) scene recorded: {scn.scene_id}",
+                "description": f"{scn.sensor} ({(scn.role or 'pass').replace('_', ' ')}) scene recorded: {scn.scene_id}",
                 "timestamp": _to_utc(scn.acquisition_time or scn.created_at) or now,
                 "location": _format_location(inc.state, inc.district) if inc else "India AOI",
                 "category": "satellite",

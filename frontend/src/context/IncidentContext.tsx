@@ -20,8 +20,10 @@ interface IncidentContextValue {
   featureLoading: boolean;
   loading: boolean;
   error: string | null;
+  includeDemo?: boolean;
+  setIncludeDemo?: (include: boolean) => void;
   selectIncident: (incidentId: string) => void;
-  refreshIncidents: () => Promise<void>;
+  refreshIncidents: (includeDemoOverride?: boolean) => Promise<void>;
   inspectFeature: (featureType: string, featureId: string) => Promise<void>;
   clearFeature: () => void;
   copilotOpen: boolean;
@@ -42,6 +44,7 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const [includeDemo, setIncludeDemoState] = useState(true);
 
   const loadIncidentDetails = useCallback(async (inc: Incident) => {
     setActiveIncident(inc);
@@ -59,33 +62,47 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
-  const refreshIncidents = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [h, mc, incList] = await Promise.all([
-        apiClient.getHealth().catch(() => null),
-        apiClient.getMapConfig().catch(() => null),
-        apiClient.listIncidents({ page_size: 50 }),
-      ]);
-      if (h) setHealth(h);
-      if (mc) setMapConfig(mc);
-      setIncidents(incList.items);
-      if (incList.items.length > 0) {
-        const current = activeIncident
-          ? incList.items.find((i) => i.id === activeIncident.id) || incList.items[0]
-          : incList.items[0];
-        await loadIncidentDetails(current);
-      } else {
-        setActiveIncident(null);
-        setSummary(null);
+  const refreshIncidents = useCallback(
+    async (includeDemoOverride?: boolean) => {
+      const effectiveDemo =
+        includeDemoOverride !== undefined ? includeDemoOverride : includeDemo;
+      setLoading(true);
+      setError(null);
+      try {
+        const [h, mc, incList] = await Promise.all([
+          apiClient.getHealth().catch(() => null),
+          apiClient.getMapConfig().catch(() => null),
+          apiClient.listIncidents({ page_size: 50, include_demo: effectiveDemo }),
+        ]);
+        setHealth(h);
+        if (mc) setMapConfig(mc);
+        setIncidents(incList.items);
+        if (incList.items.length > 0) {
+          const current = activeIncident
+            ? incList.items.find((i) => i.id === activeIncident.id) || incList.items[0]
+            : incList.items[0];
+          await loadIncidentDetails(current);
+        } else {
+          setActiveIncident(null);
+          setSummary(null);
+        }
+      } catch (err) {
+        setHealth(null);
+        setError(err instanceof Error ? err.message : 'Unable to reach RELIEF360 backend API.');
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reach RELIEF360 backend API.');
-    } finally {
-      setLoading(false);
-    }
-  }, [activeIncident, loadIncidentDetails]);
+    },
+    [activeIncident, includeDemo, loadIncidentDetails]
+  );
+
+  const setIncludeDemo = useCallback(
+    (include: boolean) => {
+      setIncludeDemoState(include);
+      void refreshIncidents(include);
+    },
+    [refreshIncidents]
+  );
 
   useEffect(() => {
     void refreshIncidents();
@@ -133,6 +150,8 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         featureLoading,
         loading,
         error,
+        includeDemo,
+        setIncludeDemo,
         selectIncident,
         refreshIncidents,
         inspectFeature,

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -13,15 +13,14 @@ import {
   Radio,
   Route,
   Search,
-  Send,
   ShieldAlert,
   Sun,
-  X,
 } from 'lucide-react';
-import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
 import { useTheme, type ThemePreference } from '../context/ThemeContext';
-import type { CopilotResponse, CopilotStatusResponse } from '../types/relief360';
+import { CopilotAssistantPanel } from './copilot/CopilotAssistantPanel';
+import { SidebarResizeHandle } from './copilot/SidebarResizeHandle';
+import { useResizableSidebar } from './copilot/useResizableSidebar';
 import { HazardBadge, ProvenanceBadge } from './StatusBadges';
 
 const NAV_ITEMS = [
@@ -29,18 +28,11 @@ const NAV_ITEMS = [
   { to: '/mapping', label: 'Disaster Mapping', icon: Layers },
   { to: '/impact', label: 'Impact Assessment', icon: AlertTriangle },
   { to: '/rescue', label: 'Rescue Operations', icon: Route },
-  { to: '/copilot', label: 'RELIEF360 Copilot', icon: Bot },
+  { to: '/copilot', label: 'Sarthi', icon: Bot },
   { to: '/watch', label: 'Disaster Watch', icon: Radio },
   { to: '/reports', label: 'Reports & Intel', icon: FileText },
   { to: '/preparedness', label: 'Preparedness', icon: ShieldAlert },
   { to: '/explore', label: 'Explore Disasters', icon: Compass },
-];
-
-const QUICK_PROMPTS = [
-  'Summarize the current disaster situation',
-  'Which settlements are isolated?',
-  'Which roads are currently inaccessible?',
-  'Where should rescue resources be prioritized?',
 ];
 
 export const AppShell: React.FC = () => {
@@ -51,44 +43,19 @@ export const AppShell: React.FC = () => {
     selectIncident,
     copilotOpen,
     setCopilotOpen,
-    executeWorkspaceAction,
   } = useIncident();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const drawerSidebar = useResizableSidebar({
+    widthStorageKey: 'sarthi_drawer_width',
+    defaultWidth: 384,
+    minWidth: 280,
+    maxWidth: 600,
+    side: 'right',
+    cssVarName: '--sarthi-drawer-w',
+  });
   const navigate = useNavigate();
   const location = useLocation();
-
-  // Persistent Copilot Drawer State
-  const [copilotStatus, setCopilotStatus] = useState<CopilotStatusResponse | null>(null);
-  const [copilotInput, setCopilotInput] = useState('');
-  const [copilotLoading, setCopilotLoading] = useState(false);
-  const [copilotError, setCopilotError] = useState<string | null>(null);
-  const [copilotReply, setCopilotReply] = useState<CopilotResponse | null>(null);
-
-  useEffect(() => {
-    if (!copilotOpen || copilotStatus) return;
-    apiClient
-      .getCopilotStatus()
-      .then(setCopilotStatus)
-      .catch(() => {
-        setCopilotStatus(null);
-      });
-  }, [copilotOpen, copilotStatus]);
-
-  const askCopilot = async (question: string) => {
-    const trimmed = question.trim();
-    if (!trimmed) return;
-    setCopilotLoading(true);
-    setCopilotError(null);
-    try {
-      const res = await apiClient.queryCopilot(trimmed, activeIncident?.id);
-      setCopilotReply(res);
-    } catch (err) {
-      setCopilotError(err instanceof Error ? err.message : 'Copilot query failed.');
-    } finally {
-      setCopilotLoading(false);
-    }
-  };
 
   const cycleTheme = () => {
     const order: ThemePreference[] = ['light', 'dark', 'system'];
@@ -239,7 +206,7 @@ export const AppShell: React.FC = () => {
             }`}
           >
             <Bot className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Copilot</span>
+            <span className="hidden sm:inline">Sarthi</span>
           </button>
         </div>
       </header>
@@ -297,194 +264,42 @@ export const AppShell: React.FC = () => {
         {/* Main Active View */}
         <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           <div key={location.pathname} className="r360-page-enter flex min-h-0 flex-1 flex-col">
-            <Outlet />
+            <Suspense
+              fallback={
+                <div className="flex h-full w-full items-center justify-center bg-[var(--bg-canvas)] p-6">
+                  <div className="r360-skeleton h-8 w-48 rounded-md" />
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
           </div>
         </main>
 
-        {/* Persistent Copilot Drawer */}
+        {/* Persistent Streaming Sarthi Drawer */}
         {copilotOpen && (
-          <aside className="r360-shell r360-drawer-enter z-20 flex w-80 shrink-0 flex-col border-l shadow-xl sm:w-96">
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3.5 py-2.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-                <Bot className="h-4 w-4 text-[var(--accent-primary)]" />
-                <span>RELIEF360 Copilot</span>
-              </div>
-              <button
-                onClick={() => setCopilotOpen(false)}
-                className="rounded-md p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-                aria-label="Close Copilot drawer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 space-y-3 overflow-y-auto p-3.5 text-xs">
-              <div className="r360-surface rounded-lg p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-[var(--text-primary)]">
-                    Grounded Intelligence
-                  </span>
-                  <span className="font-mono-data text-[10px] text-[var(--text-muted)]">
-                    {copilotStatus?.configured
-                      ? `${copilotStatus.provider}${copilotStatus.model ? ` · ${copilotStatus.model}` : ''}`
-                      : 'Deterministic Grounding'}
-                  </span>
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
-                  Answers use verified PostGIS, routing, watch, and incident records for{' '}
-                  <strong className="text-[var(--text-secondary)]">
-                    {activeIncident ? activeIncident.name : 'the active workspace'}
-                  </strong>
-                  . Unavailable metrics are never fabricated.
-                </p>
-              </div>
-
-              <div className="space-y-1">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  Quick Operational Prompts
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {QUICK_PROMPTS.map((q) => (
-                    <button
-                      key={q}
-                      type="button"
-                      disabled={copilotLoading}
-                      onClick={() => {
-                        setCopilotInput(q);
-                        void askCopilot(q);
-                      }}
-                      className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-left text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-50"
-                    >
-                      {q}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {copilotError && (
-                <div className="rounded-lg border border-red-300 bg-red-50 p-2.5 text-[11px] text-red-700 dark:border-red-500/40 dark:bg-red-950/30 dark:text-red-300">
-                  {copilotError}
-                </div>
-              )}
-
-              {copilotLoading && (
-                <div className="space-y-2">
-                  <div className="r360-skeleton h-4 w-3/4 rounded" />
-                  <div className="r360-skeleton h-20 rounded" />
-                </div>
-              )}
-
-              {copilotReply && !copilotLoading && (
-                <div className="space-y-2.5">
-                  <div className="r360-panel rounded-lg p-3">
-                    <div className="mb-1 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
-                      <span>Provider: {copilotReply.llm?.provider || 'grounded'}</span>
-                      <span className="font-mono-data">{copilotReply.mode}</span>
-                    </div>
-                    <p className="whitespace-pre-wrap leading-relaxed text-[var(--text-primary)]">
-                      {copilotReply.answer}
-                    </p>
-                  </div>
-
-                  {copilotReply.verified_facts.length > 0 && (
-                    <div className="rounded-lg border border-emerald-300 bg-emerald-50/70 p-2.5 dark:border-emerald-500/35 dark:bg-emerald-950/20">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                        Verified Facts
-                      </div>
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-emerald-900 dark:text-emerald-200">
-                        {copilotReply.verified_facts.map((fact, idx) => (
-                          <li key={idx}>{fact}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {copilotReply.estimates.length > 0 && (
-                    <div className="rounded-lg border border-sky-300 bg-sky-50/70 p-2.5 dark:border-sky-500/35 dark:bg-sky-950/20">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">
-                        Estimates
-                      </div>
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-sky-900 dark:text-sky-200">
-                        {copilotReply.estimates.map((est, idx) => (
-                          <li key={idx}>{est}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {copilotReply.unavailable_information.length > 0 && (
-                    <div className="rounded-lg border border-amber-300 bg-amber-50/70 p-2.5 dark:border-amber-500/35 dark:bg-amber-950/20">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                        Unavailable Information
-                      </div>
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-amber-900 dark:text-amber-200">
-                        {copilotReply.unavailable_information.map((unav, idx) => (
-                          <li key={idx}>{unav}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {copilotReply.workspace_actions && copilotReply.workspace_actions.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {copilotReply.workspace_actions.map((act, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => executeWorkspaceAction?.(act, (p) => navigate(p))}
-                          className="rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-2 py-1 text-[11px] font-medium text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/20"
-                        >
-                          {act.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {copilotReply.proposed_actions && copilotReply.proposed_actions.length > 0 && (
-                    <div className="rounded-lg border border-rose-300 bg-rose-50/70 p-2.5 dark:border-rose-500/40 dark:bg-rose-950/20">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">
-                        {copilotReply.proposed_actions.length} Critical Action(s) Pending Operator Approval
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCopilotOpen(false);
-                          navigate('/copilot');
-                        }}
-                        className="mt-1.5 rounded bg-rose-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-rose-700"
-                      >
-                        Review & Approve in Copilot
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void askCopilot(copilotInput);
-              }}
-              className="flex items-center gap-2 border-t border-[var(--border-subtle)] p-2.5"
+          <>
+            <SidebarResizeHandle
+              className="hidden sm:flex"
+              handleRef={drawerSidebar.handleRef}
+              ariaLabel="Resize Sarthi drawer"
+              valueNow={drawerSidebar.width}
+              valueMin={drawerSidebar.minWidth}
+              valueMax={drawerSidebar.maxWidth}
+              isDragging={drawerSidebar.isDragging}
+              onPointerDown={drawerSidebar.handlePointerDown}
+              onDoubleClick={drawerSidebar.resetWidth}
+              onKeyDown={drawerSidebar.handleKeyDown}
+            />
+            <aside
+              ref={drawerSidebar.panelRef}
+              aria-label="Sarthi assistant drawer"
+              style={{ '--sarthi-drawer-w': `${drawerSidebar.width}px` } as React.CSSProperties}
+              className="r360-shell r360-drawer-enter z-20 flex w-full shrink-0 flex-col border-l shadow-xl sm:w-[var(--sarthi-drawer-w)]"
             >
-              <input
-                type="text"
-                value={copilotInput}
-                onChange={(e) => setCopilotInput(e.target.value)}
-                placeholder="Ask about isolated zones, routes, teams..."
-                className="r360-input flex-1 rounded-md px-2.5 py-1.5 text-xs"
-              />
-              <button
-                type="submit"
-                disabled={copilotLoading || !copilotInput.trim()}
-                className="inline-flex items-center justify-center rounded-md bg-[var(--accent-primary)] px-2.5 py-1.5 text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-                aria-label="Send Copilot prompt"
-              >
-                <Send className="h-3.5 w-3.5" />
-              </button>
-            </form>
-          </aside>
+              <CopilotAssistantPanel variant="drawer" onClose={() => setCopilotOpen(false)} />
+            </aside>
+          </>
         )}
       </div>
     </div>

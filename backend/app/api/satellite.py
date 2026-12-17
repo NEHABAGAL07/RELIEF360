@@ -144,12 +144,22 @@ async def discover_sentinel1_for_incident(
         )
 
     _validate_date_range(start_date, end_date)
-    return await discover_sentinel1_products(
-        bbox=bbox,
-        start_date=start_date,
-        end_date=end_date,
-        limit=limit,
-    )
+    try:
+        return await discover_sentinel1_products(
+            bbox=bbox,
+            start_date=start_date,
+            end_date=end_date,
+            limit=limit,
+        )
+    except Exception as exc:
+        logger.warning("Incident satellite discovery failed for %s: %s", incident_id, exc)
+        return {
+            "status": "error",
+            "source": "Copernicus Data Space Ecosystem (CDSE) OData",
+            "total_matched": 0,
+            "error": f"Discovery failed: {exc}",
+            "products": [],
+        }
 
 
 @router.get("/products/{product_id}")

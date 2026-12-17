@@ -11,6 +11,8 @@ import {
   Info,
   MapPin,
   MessageSquarePlus,
+  PanelRightClose,
+  PanelRightOpen,
   Radio,
   Search,
   Send,
@@ -23,6 +25,10 @@ import {
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
 import { ProvenanceBadge } from '../components/StatusBadges';
+import { CopilotAssistantPanel } from '../components/copilot/CopilotAssistantPanel';
+import { SidebarResizeHandle } from '../components/copilot/SidebarResizeHandle';
+import { getCopilotV2Status } from '../components/copilot/copilotApi';
+import { useResizableSidebar } from '../components/copilot/useResizableSidebar';
 import type {
   CopilotActionProposal,
   CopilotConversationSummary,
@@ -58,6 +64,7 @@ export const CopilotPage: React.FC = () => {
   } = useIncident();
   const navigate = useNavigate();
 
+  const [sarthiV2Available, setSarthiV2Available] = useState(false);
   const [status, setStatus] = useState<CopilotStatusResponse | null>(null);
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
@@ -72,7 +79,36 @@ export const CopilotPage: React.FC = () => {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const [rightTab, setRightTab] = useState<'knowledge' | 'actions' | 'risk' | 'intake'>('knowledge');
+  const opsSidebar = useResizableSidebar({
+    widthStorageKey: 'sarthi_ops_sidebar_width',
+    collapsedStorageKey: 'sarthi_ops_sidebar_collapsed',
+    defaultWidth: 340,
+    minWidth: 240,
+    maxWidth: 520,
+    side: 'right',
+    cssVarName: '--sarthi-sidebar-w',
+  });
 
+  useEffect(() => {
+    let active = true;
+    const ctrl = new AbortController();
+    getCopilotV2Status(ctrl.signal)
+      .then(() => {
+        if (active) setSarthiV2Available(true);
+      })
+      .catch(() => {
+        if (active) {
+          setSarthiV2Available(false);
+          void apiClient.getCopilotStatus().then((res) => {
+            if (active) setStatus(res);
+          }).catch(() => {});
+        }
+      });
+    return () => {
+      active = false;
+      ctrl.abort();
+    };
+  }, []);
   const [kbQuery, setKbQuery] = useState('');
   const [kbDocs, setKbDocs] = useState<Array<Record<string, any>>>([]);
   const [kbChunks, setKbChunks] = useState<Array<Record<string, any>>>([]);
@@ -127,10 +163,6 @@ export const CopilotPage: React.FC = () => {
   }, [activeIncident]);
 
   useEffect(() => {
-    apiClient
-      .getCopilotStatus()
-      .then(setStatus)
-      .catch(() => setStatus(null));
     void loadKnowledge();
     void loadSidebarTelemetry();
   }, [loadKnowledge, loadSidebarTelemetry]);
@@ -296,7 +328,8 @@ export const CopilotPage: React.FC = () => {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
-      {/* Top Header */}
+      {/* Legacy Header only shown when Sarthi v2 streaming endpoint is absent */}
+      {!sarthiV2Available && (
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-2.5 text-xs">
         <div className="flex items-center gap-2">
           <Bot className="h-4 w-4 text-[var(--accent-primary)]" />
@@ -347,11 +380,18 @@ export const CopilotPage: React.FC = () => {
           )}
         </div>
       </div>
+      )}
 
-      {/* Main 3-Column Workspace */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-12">
+      {/* Main Workspace */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+        {sarthiV2Available ? (
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <CopilotAssistantPanel variant="page" />
+          </div>
+        ) : (
+        <>
         {/* Left: Conversation Sessions & Live Monitoring */}
-        <aside className="hidden lg:flex lg:col-span-3 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] overflow-y-auto p-3 space-y-3 text-xs">
+        <aside className="hidden lg:flex lg:w-64 xl:w-72 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] overflow-y-auto p-3 space-y-3 text-xs">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-[var(--text-primary)]">Sessions</span>
             <button
@@ -433,7 +473,7 @@ export const CopilotPage: React.FC = () => {
         </aside>
 
         {/* Center: Interactive Query Stream */}
-        <div className="flex min-h-0 flex-col lg:col-span-6 border-r border-[var(--border-subtle)]">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 space-y-2.5">
             <form
               onSubmit={(e) => {
@@ -705,29 +745,87 @@ export const CopilotPage: React.FC = () => {
             )}
           </div>
         </div>
+        </>
+        )}
 
-        {/* Right: Tabbed Operational Panels (SOP Knowledge Default + Actions + Predictive Risk + Field Intake) */}
-        <aside className="flex min-h-0 flex-col lg:col-span-3 bg-[var(--bg-canvas)] overflow-hidden text-xs">
-          <div className="grid grid-cols-4 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[10px] font-medium">
-            {[
-              { id: 'knowledge', label: 'SOP Docs' },
-              { id: 'actions', label: `Actions${pendingCount ? ` (${pendingCount})` : ''}` },
-              { id: 'risk', label: 'Risk' },
-              { id: 'intake', label: 'Field Intake' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setRightTab(tab.id as any)}
-                className={`border-b-2 px-1.5 py-2 text-center transition-colors ${
-                  rightTab === tab.id
-                    ? 'border-[var(--accent-primary)] text-[var(--accent-primary)]'
-                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                }`}
+        {/* Resizable & Collapsible Right Operational Sidebar */}
+        {opsSidebar.collapsed ? (
+          <aside
+            aria-label="Sarthi operational sidebar"
+            className="flex shrink-0 items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs lg:w-10 lg:flex-col lg:justify-start lg:gap-2.5 lg:border-t-0 lg:border-l lg:px-1 lg:py-2.5"
+          >
+            <button
+              type="button"
+              onClick={opsSidebar.toggleCollapsed}
+              aria-label="Expand Sarthi sidebar"
+              aria-expanded={false}
+              title="Expand sidebar"
+              className="inline-flex items-center gap-1.5 rounded-md p-1.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--accent-primary)]"
+            >
+              <PanelRightOpen className="h-4 w-4 shrink-0" />
+              <span className="text-[11px] font-medium lg:hidden">Expand Sidebar</span>
+            </button>
+            {pendingCount > 0 && (
+              <span
+                title={`${pendingCount} pending action(s)`}
+                className="rounded-full bg-rose-500/15 px-1.5 py-0.5 font-mono-data text-[10px] font-semibold text-rose-600 dark:text-rose-300"
               >
-                {tab.label}
-              </button>
-            ))}
+                {pendingCount}
+              </span>
+            )}
+          </aside>
+        ) : (
+        <>
+        <SidebarResizeHandle
+          className="hidden lg:flex"
+          handleRef={opsSidebar.handleRef}
+          ariaLabel="Resize Sarthi sidebar"
+          valueNow={opsSidebar.width}
+          valueMin={opsSidebar.minWidth}
+          valueMax={opsSidebar.maxWidth}
+          isDragging={opsSidebar.isDragging}
+          onPointerDown={opsSidebar.handlePointerDown}
+          onDoubleClick={opsSidebar.resetWidth}
+          onKeyDown={opsSidebar.handleKeyDown}
+        />
+        <aside
+          ref={opsSidebar.panelRef}
+          aria-label="Sarthi operational sidebar"
+          style={{ '--sarthi-sidebar-w': `${opsSidebar.width}px` } as React.CSSProperties}
+          className="flex max-h-[42vh] min-h-0 w-full shrink-0 flex-col overflow-hidden border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs lg:max-h-none lg:w-[var(--sarthi-sidebar-w)] lg:border-t-0"
+        >
+          <div className="flex items-stretch border-b border-[var(--border-subtle)] bg-[var(--bg-panel)]">
+            <div className="grid flex-1 grid-cols-4 text-[10px] font-medium">
+              {[
+                { id: 'knowledge', label: 'SOP Docs' },
+                { id: 'actions', label: `Actions${pendingCount ? ` (${pendingCount})` : ''}` },
+                { id: 'risk', label: 'Risk' },
+                { id: 'intake', label: 'Field Intake' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setRightTab(tab.id as any)}
+                  className={`border-b-2 px-1.5 py-2 text-center transition-colors ${
+                    rightTab === tab.id
+                      ? 'border-[var(--accent-primary)] text-[var(--accent-primary)]'
+                      : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={opsSidebar.toggleCollapsed}
+              aria-label="Collapse Sarthi sidebar"
+              aria-expanded={true}
+              title="Collapse sidebar"
+              className="flex shrink-0 items-center justify-center border-l border-[var(--border-subtle)] px-2.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              <PanelRightClose className="h-3.5 w-3.5" />
+            </button>
           </div>
 
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
@@ -950,6 +1048,8 @@ export const CopilotPage: React.FC = () => {
             )}
           </div>
         </aside>
+        </>
+        )}
       </div>
     </div>
   );

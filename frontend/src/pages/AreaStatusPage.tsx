@@ -21,10 +21,10 @@ export const AreaStatusPage: React.FC<AreaStatusPageProps> = ({
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
-      <div className="flex items-center justify-between border-b border-[#1c2c5c] bg-[#081126] px-4 py-2.5 text-xs">
+      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-2.5 text-xs">
         <div className="flex items-center gap-2.5">
-          <h1 className="text-sm font-semibold text-white">{title}</h1>
-          <span className="rounded border border-cyan-500/40 bg-cyan-500/10 px-1.5 py-0.5 text-[10px] font-mono text-cyan-300">
+          <h1 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h1>
+          <span className="rounded border border-sky-300 bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] text-sky-700 dark:border-cyan-500/40 dark:bg-cyan-500/10 dark:text-cyan-300">
             {phaseLabel}
           </span>
           {activeIncident && (
@@ -35,20 +35,20 @@ export const AreaStatusPage: React.FC<AreaStatusPageProps> = ({
             />
           )}
         </div>
-        <div className="text-[11px] text-slate-400">
+        <div className="text-[11px] text-[var(--text-muted)]">
           {activeIncident ? activeIncident.name : 'No active incident selected'}
         </div>
       </div>
 
       <div className="flex flex-1 overflow-hidden">
-        <div className="w-80 shrink-0 border-r border-[#1c2c5c] bg-[#050b1a] p-4 text-xs space-y-3 overflow-y-auto">
-          <div className="rounded border border-[#1c2c5c] bg-[#0e1a38] p-3">
-            <div className="font-semibold text-slate-100">{title}</div>
-            <p className="mt-1.5 text-slate-300 leading-relaxed">{description}</p>
+        <div className="w-80 shrink-0 space-y-3 overflow-y-auto border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 text-xs">
+          <div className="r360-panel rounded p-3">
+            <div className="font-semibold text-[var(--text-primary)]">{title}</div>
+            <p className="mt-1.5 leading-relaxed text-[var(--text-secondary)]">{description}</p>
           </div>
-          <div className="rounded border border-[#1c2c5c] bg-[#081126] p-3 text-[11px] text-slate-400">
+          <div className="r360-surface rounded p-3 text-[11px] text-[var(--text-muted)]">
             Shared Incident Context:{' '}
-            <span className="font-mono text-slate-200">
+            <span className="font-mono text-[var(--text-primary)]">
               {activeIncident ? activeIncident.id : 'None'}
             </span>
           </div>

@@ -4,6 +4,11 @@ import maplibregl from 'maplibre-gl';
 import { Relief360Map } from '../components/Relief360Map';
 import { useIncident } from '../context/IncidentContext';
 import type { CommandCenterMapLayersResponse, MapConfig } from '../types/relief360';
+import {
+  ENGLISH_NAME_TEXT_FIELD,
+  enforceEnglishVectorStyle,
+  formatCoordinatePair,
+} from '../utils/mapLanguage';
 
 vi.mock('../context/IncidentContext', () => ({
   useIncident: vi.fn(),
@@ -30,18 +35,63 @@ function mockIncidentContext(mapConfig: MapConfig | null) {
   });
 }
 
-describe('OSM Dark Mode basemap rendering', () => {
+describe('English vector basemap rendering & label enforcement', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('uses free OSM tiles and attribution by default with dark filter isolated to tile container', () => {
+  it('loads OpenFreeMap vector style with English-only symbol expressions and no CSS invert on dark vector', async () => {
     const OriginalMap = maplibregl.Map;
+    const basemapInstances: maplibregl.Map[] = [];
     const mapSpy = vi
       .spyOn(maplibregl, 'Map')
       .mockImplementation(function (this: maplibregl.Map, opts: maplibregl.MapOptions): maplibregl.Map {
-        return new OriginalMap(opts);
+        const inst = new OriginalMap(opts);
+        if (opts.interactive === false) {
+          basemapInstances.push(inst);
+        }
+        return inst;
       });
+
+    const sampleUpstreamStyle = {
+      version: 8,
+      sources: {
+        openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
+      },
+      layers: [
+        { id: 'background', type: 'background', paint: { 'background-color': 'rgb(12,12,12)' } },
+        {
+          id: 'place_country_major',
+          type: 'symbol',
+          source: 'openmaptiles',
+          'source-layer': 'place',
+          layout: {
+            'text-field': [
+              'case',
+              ['has', 'name:nonlatin'],
+              ['concat', ['get', 'name:latin'], '\n', ['get', 'name:nonlatin']],
+              ['coalesce', ['get', 'name_en'], ['get', 'name']],
+            ],
+          },
+        },
+        {
+          id: 'highway_name_motorway',
+          type: 'symbol',
+          source: 'openmaptiles',
+          'source-layer': 'transportation_name',
+          layout: { 'text-field': ['to-string', ['get', 'ref']] },
+        },
+      ],
+    };
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/map/styles/dark')) {
+        return new Response(JSON.stringify(sampleUpstreamStyle), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    }) as typeof fetch;
+
     mockIncidentContext(null);
 
     render(<Relief360Map />);
@@ -50,43 +100,48 @@ describe('OSM Dark Mode basemap rendering', () => {
     expect(mapSpy).toHaveBeenCalledTimes(2);
 
     const basemapOptions = mapSpy.mock.calls[0]?.[0];
-    const basemapStyle = basemapOptions?.style as maplibregl.StyleSpecification;
     expect(basemapOptions?.interactive).toBe(false);
-    expect(basemapStyle.sources.basemap).toEqual({
-      type: 'raster',
-      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      attribution: '© OpenStreetMap contributors',
-      maxzoom: 19,
-    });
-    expect(basemapStyle.layers).toEqual([
-      { id: 'basemap-layer', type: 'raster', source: 'basemap' },
-    ]);
 
     const overlayStyle = mapSpy.mock.calls[1]?.[0]?.style as maplibregl.StyleSpecification;
     expect(overlayStyle.sources).toEqual({});
     expect(overlayStyle.layers).toEqual([]);
 
+    await waitFor(() => {
+      expect(basemapInstances[0]?.setStyle).toHaveBeenCalledTimes(1);
+    });
+
+    const appliedStyle = (
+      basemapInstances[0].setStyle as unknown as ReturnType<typeof vi.fn>
+    ).mock.calls[0][0] as maplibregl.StyleSpecification;
+    const countryLayer = appliedStyle.layers.find((l) => l.id === 'place_country_major') as
+      | { layout?: Record<string, unknown> }
+      | undefined;
+    const shieldLayer = appliedStyle.layers.find((l) => l.id === 'highway_name_motorway') as
+      | { layout?: Record<string, unknown> }
+      | undefined;
+
+    expect(countryLayer?.layout?.['text-field']).toEqual(ENGLISH_NAME_TEXT_FIELD);
+    expect(JSON.stringify(countryLayer?.layout?.['text-field'])).not.toContain('name:nonlatin');
+    expect(shieldLayer?.layout?.['text-field']).toEqual(['to-string', ['get', 'ref']]);
+
     const tileWrapper = screen.getByTestId('resqx-basemap-tiles');
-    const overlayCanvas = screen.getByTestId('resqx-map-canvas');
-    expect(tileWrapper).toHaveClass('resqx-dark-tile-layer');
-    expect(overlayCanvas).not.toHaveClass('resqx-dark-tile-layer');
-    expect(screen.getByText(/© OpenStreetMap contributors/i)).toBeInTheDocument();
+    expect(tileWrapper).not.toHaveClass('resqx-dark-tile-layer');
+    expect(screen.getByText(/© OpenFreeMap/i)).toBeInTheDocument();
   });
 
-  it('disables dark tile filter when switching to satellite or light OSM basemap', () => {
+  it('isolates dark raster filter strictly to raster osm_dark basemaps and removes it on satellite switch', () => {
     mockIncidentContext({
       default_basemap: 'osm_dark',
       basemaps: [
         {
           id: 'osm_dark',
-          label: 'OSM Dark Mode (Operational)',
+          label: 'Legacy Raster Dark Mode',
           kind: 'raster',
-          tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-          attribution: '© OpenStreetMap contributors (ODbL)',
+          tiles: ['https://tiles.example.org/{z}/{x}/{y}.png'],
+          attribution: '© OpenStreetMap contributors',
           max_zoom: 19,
           is_satellite: false,
-          notice: 'Basemap only.',
+          notice: 'Raster fallback.',
         },
         {
           id: 'esri_world_imagery',
@@ -114,6 +169,37 @@ describe('OSM Dark Mode basemap rendering', () => {
     });
 
     expect(tileWrapper).not.toHaveClass('resqx-dark-tile-layer');
+  });
+
+  it('rewrites all non-shield style layers to English-first and formats global hemisphere coordinates', () => {
+    const rewritten = enforceEnglishVectorStyle(
+      {
+        version: 8,
+        sources: {},
+        layers: [
+          {
+            id: 'water_name',
+            type: 'symbol',
+            source: 'openmaptiles',
+            layout: { 'text-field': ['concat', ['get', 'name:latin'], '\n', ['get', 'name:nonlatin']] },
+          },
+          {
+            id: 'highway-shield-non-us',
+            type: 'symbol',
+            source: 'openmaptiles',
+            layout: { 'text-field': ['to-string', ['get', 'ref']] },
+          },
+        ],
+      } as maplibregl.StyleSpecification,
+      'osm_standard'
+    );
+    const waterLayer = rewritten.layers[0] as { layout?: Record<string, unknown> };
+    const shieldLayer = rewritten.layers[1] as { layout?: Record<string, unknown> };
+    expect(waterLayer.layout?.['text-field']).toEqual(ENGLISH_NAME_TEXT_FIELD);
+    expect(shieldLayer.layout?.['text-field']).toEqual(['to-string', ['get', 'ref']]);
+
+    expect(formatCoordinatePair(18.5204, 73.8567)).toBe('18.5204° N, 73.8567° E');
+    expect(formatCoordinatePair(-23.5505, -46.6333)).toBe('23.5505° S, 46.6333° W');
   });
 
   it('registers clustered Command Center layers without text-field glyph dependency', async () => {
@@ -208,7 +294,7 @@ describe('OSM Dark Mode basemap rendering', () => {
       opts: maplibregl.MapOptions
     ): maplibregl.Map {
       const inst = new OriginalMap(opts);
-      const isBasemap = Object.keys((opts.style as maplibregl.StyleSpecification)?.sources || {}).includes('basemap');
+      const isBasemap = opts.interactive === false;
       if (isBasemap) {
         inst.on = vi.fn((event: string, cb: (ev?: unknown) => void) => {
           listeners[event] = listeners[event] || [];

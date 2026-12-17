@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-from geoalchemy2 import functions as geo_func
 from sqlalchemy import case, func, select, update
 from sqlalchemy.orm import Session
 
@@ -13,13 +12,9 @@ from app.models.geospatial import (
     FloodResult,
     InfrastructureAsset,
     PopulationExposure,
-    ProcessingJob,
     RoadSegment,
-    SatelliteDownload,
-    SatelliteScene,
     Settlement,
     ShelterStatus,
-    VulnerabilityAssessment,
 )
 from app.repositories.base import BaseRepository, is_postgresql_session
 from app.services.spatial_queries import (

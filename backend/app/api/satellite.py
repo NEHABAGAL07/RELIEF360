@@ -144,7 +144,6 @@ async def discover_sentinel1_for_incident(
         )
 
     _validate_date_range(start_date, end_date)
-
     try:
         return await discover_sentinel1_products(
             bbox=bbox,

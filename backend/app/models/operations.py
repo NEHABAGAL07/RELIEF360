@@ -251,3 +251,59 @@ class SituationReport(Base):
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     reviewed_by: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class CopilotConversation(Base):
+    __tablename__ = "copilot_conversations"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: new_id("conv"))
+    owner_key: Mapped[str] = mapped_column(String(128), nullable=False, default="operator", index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False, default="Operational Session")
+    incident_id: Mapped[Optional[str]] = mapped_column(
+        String(64), ForeignKey("disaster_incidents.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    active_settlement_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    context_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class CopilotMessage(Base):
+    __tablename__ = "copilot_messages"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: new_id("cmsg"))
+    conversation_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("copilot_conversations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role: Mapped[str] = mapped_column(String(32), nullable=False)  # user | assistant
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    tool_calls_json: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
+    metadata_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+
+class CopilotActionProposal(Base):
+    __tablename__ = "copilot_action_proposals"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: new_id("act"))
+    conversation_id: Mapped[Optional[str]] = mapped_column(
+        String(64), ForeignKey("copilot_conversations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    incident_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("disaster_incidents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    owner_key: Mapped[str] = mapped_column(String(128), nullable=False, default="operator", index=True)
+    risk_tier: Mapped[str] = mapped_column(String(32), nullable=False, default="critical")  # read_only | low_risk | critical
+    action_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    target_location: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    resources_involved: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
+    expected_impact: Mapped[str] = mapped_column(Text, nullable=False)
+    warnings: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
+    payload_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    requires_approval: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending_approval", index=True)
+    execution_result_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    decided_by: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)

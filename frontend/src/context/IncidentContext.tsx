@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import type {
+  CopilotWorkspaceAction,
   DataAvailability,
   FeatureDetail,
   HealthResponse,
@@ -8,6 +9,15 @@ import type {
   IncidentSummaryStats,
   MapConfig,
 } from '../types/relief360';
+
+export interface PendingMapFocus {
+  lon: number;
+  lat: number;
+  zoom: number;
+  label?: string;
+  settlementId?: string;
+  key: number;
+}
 
 interface IncidentContextValue {
   health: HealthResponse | null;
@@ -28,6 +38,12 @@ interface IncidentContextValue {
   clearFeature: () => void;
   copilotOpen: boolean;
   setCopilotOpen: (open: boolean) => void;
+  pendingMapFocus?: PendingMapFocus | null;
+  setPendingMapFocus?: (target: PendingMapFocus | null) => void;
+  executeWorkspaceAction?: (
+    action: CopilotWorkspaceAction,
+    navigate?: (path: string) => void
+  ) => void;
 }
 
 const IncidentContext = createContext<IncidentContextValue | undefined>(undefined);
@@ -45,6 +61,7 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [error, setError] = useState<string | null>(null);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [includeDemo, setIncludeDemoState] = useState(true);
+  const [pendingMapFocus, setPendingMapFocus] = useState<PendingMapFocus | null>(null);
 
   const loadIncidentDetails = useCallback(async (inc: Incident) => {
     setActiveIncident(inc);
@@ -137,6 +154,46 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const clearFeature = useCallback(() => setSelectedFeature(null), []);
 
+  const executeWorkspaceAction = useCallback(
+    (action: CopilotWorkspaceAction, navigate?: (path: string) => void) => {
+      const p = action.params || {};
+      if (typeof p.incident_id === 'string' && p.incident_id) {
+        selectIncident(p.incident_id);
+      }
+      if (action.action_type === 'focus_map' || action.action_type === 'highlight_settlement') {
+        if (typeof p.lon === 'number' && typeof p.lat === 'number') {
+          setPendingMapFocus({
+            lon: p.lon,
+            lat: p.lat,
+            zoom: typeof p.zoom === 'number' ? p.zoom : 12.5,
+            label: typeof p.settlement_name === 'string' ? p.settlement_name : action.label,
+            settlementId: typeof p.settlement_id === 'string' ? p.settlement_id : undefined,
+            key: Date.now(),
+          });
+        }
+        if (typeof p.settlement_id === 'string' && p.settlement_id) {
+          void inspectFeature('settlement', p.settlement_id);
+        }
+        navigate?.('/mapping');
+        return;
+      }
+      if (action.action_type === 'open_report') {
+        if (typeof p.pdf_url === 'string' && p.pdf_url) {
+          window.open(p.pdf_url, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        navigate?.('/reports');
+        return;
+      }
+      if (typeof p.path === 'string' && p.path) {
+        navigate?.(p.path);
+      } else if (action.workspace) {
+        navigate?.(`/${action.workspace}`);
+      }
+    },
+    [inspectFeature, selectIncident]
+  );
+
   return (
     <IncidentContext.Provider
       value={{
@@ -158,6 +215,9 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         clearFeature,
         copilotOpen,
         setCopilotOpen,
+        pendingMapFocus,
+        setPendingMapFocus,
+        executeWorkspaceAction,
       }}
     >
       {children}

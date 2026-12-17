@@ -187,8 +187,15 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def ensure_postgis_extensions() -> None:
+    """Idempotently enable required PostgreSQL/PostGIS extensions on the active DB."""
+    with engine.begin() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS pgcrypto"))
+
+
 def check_database_status() -> dict:
-    """Verify PostgreSQL connectivity, PostGIS version, pgvector, permissions, and migrated schema."""
+    """Verify PostgreSQL connectivity, PostGIS version/SRID 4326, optional pgvector, and migrated schema."""
     status = {
         "connected": False,
         "postgis": False,

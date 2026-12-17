@@ -42,3 +42,4 @@ if [ -n "${READONLY_DB_PASSWORD:-}" ]; then
       GRANT SELECT ON TABLES TO "${RO_USER}";
 EOSQL
 fi
+

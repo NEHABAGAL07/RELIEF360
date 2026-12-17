@@ -22,12 +22,17 @@ POSTGIS_SYSTEM_TABLES = {
     "geometry_columns",
     "raster_columns",
     "raster_overviews",
+    "topology",
+    "layer",
 }
+POSTGIS_SYSTEM_SCHEMAS = {"tiger", "tiger_data", "topology"}
 
 
 def include_object(object, name, type_, reflected, compare_to):
-    if type_ == "table" and name in POSTGIS_SYSTEM_TABLES:
-        return False
+    if type_ == "table":
+        schema = getattr(object, "schema", None)
+        if schema in POSTGIS_SYSTEM_SCHEMAS or name in POSTGIS_SYSTEM_TABLES:
+            return False
     return True
 
 

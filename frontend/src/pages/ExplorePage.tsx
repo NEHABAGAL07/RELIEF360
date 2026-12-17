@@ -25,7 +25,10 @@ export function ExplorePage() {
   const load = useCallback(() => {
     apiClient
       .listIncidents({ hazard: hazard || undefined, page_size: 50 })
-      .then((r) => setItems(r.items))
+      .then((r) => {
+        setItems(r.items);
+        setNote((prev) => (prev.startsWith('Rate limit') || prev.startsWith('HTTP ') ? '' : prev));
+      })
       .catch(fail);
     apiClient
       .listSavedIncidents()

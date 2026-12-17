@@ -150,7 +150,12 @@ def create_app() -> FastAPI:
                 pass
 
         path = request.url.path
-        if path.startswith("/api/") and path != "/api/health" and settings.rate_limit_requests_per_minute > 0:
+        if (
+            request.method != "OPTIONS"
+            and path.startswith("/api/")
+            and path != "/api/health"
+            and settings.rate_limit_requests_per_minute > 0
+        ):
             client_ip = request.client.host if request.client else "unknown"
             now = time.monotonic()
             bucket = _RATE_BUCKETS[client_ip]

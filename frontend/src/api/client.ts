@@ -45,7 +45,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     let message =
       text ||
       (res.status >= 500
-        ? 'Cannot reach the backend. Start it on port 8000, then refresh.'
+        ? 'Cannot reach the backend. Start it on port 8001, then refresh.'
         : `HTTP ${res.status}`);
     let errorCode: string | undefined;
     if (text) {
@@ -285,7 +285,7 @@ export const apiClient = {
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       return `${proto}//${window.location.host}${path}`;
     }
-    return `ws://localhost:8000${path}`;
+    return `ws://127.0.0.1:8001${path}`;
   },
   updateIncident: (id: string, payload: Record<string, unknown>) =>
     requestJson<Incident>(`/api/incidents/${id}`, {

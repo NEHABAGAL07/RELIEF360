@@ -16,7 +16,7 @@ export interface UseResizableSidebarOptions {
 function clampWidth(value: number, minWidth: number, maxWidth: number): number {
   const viewportCap =
     typeof window !== 'undefined' && window.innerWidth >= 768
-      ? Math.max(minWidth, window.innerWidth - 220)
+      ? Math.max(minWidth, window.innerWidth - 280)
       : maxWidth;
   const effectiveMax = Math.min(maxWidth, viewportCap);
   return Math.round(Math.min(effectiveMax, Math.max(minWidth, value)));
@@ -131,6 +131,27 @@ export function useResizableSidebar({
   useEffect(() => {
     applyDomWidth(width);
   }, [applyDomWidth, width, collapsed]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let resizeRaf: number | null = null;
+    const onResize = () => {
+      if (resizeRaf !== null) return;
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = null;
+        const clamped = clampWidth(liveWidthRef.current, minWidth, maxWidth);
+        if (clamped !== liveWidthRef.current) {
+          applyDomWidth(clamped);
+          setWidthState(clamped);
+        }
+      });
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (resizeRaf !== null) window.cancelAnimationFrame(resizeRaf);
+    };
+  }, [applyDomWidth, maxWidth, minWidth]);
 
   useEffect(() => {
     return () => {

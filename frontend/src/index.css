@@ -76,6 +76,9 @@ html,
 body,
 #root {
   height: 100%;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   margin: 0;
   padding: 0;
   font-family: var(--font-sans);
@@ -84,6 +87,15 @@ body,
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   transition: background-color var(--duration-base) var(--ease-standard),
     color var(--duration-base) var(--ease-standard);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
 }
 
 .tabular-nums {
@@ -396,6 +408,13 @@ select option {
 }
 ::-webkit-scrollbar-thumb:hover {
   filter: brightness(1.1);
+}
+
+@media (max-width: 767px) {
+  .maplibregl-ctrl-group button {
+    width: 34px !important;
+    height: 34px !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

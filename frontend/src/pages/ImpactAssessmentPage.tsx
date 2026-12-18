@@ -187,9 +187,9 @@ export const ImpactAssessmentPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col md:flex-row overflow-hidden">
+      <div className="relative flex flex-1 flex-col md:flex-row overflow-hidden">
         {/* Left Analytical Panel */}
-        <div className="w-full md:w-[480px] max-h-[50%] md:max-h-none shrink-0 overflow-y-auto border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs space-y-3">
+        <div className="w-full md:w-[360px] lg:w-[440px] xl:w-[480px] max-h-[48%] md:max-h-none shrink-0 overflow-y-auto border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs space-y-3">
           {actionNotice && (
             <div className="rounded border border-sky-300 dark:border-cyan-500/40 bg-sky-50 dark:bg-cyan-950/30 p-2 text-[11px] text-sky-900 dark:text-cyan-100">
               {actionNotice}
@@ -246,7 +246,7 @@ export const ImpactAssessmentPage: React.FC = () => {
               </div>
 
               {/* Filters */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <select
                   aria-label="Filter by asset type"
                   value={assetTypeFilter}
@@ -288,12 +288,12 @@ export const ImpactAssessmentPage: React.FC = () => {
         </div>
 
         {/* Map View */}
-        <div className="flex-1 h-full min-h-[260px] relative overflow-hidden">
+        <div className="relative min-h-[240px] flex-1 overflow-hidden md:h-full">
           <Relief360Map heightClass="h-full" />
         </div>
 
         {(selectedFeature || featureLoading) && (
-          <div className="w-80 shrink-0 h-full">
+          <div className="absolute inset-y-0 right-0 z-30 h-full w-full shrink-0 sm:w-80 md:static">
             <FeatureDetailPanel
               feature={selectedFeature}
               loading={featureLoading}

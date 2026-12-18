@@ -22,6 +22,21 @@ from copilot_llm.gemini_client import GeminiCopilotOrchestrator
 from copilot_llm.tool_registry import execute_tool_call, execute_tools_parallel, list_registered_tools
 
 
+@pytest.fixture(autouse=True)
+def _isolate_copilot_env(monkeypatch):
+    """Ensure unit tests never accidentally load live keys from developer .env or hit external LLMs."""
+    clean_cfg = dict(CopilotLLMSettings.model_config)
+    clean_cfg["env_file"] = None
+    monkeypatch.setattr(CopilotLLMSettings, "model_config", clean_cfg)
+    for var in (
+        "GEMINI_API_KEY",
+        "NVIDIA_API_KEY",
+        "LLM_PRIMARY_PROVIDER",
+        "TAVILY_API_KEY",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+
 def _parse_sse(body: str):
     events = []
     for block in body.strip().split("\n\n"):
@@ -1181,7 +1196,831 @@ async def test_historical_year_query_triggers_web_grounding_and_sanitizes_conten
         ]
         done_fb = next(e for e in evts_fb if e["event"] == "done")["data"]
         assert "Assam 2024 Test Incident found" in done_fb["answer"]
-        assert "LIVE WEB / SEARCH" in done_fb["answer"]
+        assert "couldn't fetch the latest news updates right now" in done_fb["answer"].lower()
+        assert "upstream demand" not in done_fb["answer"].lower()
+        assert set(done_fb["tools_used"]) == {"get_incidents", "live_web_search"}
+    finally:
+        db.close()
+        outer.rollback()
+        conn.close()
+
+
+def test_live_workspace_mode_bypasses_demo_ids_and_prioritizes_live_tools():
+    from copilot_llm.context_manager import build_compact_system_prompt
+    from copilot_llm.gemini_client import classify_hybrid_mode
+
+    live_ctx = CopilotUIContext(analysis_mode="live", include_demo=False, selected_incident_id=None)
+    prompt = build_compact_system_prompt(live_ctx, memory_incident_id="inc_demo_assam_2024")
+    assert "Active Incident ID: None" in prompt
+    assert "Active Data Mode: LIVE" in prompt
+
+    # General disaster question in Live mode goes straight to Google Search grounding
+    use_fn_general, use_web_general = classify_hybrid_mode("Tell me about floods in Assam", live_ctx)
+    assert use_fn_general is False
+    assert use_web_general is True
+
+    # Weather query in Live mode invokes live weather API tool
+    use_fn_wx, use_web_wx = classify_hybrid_mode("What is the weather in Guwahati?", live_ctx)
+    assert use_fn_wx is True
+    assert use_web_wx is False
+
+
+def test_nvidia_config_resolution_and_placeholder_handling():
+    from copilot_llm.config import (
+        CopilotLLMSettings,
+        is_gemini_configured,
+        is_nvidia_configured,
+        resolve_primary_provider,
+    )
+
+    empty_cfg = CopilotLLMSettings(gemini_api_key="", nvidia_api_key="")
+    assert is_nvidia_configured(empty_cfg) is False
+    assert is_gemini_configured(empty_cfg) is False
+
+    placeholder_cfg = CopilotLLMSettings(
+        gemini_api_key="PASTE_YOUR_KEY",
+        nvidia_api_key="your_nvidia_api_key_here",
+    )
+    assert is_nvidia_configured(placeholder_cfg) is False
+    assert is_gemini_configured(placeholder_cfg) is False
+
+    nv_cfg = CopilotLLMSettings(
+        nvidia_api_key="nvapi-unit-test-123456",
+        gemini_api_key="AIzaUnitTest123456",
+    )
+    assert is_nvidia_configured(nv_cfg) is True
+    assert nv_cfg.nvidia_base_url == "https://integrate.api.nvidia.com/v1"
+    assert nv_cfg.nvidia_model == "nvidia/nemotron-3-ultra-550b-a55b"
+    assert resolve_primary_provider(nv_cfg) == "nvidia"
+
+    override_cfg = CopilotLLMSettings(
+        nvidia_api_key="nvapi-unit-test-123456",
+        gemini_api_key="AIzaUnitTest123456",
+        llm_primary_provider="gemini",
+    )
+    assert resolve_primary_provider(override_cfg) == "gemini"
+
+    missing_nv_cfg = CopilotLLMSettings(
+        nvidia_api_key="",
+        gemini_api_key="AIzaUnitTest123456",
+        llm_primary_provider="nvidia",
+    )
+    assert resolve_primary_provider(missing_nv_cfg) == "gemini"
+
+
+def test_openai_tools_declare_all_19_read_only_tools():
+    from copilot_llm.gemini_client import _get_openai_tools
+    from copilot_llm.tool_registry import list_registered_tools
+
+    tools = _get_openai_tools()
+    registered = {t["name"] for t in list_registered_tools()}
+    assert len(tools) == 19
+    assert len(tools) == len(registered)
+
+    declared_names = set()
+    for entry in tools:
+        assert entry["type"] == "function"
+        fn = entry["function"]
+        declared_names.add(fn["name"])
+        assert fn["description"]
+        assert fn["parameters"]["type"] == "object"
+        assert "properties" in fn["parameters"]
+
+    assert declared_names == registered
+    assert {"get_incidents", "get_live_weather", "get_live_earthquakes", "propose_map_action"}.issubset(declared_names)
+
+
+@pytest.mark.asyncio
+async def test_nvidia_nemotron_openai_streaming_and_chunked_tool_calls():
+    from types import SimpleNamespace
+    from copilot_llm.config import CopilotLLMSettings
+    from copilot_llm.context_manager import CopilotUIContext, get_session_store
+    from copilot_llm.gemini_client import GeminiCopilotOrchestrator
+
+    recorded_calls = []
+
+    async def _round_one_stream():
+        # Stream fragmented OpenAI tool_calls across chunks plus reasoning_content that must not leak
+        yield SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    delta=SimpleNamespace(
+                        content=None,
+                        reasoning_content="internal thinking step",
+                        tool_calls=[
+                            SimpleNamespace(
+                                index=0,
+                                id="call_focus_1",
+                                function=SimpleNamespace(name="propose_map_", arguments='{"action_type": "focus_location", '),
+                            )
+                        ],
+                    )
+                )
+            ]
+        )
+        yield SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    delta=SimpleNamespace(
+                        content=None,
+                        tool_calls=[
+                            SimpleNamespace(
+                                index=0,
+                                id=None,
+                                function=SimpleNamespace(
+                                    name="action",
+                                    arguments='"label": "Focus Guwahati", "location_name": "Guwahati", "center": [91.7362, 26.1445], "zoom": 11}',
+                                ),
+                            )
+                        ],
+                    )
+                )
+            ]
+        )
+
+    async def _round_two_stream():
+        for piece in ["Focused map on ", "Guwahati corridor."]:
+            yield SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(content=piece, tool_calls=None)
+                    )
+                ]
+            )
+
+    class _FakeCompletions:
+        def __init__(self):
+            self.round_idx = 0
+
+        async def create(self, **kwargs):
+            recorded_calls.append(kwargs)
+            self.round_idx += 1
+            if self.round_idx == 1:
+                return _round_one_stream()
+            return _round_two_stream()
+
+    fake_openai = SimpleNamespace(chat=SimpleNamespace(completions=_FakeCompletions()))
+
+    cfg = CopilotLLMSettings(
+        nvidia_api_key="nvapi-stream-unit-test",
+        gemini_api_key="",
+        nvidia_model="nvidia/nemotron-3-ultra-550b-a55b",
+        gemini_max_retries=0,
+    )
+    orch = GeminiCopilotOrchestrator(
+        settings=cfg,
+        openai_client_factory=lambda _k, _u: fake_openai,
+    )
+
+    session_id = "test_nvidia_chunked_tools"
+    get_session_store().clear_session(session_id)
+    events = [
+        ev
+        async for ev in orch.stream_chat(
+            session_id=session_id,
+            message="Focus map on Guwahati",
+            ui_context=CopilotUIContext(analysis_mode="demo", include_demo=True),
+        )
+    ]
+
+    ev_names = [e["event"] for e in events]
+    assert "error" not in ev_names
+    assert "tool_start" in ev_names
+    assert "map_action" in ev_names
+    assert "tool_result" in ev_names
+    assert ev_names[-1] == "done"
+
+    tokens_text = "".join(e["data"]["text"] for e in events if e["event"] == "token")
+    assert tokens_text == "Focused map on Guwahati corridor."
+    assert "internal thinking" not in tokens_text
+
+    done_data = events[-1]["data"]
+    assert done_data["model"] == "nvidia/nemotron-3-ultra-550b-a55b"
+    assert "propose_map_action" in done_data["tools_used"]
+    assert done_data["map_actions"][0]["action_type"] == "focus_location"
+    assert done_data["map_actions"][0]["location_name"] == "Guwahati"
+
+    # Verify OpenAI request payloads
+    assert len(recorded_calls) == 2
+    assert recorded_calls[0]["stream"] is True
+    assert len(recorded_calls[0]["tools"]) == 19
+    second_msgs = recorded_calls[1]["messages"]
+    assert any(m.get("role") == "tool" and m.get("tool_call_id") == "call_focus_1" for m in second_msgs)
+    get_session_store().clear_session(session_id)
+
+
+@pytest.mark.asyncio
+async def test_nvidia_failure_automatically_falls_back_to_gemini():
+    from types import SimpleNamespace
+    import httpx
+    from openai import RateLimitError
+    from copilot_llm.config import CopilotLLMSettings
+    from copilot_llm.context_manager import CopilotUIContext, get_session_store
+    from copilot_llm.gemini_client import GeminiCopilotOrchestrator
+
+    class _FailingCompletions:
+        async def create(self, **kwargs):
+            req = httpx.Request("POST", "https://integrate.api.nvidia.com/v1/chat/completions")
+            resp = httpx.Response(429, request=req)
+            raise RateLimitError(
+                "429 rate limit with key nvapi-fail-secret-key",
+                response=resp,
+                body={"error": "rate limit"},
+            )
+
+    fake_openai = SimpleNamespace(chat=SimpleNamespace(completions=_FailingCompletions()))
+
+    async def _gemini_stream():
+        part = SimpleNamespace(function_call=None, text="Recovered answer.", thought=False)
+        yield SimpleNamespace(
+            candidates=[SimpleNamespace(content=SimpleNamespace(parts=[part]), grounding_metadata=None)],
+            function_calls=[],
+            text=None,
+        )
+
+    class _FakeGeminiModels:
+        async def generate_content_stream(self, **kwargs):
+            return _gemini_stream()
+
+    fake_gemini = SimpleNamespace(aio=SimpleNamespace(models=_FakeGeminiModels()))
+
+    cfg = CopilotLLMSettings(
+        nvidia_api_key="nvapi-fail-secret-key",
+        gemini_api_key="AIzaFallbackUnitTest",
+        gemini_max_retries=0,
+    )
+    orch = GeminiCopilotOrchestrator(
+        settings=cfg,
+        openai_client_factory=lambda _k, _u: fake_openai,
+        client_factory=lambda _k: fake_gemini,
+    )
+
+    session_id = "test_nvidia_fallback_gemini"
+    get_session_store().clear_session(session_id)
+    events = [
+        ev
+        async for ev in orch.stream_chat(
+            session_id=session_id,
+            message="Summarize Assam relief shelter status",
+            ui_context=CopilotUIContext(analysis_mode="demo"),
+        )
+    ]
+
+    assert not any(e["event"] == "error" for e in events)
+    done = events[-1]
+    assert done["event"] == "done"
+    assert done["data"]["answer"] == "Recovered answer."
+    assert done["data"]["model"] == cfg.gemini_model
+    serialized = str(events)
+    assert "nvapi-fail-secret-key" not in serialized
+    get_session_store().clear_session(session_id)
+
+
+@pytest.mark.asyncio
+async def test_nvidia_only_error_sanitized_without_provider_or_secret_leak():
+    from types import SimpleNamespace
+    import httpx
+    from openai import AuthenticationError
+    from copilot_llm.config import CopilotLLMSettings
+    from copilot_llm.context_manager import CopilotUIContext
+    from copilot_llm.gemini_client import GeminiCopilotOrchestrator
+
+    secret = "nvapi-ultra-secret-token-42"
+
+    class _AuthFailCompletions:
+        async def create(self, **kwargs):
+            req = httpx.Request("POST", "https://integrate.api.nvidia.com/v1/chat/completions")
+            resp = httpx.Response(401, request=req)
+            raise AuthenticationError(
+                f"Invalid NVIDIA OpenAI API key {secret}",
+                response=resp,
+                body=None,
+            )
+
+    fake_openai = SimpleNamespace(chat=SimpleNamespace(completions=_AuthFailCompletions()))
+    cfg = CopilotLLMSettings(nvidia_api_key=secret, gemini_api_key="", gemini_max_retries=0)
+    orch = GeminiCopilotOrchestrator(
+        settings=cfg,
+        openai_client_factory=lambda _k, _u: fake_openai,
+    )
+
+    events = [
+        ev
+        async for ev in orch.stream_chat(
+            session_id="test_nv_err_only",
+            message="List active shelters",
+            ui_context=CopilotUIContext(),
+        )
+    ]
+
+    err_events = [e for e in events if e["event"] == "error"]
+    assert len(err_events) == 1
+    msg = err_events[0]["data"]["message"]
+    assert "Sarthi" in msg
+    for forbidden in (secret, "nvidia", "nemotron", "openai", "gemini"):
+        assert forbidden not in msg.lower()
+
+
+@pytest.mark.asyncio
+async def test_attachments_and_google_search_route_to_gemini_and_recover_on_429():
+    from types import SimpleNamespace
+    from google.genai import errors as genai_errors
+    from copilot_llm.config import CopilotLLMSettings
+    from copilot_llm.context_manager import CopilotUIContext, get_session_store
+    from copilot_llm.file_handler import ValidatedAttachment
+    from copilot_llm.gemini_client import GeminiCopilotOrchestrator
+
+    openai_calls = []
+
+    async def _oai_ok_stream():
+        yield SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    delta=SimpleNamespace(
+                        content="Verified DB and weather summary after web search unavailable.",
+                        tool_calls=None,
+                    )
+                )
+            ]
+        )
+
+    class _RecordingCompletions:
+        async def create(self, **kwargs):
+            openai_calls.append(kwargs)
+            return _oai_ok_stream()
+
+    fake_openai = SimpleNamespace(chat=SimpleNamespace(completions=_RecordingCompletions()))
+
+    gemini_calls = []
+
+    async def _gemini_img_stream():
+        part = SimpleNamespace(function_call=None, text="Flooded road visible.", thought=False)
+        yield SimpleNamespace(
+            candidates=[SimpleNamespace(content=SimpleNamespace(parts=[part]), grounding_metadata=None)],
+            function_calls=[],
+            text=None,
+        )
+
+    class _SwitchingGeminiModels:
+        def __init__(self, fail_429: bool = False):
+            self.fail_429 = fail_429
+
+        async def generate_content_stream(self, **kwargs):
+            gemini_calls.append(kwargs)
+            if self.fail_429:
+                raise genai_errors.APIError(429, {"error": {"message": "RESOURCE_EXHAUSTED"}})
+            return _gemini_img_stream()
+
+    # Case 1: Image attachment routes directly to Gemini without calling OpenAI
+    cfg = CopilotLLMSettings(
+        nvidia_api_key="nvapi-unit-test-key",
+        gemini_api_key="AIzaUnitTestKey",
+        gemini_max_retries=0,
+    )
+    orch_attach = GeminiCopilotOrchestrator(
+        settings=cfg,
+        openai_client_factory=lambda _k, _u: fake_openai,
+        client_factory=lambda _k: SimpleNamespace(aio=SimpleNamespace(models=_SwitchingGeminiModels(fail_429=False))),
+    )
+    att = ValidatedAttachment(
+        filename="damage.png",
+        kind="image",
+        mime_type="image/png",
+        size_bytes=8,
+        data=b"\x89PNG\r\n\x1a\n",
+    )
+    get_session_store().clear_session("test_attach_route")
+    att_events = [
+        ev
+        async for ev in orch_attach.stream_chat(
+            session_id="test_attach_route",
+            message="Analyze this flood image",
+            ui_context=CopilotUIContext(),
+            attachments=[att],
+        )
+    ]
+    assert len(openai_calls) == 0
+    assert len(gemini_calls) == 1
+    assert att_events[-1]["data"]["answer"] == "Flooded road visible."
+    get_session_store().clear_session("test_attach_route")
+
+    # Case 2: Live web grounding routes to Gemini; if Gemini returns 429, falls back to NVIDIA
+    gemini_calls.clear()
+    openai_calls.clear()
+    orch_web = GeminiCopilotOrchestrator(
+        settings=cfg,
+        openai_client_factory=lambda _k, _u: fake_openai,
+        client_factory=lambda _k: SimpleNamespace(aio=SimpleNamespace(models=_SwitchingGeminiModels(fail_429=True))),
+    )
+    get_session_store().clear_session("test_web_fallback_nv")
+    web_events = [
+        ev
+        async for ev in orch_web.stream_chat(
+            session_id="test_web_fallback_nv",
+            message="Give Assam disaster information 2025",
+            ui_context=CopilotUIContext(analysis_mode="live", include_demo=False),
+        )
+    ]
+    assert len(gemini_calls) >= 1
+    assert len(openai_calls) == 1
+    assert web_events[-1]["event"] == "done"
+    assert "Verified DB and weather summary" in web_events[-1]["data"]["answer"]
+    assert web_events[-1]["data"]["model"] == cfg.nvidia_model
+    get_session_store().clear_session("test_web_fallback_nv")
+
+
+@pytest.mark.asyncio
+async def test_tavily_search_post_auth_results_and_120s_cache(monkeypatch):
+    from copilot_llm.cache import AsyncTTLCache
+    from copilot_llm.config import CopilotLLMSettings, is_tavily_configured
+    import copilot_llm.tool_registry as reg_mod
+
+    assert is_tavily_configured(CopilotLLMSettings(tavily_api_key="")) is False
+    assert is_tavily_configured(CopilotLLMSettings(tavily_api_key="your_tavily_api_key_here")) is False
+    cfg = CopilotLLMSettings(tavily_api_key="tvly-unit-test-secret-key")
+    assert is_tavily_configured(cfg) is True
+    assert cfg.tavily_timeout_seconds == 5.0
+    assert cfg.tavily_cache_ttl_seconds == 120.0
+
+    post_calls = []
+
+    class _FakeTavilyClient:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def post(self, url, *, headers=None, json=None):
+            post_calls.append({"url": url, "headers": headers, "json": json})
+            return SimpleNamespace(
+                status_code=200,
+                json=lambda: {
+                    "results": [
+                        {
+                            "title": "IMD tracks severe cyclone approaching Odisha coast",
+                            "url": "https://mausam.imd.gov.in/cyclone-bulletin",
+                            "content": "Heavy rainfall and 90 km/h squally winds forecast along coastal districts.",
+                            "published_date": "2026-12-18",
+                        },
+                        {
+                            "title": "NDRF pre-positions teams ahead of flood surge",
+                            "url": "https://ndma.gov.in/odisha-readiness",
+                            "content": "Twelve response teams deployed across Puri and Kendrapara.",
+                        },
+                    ]
+                },
+            )
+
+    monkeypatch.setattr(reg_mod.httpx, "AsyncClient", _FakeTavilyClient)
+    cache = AsyncTTLCache(default_ttl=120.0)
+
+    first = await execute_tool_call(
+        "live_web_search",
+        {"query": "latest cyclone Odisha news"},
+        cache=cache,
+        settings=cfg,
+    )
+    assert first["status"] == "ok"
+    assert first["cached"] is False
+    assert first["summary"] == "live_web_search: 2 result(s)"
+    res_payload = first["result"]
+    assert res_payload["source_label"] == "LIVE WEB SEARCH"
+    assert res_payload["total"] == 2
+    assert res_payload["results"][0]["title"] == "IMD tracks severe cyclone approaching Odisha coast"
+    assert res_payload["results"][0]["url"] == "https://mausam.imd.gov.in/cyclone-bulletin"
+    assert "Heavy rainfall" in res_payload["results"][0]["snippet"]
+    assert res_payload["results"][0]["published_date"] == "2026-12-18"
+    assert "published_date" not in res_payload["results"][1]
+
+    # Exact Tavily API contract
+    assert len(post_calls) == 1
+    assert post_calls[0]["url"] == "https://api.tavily.com/search"
+    assert post_calls[0]["headers"]["Authorization"] == "Bearer tvly-unit-test-secret-key"
+    assert post_calls[0]["json"] == {
+        "query": "latest cyclone Odisha news",
+        "search_depth": "basic",
+        "max_results": 5,
+        "include_answer": False,
+    }
+
+    # Identical query (with different whitespace/case) hits 120s cache
+    second = await execute_tool_call(
+        "live_web_search",
+        {"query": "  Latest   CYCLONE Odisha news  "},
+        cache=cache,
+        settings=cfg,
+    )
+    assert second["status"] == "ok"
+    assert second["cached"] is True
+    assert len(post_calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_tavily_orchestrator_skips_gemini_and_sanitizes_main_reply(monkeypatch):
+    from copilot_llm.cache import get_tool_cache
+    import copilot_llm.tool_registry as reg_mod
+
+    await get_tool_cache().clear()
+
+    class _MockTavilyClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def post(self, url, *, headers=None, json=None):
+            return SimpleNamespace(
+                status_code=200,
+                json=lambda: {
+                    "results": [
+                        {
+                            "title": "Cyclone Preparedness Advisory Issued for Odisha",
+                            "url": "https://osdma.org/advisory-2026",
+                            "content": "Coastal evacuation shelters opened across four districts.",
+                            "published_date": "2026-12-18",
+                        }
+                    ]
+                },
+            )
+
+    monkeypatch.setattr(reg_mod.httpx, "AsyncClient", _MockTavilyClient)
+
+    recorded_openai_calls = []
+
+    async def _oai_news_stream():
+        yield SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    delta=SimpleNamespace(
+                        content="Cyclone preparedness advisories are active in Odisha with coastal shelters open ([OSDMA](https://osdma.org/advisory-2026)).",
+                        tool_calls=None,
+                    )
+                )
+            ]
+        )
+
+    class _NewsCompletions:
+        async def create(self, **kwargs):
+            recorded_openai_calls.append(kwargs)
+            return _oai_news_stream()
+
+    fake_openai = SimpleNamespace(chat=SimpleNamespace(completions=_NewsCompletions()))
+
+    def _forbid_gemini(_key):
+        raise AssertionError("Gemini must NOT be invoked when TAVILY_API_KEY and NVIDIA_API_KEY handle live news!")
+
+    cfg = CopilotLLMSettings(
+        nvidia_api_key="nvapi-unit-test",
+        tavily_api_key="tvly-unit-secret-01",
+        gemini_api_key="AIza-unused-for-web-search",
+        gemini_max_retries=0,
+    )
+    orch = GeminiCopilotOrchestrator(
+        settings=cfg,
+        openai_client_factory=lambda _k, _u: fake_openai,
+        client_factory=_forbid_gemini,
+    )
+
+    session_id = "test_tavily_orchestrator"
+    get_session_store().clear_session(session_id)
+    events = [
+        ev
+        async for ev in orch.stream_chat(
+            session_id=session_id,
+            message="What is the latest cyclone news in Odisha?",
+            ui_context=CopilotUIContext(analysis_mode="live", include_demo=False),
+        )
+    ]
+
+    assert not any(e["event"] == "error" for e in events)
+    done = events[-1]["data"]
+    assert "Cyclone preparedness advisories are active in Odisha" in done["answer"]
+    assert "tvly-unit-secret-01" not in str(events)
+    assert "tavily" not in done["answer"].lower()
+    assert "live_web_search" not in done["answer"]
+    assert "RELIEF360 DB (Live Mode)" not in done["answer"]
+
+    # Drawer receives sources & telemetry cleanly
+    assert "live_web_search" in done["tools_used"]
+    assert any(s["type"] == "LIVE WEB SEARCH" and s["url"] == "https://osdma.org/advisory-2026" for s in done["sources"])
+    assert len(recorded_openai_calls) == 1
+    user_prompt = recorded_openai_calls[0]["messages"][-1]["content"]
+    assert "Cyclone Preparedness Advisory Issued for Odisha" in user_prompt
+    assert "tavily" not in user_prompt.lower()
+    get_session_store().clear_session(session_id)
+    await get_tool_cache().clear()
+
+
+@pytest.mark.asyncio
+async def test_tavily_failure_uses_plain_message_without_gemini_or_raw_errors(monkeypatch):
+    from copilot_llm.cache import get_tool_cache
+    from copilot_llm.prompts import NEWS_UNAVAILABLE_REPLY, build_compact_system_prompt
+    import copilot_llm.tool_registry as reg_mod
+
+    await get_tool_cache().clear()
+
+    prompt = build_compact_system_prompt(CopilotUIContext(analysis_mode="live", include_demo=False))
+    for raw_bad in ("tavily", "upstream demand", "429", "503", "quota"):
+        # System prompt only includes error terms as forbidden words? Check NEWS_UNAVAILABLE_REPLY strictly!
+        assert raw_bad not in NEWS_UNAVAILABLE_REPLY.lower()
+    assert "I couldn't fetch the latest news updates right now." in NEWS_UNAVAILABLE_REPLY
+    assert "never print internal" in prompt.lower() or "never output internal" in prompt.lower()
+
+    class _FailingTavilyClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def post(self, url, *, headers=None, json=None):
+            return SimpleNamespace(status_code=503, json=lambda: {"error": "quota exceeded"})
+
+    monkeypatch.setattr(reg_mod.httpx, "AsyncClient", _FailingTavilyClient)
+
+    recorded_prompts = []
+
+    async def _fallback_stream():
+        yield SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    delta=SimpleNamespace(
+                        content="I couldn't fetch the latest news updates right now. Would you like me to check current weather or recent earthquakes in Odisha?",
+                        tool_calls=None,
+                    )
+                )
+            ]
+        )
+
+    class _Completions:
+        async def create(self, **kwargs):
+            recorded_prompts.append(kwargs["messages"][-1]["content"])
+            return _fallback_stream()
+
+    fake_openai = SimpleNamespace(chat=SimpleNamespace(completions=_Completions()))
+    cfg = CopilotLLMSettings(
+        nvidia_api_key="nvapi-unit",
+        tavily_api_key="tvly-configured-key",
+        gemini_api_key="AIza-must-not-run-google-search",
+        gemini_max_retries=0,
+    )
+    orch = GeminiCopilotOrchestrator(
+        settings=cfg,
+        openai_client_factory=lambda _k, _u: fake_openai,
+        client_factory=lambda _k: (_ for _ in ()).throw(AssertionError("Gemini google_search must not run when Tavily key is set")),
+    )
+
+    events = [
+        ev
+        async for ev in orch.stream_chat(
+            session_id="test_tavily_503_clean",
+            message="Latest flood news in Odisha",
+            ui_context=CopilotUIContext(analysis_mode="live", include_demo=False),
+        )
+    ]
+    done = events[-1]["data"]
+    assert "I couldn't fetch the latest news updates right now." in done["answer"]
+    for forbidden in ("upstream demand", "429", "503", "quota", "tavily", "gemini", "nvidia"):
+        assert forbidden not in done["answer"].lower()
+    tool_ev = next(e for e in events if e["event"] == "tool_result" and e["data"]["tool"] == "live_web_search")
+    assert tool_ev["data"]["summary"] == "live_web_search: unavailable"
+    assert "I couldn't fetch the latest news updates right now." in recorded_prompts[0]
+    get_session_store().clear_session("test_tavily_503_clean")
+    await get_tool_cache().clear()
+
+
+@pytest.mark.asyncio
+async def test_deduplicate_consecutive_get_incidents_calls_within_same_turn():
+    conn = engine.connect()
+    outer = conn.begin()
+    db = Session(bind=conn, join_transaction_mode="create_savepoint")
+    try:
+        db.add(
+            DisasterIncident(
+                id="inc_dedupe_check",
+                name="Assam Dedupe Demo Flood",
+                hazard_type="flood",
+                mode="demo",
+                status="active",
+                state="Assam",
+                district="Jorhat",
+                severity="high",
+                is_demo=True,
+                data_role="demo",
+            )
+        )
+        db.flush()
+
+        recorded_round_msgs = []
+
+        async def _stream_round_1():
+            # Calls get_incidents with default-empty args
+            yield SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content=None,
+                            tool_calls=[
+                                SimpleNamespace(
+                                    index=0,
+                                    id="call_inc_1",
+                                    function=SimpleNamespace(name="get_incidents", arguments="{}"),
+                                )
+                            ],
+                        )
+                    )
+                ]
+            )
+
+        async def _stream_round_2():
+            # Consecutively repeats get_incidents with explicit equivalent defaults
+            yield SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content=None,
+                            tool_calls=[
+                                SimpleNamespace(
+                                    index=0,
+                                    id="call_inc_2",
+                                    function=SimpleNamespace(
+                                        name="get_incidents",
+                                        arguments='{"include_demo": true, "limit": 15}',
+                                    ),
+                                )
+                            ],
+                        )
+                    )
+                ]
+            )
+
+        async def _stream_round_3():
+            yield SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content="Active demo incident noted in Jorhat, Assam (Demo Data).",
+                            tool_calls=None,
+                        )
+                    )
+                ]
+            )
+
+        class _RepeatIncidentsCompletions:
+            def __init__(self):
+                self.n = 0
+
+            async def create(self, **kwargs):
+                self.n += 1
+                recorded_round_msgs.append(kwargs["messages"])
+                if self.n == 1:
+                    return _stream_round_1()
+                if self.n == 2:
+                    return _stream_round_2()
+                return _stream_round_3()
+
+        fake_openai = SimpleNamespace(chat=SimpleNamespace(completions=_RepeatIncidentsCompletions()))
+        cfg = CopilotLLMSettings(nvidia_api_key="nvapi-unit", gemini_api_key="", gemini_max_retries=0)
+        orch = GeminiCopilotOrchestrator(
+            settings=cfg,
+            openai_client_factory=lambda _k, _u: fake_openai,
+            session_factory=lambda: Session(bind=conn, join_transaction_mode="create_savepoint"),
+        )
+
+        sid = "test_dedupe_consec_incidents"
+        get_session_store().clear_session(sid)
+        events = [
+            ev
+            async for ev in orch.stream_chat(
+                session_id=sid,
+                message="Show active flood incidents",
+                ui_context=CopilotUIContext(analysis_mode="demo", include_demo=True),
+            )
+        ]
+
+        tool_starts = [e for e in events if e["event"] == "tool_start" and e["data"]["tool"] == "get_incidents"]
+        assert len(tool_starts) == 1
+        tool_results = [e for e in events if e["event"] == "tool_result" and e["data"]["tool"] == "get_incidents"]
+        assert len(tool_results) == 1
+
+        # Round 3 messages carry duplicate_skipped + prior_result so model stops looping
+        round3_tool_msgs = [m for m in recorded_round_msgs[2] if m.get("role") == "tool" and m.get("tool_call_id") == "call_inc_2"]
+        assert len(round3_tool_msgs) == 1
+        parsed_dup = json.loads(round3_tool_msgs[0]["content"])
+        assert parsed_dup["status"] == "duplicate_skipped"
+        assert parsed_dup["prior_result"]["total"] >= 1
+        get_session_store().clear_session(sid)
     finally:
         db.close()
         outer.rollback()

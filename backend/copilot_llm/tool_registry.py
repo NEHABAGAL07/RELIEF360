@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import inspect
 import json
+import logging
 import re
 import time
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple, Type
@@ -33,8 +34,10 @@ from app.services import (
     watch_service,
 )
 from copilot_llm.cache import AsyncTTLCache, get_tool_cache
-from copilot_llm.config import get_copilot_settings
+from copilot_llm.config import CopilotLLMSettings, get_copilot_settings, is_tavily_configured
 from copilot_llm.context_manager import CopilotMapAction, sanitize_untrusted_text
+
+logger = logging.getLogger("relief360.copilot_llm")
 
 SessionFactory = Callable[[], Session]
 
@@ -229,6 +232,11 @@ class LiveEarthquakesArgs(BaseModel):
     hours: int = Field(default=168, ge=1, le=720, description="Lookback window in hours (default 168 = 7 days)")
     min_magnitude: float = Field(default=2.5, ge=0.0, le=9.0, description="Minimum magnitude threshold")
     limit: int = Field(default=15, ge=1, le=50, description="Max seismic events to return")
+
+
+class LiveWebSearchArgs(BaseModel):
+    query: str = Field(..., min_length=2, max_length=400, description="Search query for recent disaster news or updates.")
+    max_results: int = Field(default=5, ge=1, le=5, description="Maximum number of web news results to return.")
 
 
 # --- Registered Read-Only Tools ---
@@ -1189,6 +1197,164 @@ async def _tool_get_live_earthquakes(args: Dict[str, Any], sf: Optional[SessionF
     }
 
 
+def _utc_now_iso_safe() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+async def _fetch_tavily_with_cache(
+    query: str,
+    *,
+    max_results: int = 5,
+    settings: Optional[CopilotLLMSettings] = None,
+    cache: Optional[AsyncTTLCache] = None,
+) -> Tuple[Dict[str, Any], bool]:
+    """Query Tavily Search API with 120s TTL caching and normalized LIVE WEB SEARCH results."""
+    cfg = settings or get_copilot_settings()
+    norm_query = re.sub(r"\s+", " ", (query or "").strip())
+    p = LiveWebSearchArgs(query=norm_query, max_results=min(max(int(max_results or 5), 1), 5))
+    fetched_at = _utc_now_iso_safe()
+
+    if not is_tavily_configured(cfg):
+        return (
+            {
+                "status": "unconfigured",
+                "source_label": "LIVE WEB SEARCH",
+                "fetched_at": fetched_at,
+                "query": p.query,
+                "total": 0,
+                "results": [],
+            },
+            False,
+        )
+
+    active_cache = cache or get_tool_cache()
+    cache_key = active_cache.build_key(
+        "live_web_search",
+        {
+            "query": p.query.lower(),
+            "search_depth": "basic",
+            "max_results": p.max_results,
+        },
+    )
+    ttl = cfg.tavily_cache_ttl_seconds
+    if ttl > 0:
+        hit, cached_val = await active_cache.get(cache_key)
+        if hit and isinstance(cached_val, dict):
+            return cached_val, True
+
+    timeout = httpx.Timeout(cfg.tavily_timeout_seconds)
+    headers = {
+        "Authorization": f"Bearer {cfg.tavily_api_key.strip()}",
+        "Content-Type": "application/json",
+    }
+    body = {
+        "query": p.query,
+        "search_depth": "basic",
+        "max_results": p.max_results,
+        "include_answer": False,
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+            resp = await client.post(cfg.tavily_api_url, headers=headers, json=body)
+        if getattr(resp, "status_code", 0) != 200:
+            logger.warning("Web search request failed with status=%s", getattr(resp, "status_code", None))
+            return (
+                {
+                    "status": "error",
+                    "source_label": "LIVE WEB SEARCH",
+                    "fetched_at": fetched_at,
+                    "query": p.query,
+                    "total": 0,
+                    "results": [],
+                    "error": "Live news lookup unavailable.",
+                },
+                False,
+            )
+        raw_payload = resp.json()
+    except httpx.TimeoutException:
+        logger.warning("Web search request timed out after %.1fs", cfg.tavily_timeout_seconds)
+        return (
+            {
+                "status": "error",
+                "source_label": "LIVE WEB SEARCH",
+                "fetched_at": fetched_at,
+                "query": p.query,
+                "total": 0,
+                "results": [],
+                "error": "Live news lookup timed out.",
+            },
+            False,
+        )
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        logger.warning("Web search request error: %s", type(exc).__name__)
+        return (
+            {
+                "status": "error",
+                "source_label": "LIVE WEB SEARCH",
+                "fetched_at": fetched_at,
+                "query": p.query,
+                "total": 0,
+                "results": [],
+                "error": "Live news lookup unavailable.",
+            },
+            False,
+        )
+
+    clean_results: List[Dict[str, Any]] = []
+    for item in (raw_payload.get("results") or []):
+        if not isinstance(item, dict):
+            continue
+        url = str(item.get("url") or "").strip()
+        if not url.startswith(("https://", "http://")):
+            continue
+        title = sanitize_untrusted_text(item.get("title") or url, max_len=160) or url
+        raw_snippet = item.get("content") or item.get("snippet") or ""
+        snippet = sanitize_untrusted_text(raw_snippet, max_len=360) or ""
+        entry: Dict[str, Any] = {
+            "title": title,
+            "url": url,
+            "snippet": snippet,
+        }
+        raw_pub = item.get("published_date")
+        if raw_pub:
+            pub_clean = sanitize_untrusted_text(str(raw_pub), max_len=48)
+            if pub_clean:
+                entry["published_date"] = pub_clean
+        clean_results.append(entry)
+        if len(clean_results) >= p.max_results:
+            break
+
+    result_payload: Dict[str, Any] = {
+        "status": "ok",
+        "source_label": "LIVE WEB SEARCH",
+        "fetched_at": fetched_at,
+        "query": p.query,
+        "total": len(clean_results),
+        "results": clean_results,
+    }
+    if ttl > 0:
+        await active_cache.set(cache_key, result_payload, ttl=ttl)
+    return result_payload, False
+
+
+async def search_live_web_tavily(
+    query: str,
+    *,
+    max_results: int = 5,
+    settings: Optional[CopilotLLMSettings] = None,
+    cache: Optional[AsyncTTLCache] = None,
+) -> Dict[str, Any]:
+    """Public helper returning structured LIVE WEB SEARCH results with 120s TTL cache."""
+    payload, _ = await _fetch_tavily_with_cache(
+        query,
+        max_results=max_results,
+        settings=settings,
+        cache=cache,
+    )
+    return payload
+
+
 # --- Parallel Tool Executor ---
 
 
@@ -1219,7 +1385,9 @@ def _annotate_source_label(name: str, payload: Any, is_ui_intent: bool) -> Any:
 
 def _summarize_result(name: str, payload: Dict[str, Any]) -> str:
     if payload.get("status") in ("error", "unavailable"):
-        return f"{name}: unavailable ({payload.get('error', payload.get('status'))})"
+        return f"{name}: unavailable"
+    if name == "live_web_search":
+        return f"live_web_search: {payload.get('total', 0)} result(s)"
     if name == "get_live_weather":
         loc = (payload.get("location") or {}).get("name") or "target"
         temp = (payload.get("current") or {}).get("temperature_c")
@@ -1247,8 +1415,39 @@ async def execute_tool_call(
     cache: Optional[AsyncTTLCache] = None,
     default_ttl: float = 45.0,
     timeout_seconds: float = 10.0,
+    settings: Optional[CopilotLLMSettings] = None,
 ) -> Dict[str, Any]:
     t0 = time.perf_counter()
+    if name == "live_web_search":
+        try:
+            validated = LiveWebSearchArgs(**(raw_args or {})).model_dump()
+        except ValidationError as exc:
+            return {
+                "tool": name,
+                "status": "error",
+                "cached": False,
+                "duration_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                "result": {"status": "error", "error": f"Invalid arguments: {exc.errors()[0]['msg']}"},
+                "summary": "live_web_search: invalid args",
+                "is_ui_intent": False,
+            }
+        safe_result, cached = await _fetch_tavily_with_cache(
+            validated["query"],
+            max_results=validated["max_results"],
+            settings=settings,
+            cache=cache,
+        )
+        inner_status = safe_result.get("status")
+        return {
+            "tool": name,
+            "status": "error" if inner_status in ("error", "unconfigured") else "ok",
+            "cached": cached,
+            "duration_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            "result": safe_result,
+            "summary": _summarize_result(name, safe_result),
+            "is_ui_intent": False,
+        }
+
     spec = _TOOL_REGISTRY.get(name)
     if not spec:
         return {
@@ -1344,6 +1543,7 @@ async def execute_tools_parallel(
     cache: Optional[AsyncTTLCache] = None,
     default_ttl: float = 45.0,
     timeout_seconds: float = 10.0,
+    settings: Optional[CopilotLLMSettings] = None,
 ) -> List[Dict[str, Any]]:
     tasks: List[Awaitable[Dict[str, Any]]] = [
         execute_tool_call(
@@ -1353,6 +1553,7 @@ async def execute_tools_parallel(
             cache=cache,
             default_ttl=default_ttl,
             timeout_seconds=timeout_seconds,
+            settings=settings,
         )
         for name, args in calls
     ]

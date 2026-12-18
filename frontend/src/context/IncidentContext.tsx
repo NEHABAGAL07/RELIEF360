@@ -19,6 +19,10 @@ export interface PendingMapFocus {
   key: number;
 }
 
+export type ReliefDataMode = 'demo' | 'live';
+
+const DATA_MODE_STORAGE_KEY = 'relief360_data_mode';
+
 interface IncidentContextValue {
   health: HealthResponse | null;
   mapConfig: MapConfig | null;
@@ -30,6 +34,8 @@ interface IncidentContextValue {
   featureLoading: boolean;
   loading: boolean;
   error: string | null;
+  dataMode?: ReliefDataMode;
+  setDataMode?: (mode: ReliefDataMode) => void;
   includeDemo?: boolean;
   setIncludeDemo?: (include: boolean) => void;
   selectIncident: (incidentId: string) => void;
@@ -60,7 +66,8 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copilotOpen, setCopilotOpen] = useState(false);
-  const [includeDemo, setIncludeDemoState] = useState(true);
+  const [dataMode, setDataModeState] = useState<ReliefDataMode>('live');
+  const includeDemo = dataMode === 'demo';
   const [pendingMapFocus, setPendingMapFocus] = useState<PendingMapFocus | null>(null);
   const activeIncidentIdRef = useRef<string | undefined>(undefined);
   activeIncidentIdRef.current = activeIncident?.id;
@@ -96,7 +103,7 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setHealth(h);
         if (mc) setMapConfig(mc);
         setIncidents(incList.items);
-        if (incList.items.length > 0) {
+        if (effectiveDemo && incList.items.length > 0) {
           const prevId = activeIncidentIdRef.current;
           const current = prevId
             ? incList.items.find((i) => i.id === prevId) || incList.items[0]
@@ -105,6 +112,7 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         } else {
           setActiveIncident(null);
           setSummary(null);
+          setAvailability(null);
         }
       } catch (err) {
         setHealth(null);
@@ -116,12 +124,30 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [includeDemo, loadIncidentDetails]
   );
 
-  const setIncludeDemo = useCallback(
-    (include: boolean) => {
-      setIncludeDemoState(include);
-      void refreshIncidents(include);
+  const setDataMode = useCallback(
+    (mode: ReliefDataMode) => {
+      const normalized: ReliefDataMode = mode === 'live' ? 'live' : 'demo';
+      setDataModeState(normalized);
+      try {
+        window.localStorage.setItem(DATA_MODE_STORAGE_KEY, normalized);
+      } catch {
+        // Ignore storage write restriction errors
+      }
+      if (normalized === 'live') {
+        setActiveIncident(null);
+        setSummary(null);
+        setAvailability(null);
+      }
+      void refreshIncidents(normalized === 'demo');
     },
     [refreshIncidents]
+  );
+
+  const setIncludeDemo = useCallback(
+    (include: boolean) => {
+      setDataMode(include ? 'demo' : 'live');
+    },
+    [setDataMode]
   );
 
   useEffect(() => {
@@ -209,6 +235,8 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       featureLoading,
       loading,
       error,
+      dataMode,
+      setDataMode,
       includeDemo,
       setIncludeDemo,
       selectIncident,
@@ -232,6 +260,8 @@ export const IncidentProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       featureLoading,
       loading,
       error,
+      dataMode,
+      setDataMode,
       includeDemo,
       setIncludeDemo,
       selectIncident,

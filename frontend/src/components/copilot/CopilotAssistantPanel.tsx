@@ -22,7 +22,6 @@ import {
   ShieldAlert,
   Sparkles,
   Square,
-  Wrench,
   X,
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
@@ -185,11 +184,35 @@ function getSafeExternalUrl(rawUrl?: string | null): string | null {
   return null;
 }
 
+function formatCleanSourceTitle(rawName?: string | null): string {
+  let clean = (rawName || '').trim();
+  let prev = '';
+  while (clean !== prev) {
+    prev = clean;
+    clean = clean
+      .replace(
+        /\s*\((?:LIVE\s+WEB(?:\s*\/\s*(?:API|SEARCH)|\s+SEARCH)?|RELIEF360(?:\s+DB)?(?:\s*\(?(?:DEMO\s+DATA|Live\s+Mode)\)?)?|DEMO\s+DATA|(?:get|analyse|analyze|calculate|compare|recommend|search|generate|propose|live)_[a-z0-9_]*\.{0,3})\s*\)?\s*$/i,
+        ''
+      )
+      .trim();
+  }
+  return clean || (rawName || '').trim();
+}
+
 function getSuggestedPrompts(
   pathname: string,
   hasIncident: boolean,
-  incidentName?: string
+  incidentName?: string,
+  isLiveMode = false
 ): string[] {
+  if (isLiveMode) {
+    return [
+      'Live weather & 24h rainfall forecast in Assam',
+      'Latest USGS earthquakes in India',
+      'Latest breaking news on cyclones or floods in India today',
+      'Give Assam disaster information 2025',
+    ];
+  }
   if (pathname.startsWith('/impact')) {
     return [
       'Summarize the current disaster situation',
@@ -230,11 +253,15 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
   variant,
   onClose,
 }) => {
-  const { activeIncident, selectIncident, includeDemo } = useIncident();
+  const { activeIncident, selectIncident, includeDemo, dataMode } = useIncident();
+  const effectiveMode: 'demo' | 'live' =
+    dataMode ?? (includeDemo === true ? 'demo' : 'live');
+  const isLiveMode = effectiveMode === 'live';
   const location = useLocation();
   const navigate = useNavigate();
 
   const [sessionId, setSessionId] = useState<string>(() => makeId('sess'));
+  const prevModeRef = useRef<'demo' | 'live'>(effectiveMode);
   const [contextPinned, setContextPinned] = useState<boolean>(true);
   const [v2Status, setV2Status] = useState<CopilotV2Status | null>(null);
   const [v2Available, setV2Available] = useState<boolean>(true);
@@ -334,11 +361,21 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
     setFileNotice(null);
   }, [revokePreviewUrl]);
 
-  const effectiveIncident = contextPinned ? activeIncident : null;
+  const effectiveIncident = !isLiveMode && contextPinned ? activeIncident : null;
 
   useEffect(() => {
     setContextPinned(true);
   }, [activeIncident?.id]);
+
+  useEffect(() => {
+    if (prevModeRef.current !== effectiveMode) {
+      const oldSession = sessionId;
+      prevModeRef.current = effectiveMode;
+      abortRef.current?.abort();
+      void clearCopilotV2Session(oldSession, false).catch(() => {});
+      setSessionId(makeId('sess'));
+    }
+  }, [effectiveMode, sessionId]);
 
   useEffect(() => {
     let active = true;
@@ -375,8 +412,14 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
   }, [messages.length, isStreaming]);
 
   const suggestedPrompts = useMemo(
-    () => getSuggestedPrompts(location.pathname, Boolean(effectiveIncident), effectiveIncident?.name),
-    [location.pathname, effectiveIncident]
+    () =>
+      getSuggestedPrompts(
+        location.pathname,
+        Boolean(effectiveIncident),
+        effectiveIncident?.name,
+        isLiveMode
+      ),
+    [location.pathname, effectiveIncident, isLiveMode]
   );
 
   const applyMapAction = useCallback(
@@ -408,19 +451,19 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
 
   const buildCompactContext = useCallback((): CopilotUIContext => {
     const viewport = getMapViewportSnapshot();
-    const mode = location.pathname.replace(/^\//, '') || 'command_center';
+    const mode = isLiveMode ? 'live' : location.pathname.replace(/^\//, '') || 'command_center';
     return {
-      selected_incident_id: effectiveIncident?.id || null,
-      incident_name: effectiveIncident?.name || null,
-      district: effectiveIncident?.district || null,
-      state: effectiveIncident?.state || null,
-      region: effectiveIncident?.country || 'India',
+      selected_incident_id: isLiveMode ? null : effectiveIncident?.id || null,
+      incident_name: isLiveMode ? null : effectiveIncident?.name || null,
+      district: isLiveMode ? null : effectiveIncident?.district || null,
+      state: isLiveMode ? null : effectiveIncident?.state || null,
+      region: (!isLiveMode && effectiveIncident?.country) || 'India',
       map_bounds: viewport.map_bounds,
       active_layers: viewport.active_layers,
       analysis_mode: mode,
-      include_demo: includeDemo ?? true,
+      include_demo: !isLiveMode,
     };
-  }, [effectiveIncident, includeDemo, location.pathname]);
+  }, [effectiveIncident, isLiveMode, location.pathname]);
 
   const runDeterministicFallback = useCallback(
     async (assistantId: string, promptText: string, notePrefix?: string) => {
@@ -586,7 +629,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                   m.id === assistantMsgId
                     ? {
                         ...m,
-                        statusNote: evt.data.label || `Running ${evt.data.tool}...`,
+                        statusNote: evt.data.label || 'Gathering disaster data...',
                         toolActivity: [...(m.toolActivity || []), newItem],
                       }
                     : m
@@ -837,12 +880,18 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
           <span className="truncate font-semibold text-[var(--text-primary)]">
             {isDrawer ? 'Sarthi' : 'Sarthi — RELIEF360 Disaster Intelligence'}
           </span>
-          {effectiveIncident && (
-            <ProvenanceBadge
-              isDemo={effectiveIncident.is_demo}
-              mode={effectiveIncident.mode}
-              dataRole={effectiveIncident.data_role}
-            />
+          {isLiveMode ? (
+            <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+              LIVE
+            </span>
+          ) : (
+            effectiveIncident && (
+              <ProvenanceBadge
+                isDemo={effectiveIncident.is_demo}
+                mode={effectiveIncident.mode}
+                dataRole={effectiveIncident.data_role}
+              />
+            )
           )}
         </div>
 
@@ -863,20 +912,22 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
             <Plus className="h-3 w-3" />
             New Chat
           </button>
-          <button
-            type="button"
-            onClick={contextPinned ? handleClearContext : () => setContextPinned(true)}
-            title={
-              contextPinned
-                ? 'Clear pinned incident and session context'
-                : 'Restore active workspace incident context'
-            }
-            aria-label={contextPinned ? 'Clear context' : 'Pin active context'}
-            className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
-          >
-            <Eraser className="h-3 w-3" />
-            {contextPinned ? 'Clear Context' : 'Use Active Incident'}
-          </button>
+          {!isLiveMode && (
+            <button
+              type="button"
+              onClick={contextPinned ? handleClearContext : () => setContextPinned(true)}
+              title={
+                contextPinned
+                  ? 'Clear pinned incident and session context'
+                  : 'Restore active workspace incident context'
+              }
+              aria-label={contextPinned ? 'Clear context' : 'Pin active context'}
+              className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
+            >
+              <Eraser className="h-3 w-3" />
+              {contextPinned ? 'Clear Context' : 'Use Active Incident'}
+            </button>
+          )}
           {isDrawer && onClose && (
             <button
               type="button"
@@ -888,19 +939,6 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
             </button>
           )}
         </div>
-      </div>
-
-      {/* Compact Context Pill */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-3.5 py-1.5 text-[10px] text-[var(--text-muted)]">
-        <span className="shrink-0 font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-          Context:
-        </span>
-        <span className="min-w-0 flex-1 truncate">
-          {effectiveIncident
-            ? `${effectiveIncident.name} (${effectiveIncident.district || effectiveIncident.state || 'Scoped'})`
-            : 'National / Global Overview (Unpinned)'}
-        </span>
-        <span className="shrink-0 font-mono-data">Read-Only Tools</span>
       </div>
 
       {/* Message Stream */}
@@ -980,9 +1018,6 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                       {msg.mode === 'deterministic_fallback' ? 'Sarthi · Grounded' : 'Sarthi'}
                     </span>
                     {msg.isDemo !== undefined && <ProvenanceBadge isDemo={msg.isDemo} />}
-                    {msg.durationMs !== undefined && (
-                      <span className="font-mono-data">{Math.round(msg.durationMs)} ms</span>
-                    )}
                   </div>
                   <div className="flex items-center gap-1">
                     {msg.content && (
@@ -1021,7 +1056,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                   </div>
                 </div>
 
-                {/* Live Tool Activity Indicator */}
+                {/* Live Status Indicator */}
                 {msg.streaming && msg.statusNote && (
                   <div
                     role="status"
@@ -1029,22 +1064,6 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                   >
                     <ReliefLogo size={18} spinning />
                     <span>{msg.statusNote}</span>
-                  </div>
-                )}
-
-                {msg.toolActivity && msg.toolActivity.some((t) => t.status === 'running') && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {msg.toolActivity
-                      .filter((t) => t.status === 'running')
-                      .map((t, i) => (
-                        <span
-                          key={`${t.tool}-${i}`}
-                          className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-surface)] px-2 py-0.5 text-[10px] text-[var(--accent-text)]"
-                        >
-                          <Wrench className="h-2.5 w-2.5 animate-spin" />
-                          {t.label || t.tool}
-                        </span>
-                      ))}
                   </div>
                 )}
 
@@ -1137,74 +1156,42 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                   </div>
                 )}
 
-                {/* Collapsible Sources & Tool Activity */}
-                {((msg.toolActivity && msg.toolActivity.length > 0) ||
-                  (msg.sources && msg.sources.length > 0)) && (
-                  <details className="group border-t border-[var(--border-subtle)] pt-2 text-[10px] text-[var(--text-muted)]">
-                    <summary className="flex cursor-pointer list-none items-center gap-1 font-semibold uppercase tracking-wider text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-                      <ChevronDown className="h-3 w-3 transition-transform group-open:rotate-180" />
-                      Sources &amp; Tool Activity (
-                      {(msg.toolActivity?.length || 0) + (msg.sources?.length || 0)})
-                    </summary>
-                    <div className="mt-1.5 space-y-1">
-                      {msg.toolActivity?.map((ta, i) => (
-                        <div
-                          key={`${ta.tool}-${i}`}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1"
-                        >
-                          <span className="font-mono-data text-[var(--text-primary)]">
-                            {ta.summary || ta.tool}
-                          </span>
-                          <span className="flex items-center gap-1.5">
-                            {ta.cached && (
-                              <span className="rounded bg-[var(--accent-surface)] px-1 text-[9px] text-[var(--accent-text)]">
-                                cached
-                              </span>
-                            )}
-                            {ta.duration_ms !== undefined && (
-                              <span className="font-mono-data">{Math.round(ta.duration_ms)}ms</span>
-                            )}
-                            <span
-                              className={
-                                ta.status === 'ok'
-                                  ? 'text-[var(--status-resolved-text)]'
-                                  : 'text-[var(--status-warning-text)]'
-                              }
-                            >
-                              {ta.status}
-                            </span>
-                          </span>
-                        </div>
-                      ))}
-                      {msg.sources?.map((src, i) => {
-                        const safeHref = getSafeExternalUrl(src.url);
-                        if (safeHref) {
-                          return (
-                            <a
-                              key={`${src.name}-${i}`}
-                              href={safeHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="mr-1.5 inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--accent-text)] hover:border-[var(--accent-primary)]"
-                            >
-                              <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                              <span className="max-w-[220px] truncate">{src.name}</span>
-                              <span className="text-[9px] text-[var(--text-muted)]">({src.type})</span>
-                            </a>
-                          );
-                        }
-                        return (
-                          <span
-                            key={`${src.name}-${i}`}
-                            className="mr-1.5 inline-block rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5"
+                {/* Collapsible Sources (clickable external URLs only, internal tags stripped) */}
+                {(() => {
+                  const clickableSources = (msg.sources || []).reduce<
+                    Array<{ title: string; href: string }>
+                  >((acc, src) => {
+                    const safeHref = getSafeExternalUrl(src.url);
+                    if (!safeHref) return acc;
+                    const cleanTitle = formatCleanSourceTitle(src.name) || safeHref;
+                    if (acc.some((item) => item.href === safeHref)) return acc;
+                    acc.push({ title: cleanTitle, href: safeHref });
+                    return acc;
+                  }, []);
+                  if (clickableSources.length === 0) return null;
+                  return (
+                    <details className="group border-t border-[var(--border-subtle)] pt-2 text-[10px] text-[var(--text-muted)]">
+                      <summary className="flex cursor-pointer list-none items-center gap-1 font-semibold uppercase tracking-wider text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+                        <ChevronDown className="h-3 w-3 transition-transform group-open:rotate-180" />
+                        Sources ({clickableSources.length})
+                      </summary>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {clickableSources.map((src, i) => (
+                          <a
+                            key={`${src.href}-${i}`}
+                            href={src.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--accent-text)] hover:border-[var(--accent-primary)]"
                           >
-                            {src.name} ({src.type})
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </details>
-                )}
+                            <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                            <span className="max-w-[260px] truncate">{src.title}</span>
+                          </a>
+                        ))}
+                      </div>
+                    </details>
+                  );
+                })()}
               </article>
             );
           })

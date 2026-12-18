@@ -58,11 +58,16 @@ interface ChatEntry {
 
 export const CopilotPage: React.FC = () => {
   const {
-    incidents,
     activeIncident,
+    dataMode,
+    setDataMode,
+    includeDemo,
+    setIncludeDemo,
     selectIncident,
     executeWorkspaceAction,
   } = useIncident();
+  const effectiveMode: 'demo' | 'live' =
+    dataMode ?? (includeDemo === true ? 'demo' : 'live');
   const navigate = useNavigate();
 
   const [sarthiV2Available, setSarthiV2Available] = useState(false);
@@ -351,25 +356,22 @@ export const CopilotPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
-          {incidents.length > 0 && (
-            <select
-              aria-label="Copilot Incident Context"
-              value={activeIncident?.id || ''}
-              onChange={(e) => selectIncident(e.target.value)}
-              className="r360-input rounded-md px-2 py-1 text-[11px]"
-            >
-              {incidents.map((inc) => (
-                <option key={inc.id} value={inc.id}>
-                  {inc.name}
-                </option>
-              ))}
-            </select>
-          )}
+          <select
+            aria-label="Sarthi Data Mode (Live or Archive / Ops DB)"
+            title="Switch between Live Web & APIs and PostGIS Archive / Ops DB"
+            value={effectiveMode}
+            onChange={(e) => {
+              const nextMode = e.target.value === 'demo' ? 'demo' : 'live';
+              if (setDataMode) setDataMode(nextMode);
+              else if (setIncludeDemo) setIncludeDemo(nextMode === 'demo');
+            }}
+            className="r360-input rounded-md px-2 py-1 text-[11px]"
+          >
+            <option value="live">Live</option>
+            <option value="demo">Archive / Ops DB</option>
+          </select>
           <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 font-mono-data text-[var(--text-secondary)]">
-            LLM:{' '}
-            {status?.configured
-              ? `${status.provider}${status.model ? ` (${status.model})` : ''}`
-              : 'Deterministic Grounding'}
+            {status?.configured ? 'Sarthi AI' : 'Deterministic Grounding'}
           </span>
           {pendingCount > 0 && (
             <button

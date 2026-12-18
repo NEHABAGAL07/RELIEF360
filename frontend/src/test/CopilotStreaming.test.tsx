@@ -6,6 +6,7 @@ import { subscribeCopilotMapActions } from '../components/copilot/copilotMapBrid
 import { CopilotPage } from '../pages/CopilotPage';
 
 const selectIncidentMock = vi.fn();
+let mockDataMode: 'demo' | 'live' = 'demo';
 const activeMockIncident = {
   id: 'inc_assam_demo',
   name: 'Assam Brahmaputra Flood Corridor',
@@ -21,11 +22,12 @@ const activeMockIncident = {
 
 vi.mock('../context/IncidentContext', () => ({
   useIncident: () => ({
-    incidents: [activeMockIncident],
-    activeIncident: activeMockIncident,
+    incidents: mockDataMode === 'demo' ? [activeMockIncident] : [],
+    activeIncident: mockDataMode === 'demo' ? activeMockIncident : null,
     selectIncident: selectIncidentMock,
     executeWorkspaceAction: vi.fn(),
-    includeDemo: true,
+    dataMode: mockDataMode,
+    includeDemo: mockDataMode === 'demo',
   }),
 }));
 
@@ -50,6 +52,7 @@ describe('CopilotAssistantPanel (Sarthi Streaming UI)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     selectIncidentMock.mockReset();
+    mockDataMode = 'demo';
   });
 
   it('streams tokens, tool activity, map actions, and supports copy / new chat / clear context', async () => {
@@ -145,9 +148,12 @@ describe('CopilotAssistantPanel (Sarthi Streaming UI)', () => {
     });
     expect(document.body.textContent).not.toMatch(/gemini/i);
 
-    // Sources & Tool Activity collapsible section present with summary
-    expect(screen.getByText(/Sources & Tool Activity/i)).toBeInTheDocument();
-    expect(screen.getByText(/get_isolated_settlements: 2 isolated \/ 5 settlements/i)).toBeInTheDocument();
+    // Tool activity rows, ms timings, and Sources header (no URLs) are hidden from UI
+    expect(screen.queryByText(/Sources & Tool Activity/i)).toBeNull();
+    expect(screen.queryByText(/^Sources\s*\(/i)).toBeNull();
+    expect(screen.queryByText(/get_isolated_settlements/i)).toBeNull();
+    expect(screen.queryByText(/\b14ms\b/i)).toBeNull();
+    expect(screen.queryByText(/\b143 ms\b/i)).toBeNull();
 
     // Map Action execution button dispatches validated action
     fireEvent.click(screen.getByText('Highlight Isolated Settlements'));
@@ -161,7 +167,8 @@ describe('CopilotAssistantPanel (Sarthi Streaming UI)', () => {
 
     // Clear Context unpins active incident
     fireEvent.click(screen.getByLabelText('Clear context'));
-    expect(screen.getByText(/National \/ Global Overview \(Unpinned\)/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Pin active context')).toBeInTheDocument();
+    expect(screen.queryByText(/Read-Only DB Tools/i)).toBeNull();
 
     // New Chat resets conversation
     fireEvent.click(screen.getByLabelText('New chat'));
@@ -434,7 +441,7 @@ describe('CopilotAssistantPanel (Sarthi Streaming UI)', () => {
     expect(await screen.findByRole('separator', { name: 'Resize Sarthi sidebar' })).toBeInTheDocument();
   });
 
-  it('renders live web grounding URLs and live API sources cleanly in Sources & Tool Activity without provider leaks', async () => {
+  it('renders clean clickable Sources without tool activity, timings, or internal tags', async () => {
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/api/copilot/v2/status')) {
@@ -463,8 +470,8 @@ describe('CopilotAssistantPanel (Sarthi Streaming UI)', () => {
             data: {
               sources: [
                 {
-                  name: 'IMD Cyclone Warning Update',
-                  type: 'LIVE WEB',
+                  name: 'IMD Cyclone Warning Update (LIVE WEB SEARCH)',
+                  type: 'LIVE WEB SEARCH',
                   url: 'https://mausam.imd.gov.in/cyclone-update',
                   domain: 'mausam.imd.gov.in',
                 },
@@ -491,8 +498,8 @@ describe('CopilotAssistantPanel (Sarthi Streaming UI)', () => {
               tools_used: ['live_web_search'],
               sources: [
                 {
-                  name: 'IMD Cyclone Warning Update',
-                  type: 'LIVE WEB',
+                  name: 'IMD Cyclone Warning Update (LIVE WEB SEARCH)',
+                  type: 'LIVE WEB SEARCH',
                   url: 'https://mausam.imd.gov.in/cyclone-update',
                   domain: 'mausam.imd.gov.in',
                 },
@@ -500,6 +507,11 @@ describe('CopilotAssistantPanel (Sarthi Streaming UI)', () => {
                   name: 'Open-Meteo (get_live_weather)',
                   type: 'LIVE WEB / API',
                   url: 'https://open-meteo.com/',
+                },
+                {
+                  name: 'Unlinked Reference (LIVE WEB / API)',
+                  type: 'LIVE WEB / API',
+                  url: null,
                 },
               ],
               duration_ms: 95.0,
@@ -529,10 +541,102 @@ describe('CopilotAssistantPanel (Sarthi Streaming UI)', () => {
       expect(screen.getByText(/Coastal alert active/i)).toBeInTheDocument();
     });
 
-    const imdLink = screen.getByRole('link', { name: /IMD Cyclone Warning Update/i });
+    expect(screen.getByText(/^Sources \(2\)$/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Sources & Tool Activity/i)).toBeNull();
+
+    const imdLink = screen.getByRole('link', { name: 'IMD Cyclone Warning Update' });
     expect(imdLink).toHaveAttribute('href', 'https://mausam.imd.gov.in/cyclone-update');
-    const meteoLink = screen.getByRole('link', { name: /Open-Meteo/i });
+    const meteoLink = screen.getByRole('link', { name: 'Open-Meteo' });
     expect(meteoLink).toHaveAttribute('href', 'https://open-meteo.com/');
+    expect(screen.queryByText(/Unlinked Reference/i)).toBeNull();
+    expect(screen.queryByText(/\(LIVE WEB SEARCH\)/i)).toBeNull();
+    expect(screen.queryByText(/\(LIVE WEB \/ API\)/i)).toBeNull();
+    expect(screen.queryByText(/get_live_weather/i)).toBeNull();
+    expect(screen.queryByText(/live_web_search/i)).toBeNull();
+    expect(screen.queryByText(/\b82ms\b/i)).toBeNull();
+    expect(screen.queryByText(/\b95 ms\b/i)).toBeNull();
     expect(document.body.textContent).not.toMatch(/gemini/i);
+  });
+
+  it('syncs Sarthi requests cleanly between Demo DB mode and Live mode without injecting demo IDs', async () => {
+    const sentContexts: Array<Record<string, unknown>> = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/api/copilot/v2/status')) {
+        return new Response(
+          JSON.stringify({
+            provider: 'google_gemini',
+            sdk: 'google-genai',
+            model: 'gemini-3.5-flash-lite',
+            configured: true,
+            read_only: true,
+            tool_count: 19,
+            tools: [],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/copilot/v2/session/clear')) {
+        return new Response(JSON.stringify({ cleared: true }), { status: 200 });
+      }
+      if (url.includes('/api/copilot/v2/stream')) {
+        const body = JSON.parse(String(init?.body || '{}')) as { context?: Record<string, unknown> };
+        if (body.context) sentContexts.push(body.context);
+        return makeSseStreamResponse([
+          { event: 'token', data: { text: 'Mode-synced reply.' } },
+          {
+            event: 'done',
+            data: {
+              session_id: 'sess_mode',
+              answer: 'Mode-synced reply.',
+              tools_used: [],
+            },
+          },
+        ]);
+      }
+      return new Response('{}', { status: 404 });
+    }) as typeof fetch;
+
+    mockDataMode = 'live';
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/command']}>
+        <CopilotAssistantPanel variant="drawer" />
+      </MemoryRouter>
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('LIVE')).toBeInTheDocument()
+    );
+    expect(screen.queryByText(/Read-Only DB Tools/i)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Sarthi question'), {
+      target: { value: 'Assam flood update' },
+    });
+    fireEvent.click(screen.getByLabelText('Ask Sarthi'));
+
+    await waitFor(() => expect(sentContexts).toHaveLength(1));
+    expect(sentContexts[0].selected_incident_id).toBeNull();
+    expect(sentContexts[0].include_demo).toBe(false);
+    expect(sentContexts[0].analysis_mode).toBe('live');
+
+    mockDataMode = 'demo';
+    rerender(
+      <MemoryRouter initialEntries={['/command']}>
+        <CopilotAssistantPanel variant="drawer" />
+      </MemoryRouter>
+    );
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Clear context')).toBeInTheDocument()
+    );
+    expect(screen.queryByText(/Read-Only DB Tools/i)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Sarthi question'), {
+      target: { value: 'Check DB routes' },
+    });
+    fireEvent.click(screen.getByLabelText('Ask Sarthi'));
+
+    await waitFor(() => expect(sentContexts).toHaveLength(2));
+    expect(sentContexts[1].selected_incident_id).toBe('inc_assam_demo');
+    expect(sentContexts[1].include_demo).toBe(true);
+    expect(sentContexts[1].analysis_mode).toBe('command');
   });
 });

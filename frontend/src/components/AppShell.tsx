@@ -25,7 +25,6 @@ import { BrandLoadingScreen, ReliefLogo } from './brand';
 import { CopilotAssistantPanel } from './copilot/CopilotAssistantPanel';
 import { SidebarResizeHandle } from './copilot/SidebarResizeHandle';
 import { useResizableSidebar } from './copilot/useResizableSidebar';
-import { HazardBadge, ProvenanceBadge } from './StatusBadges';
 
 const NAV_GROUPS: Array<{
   group: string;
@@ -73,11 +72,22 @@ export const AppShell: React.FC = () => {
   const {
     health,
     incidents,
-    activeIncident,
-    selectIncident,
+    dataMode,
+    setDataMode,
+    includeDemo,
+    setIncludeDemo,
     copilotOpen,
     setCopilotOpen,
   } = useIncident();
+  const effectiveMode: 'demo' | 'live' =
+    dataMode ?? (includeDemo === true ? 'demo' : 'live');
+  const handleModeChange = (nextMode: 'demo' | 'live') => {
+    if (setDataMode) {
+      setDataMode(nextMode);
+    } else if (setIncludeDemo) {
+      setIncludeDemo(nextMode === 'demo');
+    }
+  };
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -168,34 +178,42 @@ export const AppShell: React.FC = () => {
             </div>
           </NavLink>
 
-          {/* Incident selector */}
+          {/* Intelligence Data Mode selector (Live Web/APIs vs Archive / Ops DB) */}
           <div className="flex min-w-0 flex-1 items-center gap-2 border-l border-[var(--border-subtle)] pl-2 sm:pl-2.5">
             <select
-              aria-label="Active incident"
-              value={activeIncident?.id || ''}
-              onChange={(e) => selectIncident(e.target.value)}
-              className="r360-input w-full min-w-0 max-w-[135px] truncate rounded-md px-2 py-1 text-xs font-medium min-[375px]:max-w-[180px] sm:max-w-[270px]"
+              aria-label="Intelligence mode (Live or Archive / Ops DB)"
+              title="Switch between Live Web & APIs and PostGIS Archive / Ops DB"
+              value={effectiveMode}
+              onChange={(e) => handleModeChange(e.target.value === 'demo' ? 'demo' : 'live')}
+              className="r360-input w-full min-w-0 max-w-[140px] truncate rounded-md px-2 py-1 text-xs font-medium min-[375px]:max-w-[175px] sm:max-w-[205px]"
             >
-              {incidents.length === 0 ? (
-                <option value="">No incidents loaded</option>
-              ) : (
-                incidents.map((inc) => (
-                  <option key={inc.id} value={inc.id}>
-                    {inc.name} ({inc.hazard_type})
-                  </option>
-                ))
-              )}
+              <option value="live">Live</option>
+              <option value="demo">Archive / Ops DB</option>
             </select>
-            {activeIncident && (
-              <div className="hidden items-center gap-1.5 md:flex">
-                <HazardBadge hazard={activeIncident.hazard_type} />
-                <ProvenanceBadge
-                  isDemo={activeIncident.is_demo}
-                  mode={activeIncident.mode}
-                  dataRole={activeIncident.data_role}
-                />
-              </div>
-            )}
+            <div className="hidden items-center gap-1.5 md:flex">
+              {effectiveMode === 'demo' ? (
+                <>
+                  <span
+                    title="PostgreSQL / PostGIS operational archive & historical records"
+                    className="r360-badge-warning inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                    POSTGIS ARCHIVE
+                  </span>
+                  <span className="font-mono-data text-[10px] text-[var(--shell-text-muted)]">
+                    {incidents.length} DB record(s)
+                  </span>
+                </>
+              ) : (
+                <span
+                  title="Live real-time weather, seismic feeds, and web updates"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  LIVE WEB &amp; APIS
+                </span>
+              )}
+            </div>
           </div>
         </div>
 

@@ -1,0 +1,293 @@
+/* Structural Navigation Chrome (Pure White in Light Mode, Pure Black in Dark Mode) */
+.r360-shell {
+  background-color: var(--bg-shell);
+  border-color: var(--shell-border);
+  color: var(--shell-text);
+  transition: background-color var(--duration-base) var(--ease-standard),
+    border-color var(--duration-base) var(--ease-standard),
+    color var(--duration-base) var(--ease-standard);
+}
+
+.r360-shell .r360-input,
+.r360-shell select {
+  background-color: var(--bg-panel);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.r360-shell select option {
+  background-color: var(--bg-panel);
+  color: var(--text-primary);
+}
+
+/* Distinct Surface Hierarchy: Charcoal (#202321) in Dark, Off-White (#F5F5F2) in Light */
+.r360-panel {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-base) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.r360-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-base) var(--ease-standard);
+}
+
+/* Forest Green (#183D2B) selective callout container */
+.r360-forest {
+  background-color: #183D2B;
+  color: #FFFFFF;
+  border: 1px solid #24563B;
+}
+
+.r360-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.r360-card-interactive {
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.r360-card-interactive:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.r360-card-interactive:active {
+  transform: translateY(0);
+}
+
+.r360-input {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-base) var(--ease-standard);
+}
+
+.r360-input:focus {
+  outline: none;
+  border-color: #24563B;
+  box-shadow: 0 0 0 2px var(--accent-surface);
+}
+
+select option {
+  background-color: var(--bg-panel);
+  color: var(--text-primary);
+}
+
+/* Semantic Status Pills & Callouts */
+.r360-badge-critical {
+  border: 1px solid var(--status-critical-border);
+  background-color: var(--status-critical-bg);
+  color: var(--status-critical-text);
+}
+
+.r360-badge-warning {
+  border: 1px solid var(--status-warning-border);
+  background-color: var(--status-warning-bg);
+  color: var(--status-warning-text);
+}
+
+.r360-badge-resolved {
+  border: 1px solid var(--status-resolved-border);
+  background-color: var(--status-resolved-bg);
+  color: var(--status-resolved-text);
+}
+
+.r360-badge-info {
+  border: 1px solid var(--status-info-border);
+  background-color: var(--status-info-bg);
+  color: var(--status-info-text);
+}
+
+.r360-badge-forest {
+  border: 1px solid #24563B;
+  background-color: #183D2B;
+  color: #FFFFFF;
+}
+
+/* Primary Operational Action (Forest Green #183D2B -> Deep Emerald #24563B) */
+.r360-btn-primary {
+  background-color: #183D2B;
+  color: #FFFFFF;
+  border: 1px solid #24563B;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+
+.r360-btn-primary:hover:not(:disabled) {
+  background-color: #24563B;
+}
+
+.r360-btn-primary:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+/* Important / Critical Trigger Action (Restrained Deep Crimson #8F252D) */
+.r360-btn-action {
+  background-color: var(--accent-action);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+
+.r360-btn-action:hover:not(:disabled) {
+  background-color: var(--accent-action-hover);
+}
+
+.r360-btn-action:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+/* Subtle route & panel entrance animations */
+@keyframes r360-route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes r360-drawer-enter {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes r360-modal-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes r360-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.r360-page-enter {
+  animation: r360-route-enter var(--duration-base) var(--ease-standard) both;
+}
+
+.r360-drawer-enter {
+  animation: r360-drawer-enter var(--duration-base) var(--ease-standard) both;
+}
+
+.r360-modal-enter {
+  animation: r360-modal-enter var(--duration-fast) var(--ease-standard) both;
+}
+
+.r360-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-panel) 25%,
+    var(--bg-elevated) 50%,
+    var(--bg-panel) 75%
+  );
+  background-size: 200% 100%;
+  animation: r360-shimmer 1.5s infinite linear;
+}
+
+/* Brand Logo Orbital Loading Animations */
+@keyframes r360-logo-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes r360-logo-breathe {
+  0%,
+  100% {
+    opacity: 0.92;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes r360-loader-fade {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.r360-loader-fade {
+  animation: r360-loader-fade 180ms var(--ease-standard) both;
+}
+
+.r360-logo-orbit {
+  transform-box: view-box;
+  animation: r360-logo-orbit 1.9s linear infinite;
+  will-change: transform;
+}
+
+.r360-logo-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: r360-logo-breathe 2.2s var(--ease-standard) infinite;
+  will-change: transform, opacity;
+}
+
+/* Smooth collapsible navigation rail */
+.r360-sidebar {
+  width: 60px;
+  transition: width 180ms var(--ease-standard), background-color var(--duration-base) var(--ease-standard);
+  overflow-x: hidden;
+  will-change: width;
+}
+
+.r360-sidebar:hover,
+.r360-sidebar:focus-within {
+  width: 224px;
+}
+
+.r360-sidebar .nav-text {
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 140ms var(--ease-standard), transform 160ms var(--ease-standard);
+}
+
+.r360-sidebar:hover .nav-text,
+.r360-sidebar:focus-within .nav-text {
+  opacity: 1;
+  transform: translateX(0);
+}

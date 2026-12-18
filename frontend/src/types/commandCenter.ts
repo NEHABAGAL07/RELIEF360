@@ -1,0 +1,338 @@
+import type { Feature } from 'geojson';
+
+export interface KpiCard {
+  id: string;
+  label: string;
+  value?: number | null;
+  display_value: string;
+  unit?: string | null;
+  description: string;
+  trend?: string | null;
+  trend_direction: 'up' | 'down' | 'neutral' | 'unavailable';
+  severity: 'critical' | 'high' | 'moderate' | 'normal' | 'unavailable';
+  status: 'available' | 'unavailable';
+  is_demo: boolean;
+  detail_route?: string | null;
+  breakdown: Record<string, unknown>;
+  last_updated?: string | null;
+}
+
+export interface SatelliteObservationSummary {
+  available: boolean;
+  last_observation_time?: string | null;
+  sensor?: string | null;
+  provider?: string | null;
+  scene_id?: string | null;
+  is_demo: boolean;
+  notice: string;
+}
+
+export interface NationalOverviewResponse {
+  last_updated: string;
+  data_scope: {
+    total_incidents: number;
+    active_count: number;
+    demo_count: number;
+    historical_count: number;
+    has_demo_data: boolean;
+    include_demo: boolean;
+  };
+  kpis: KpiCard[];
+  severity_breakdown: Record<string, number>;
+  last_satellite_observation: SatelliteObservationSummary;
+}
+
+export interface NationalMapLayerCollection {
+  type: 'FeatureCollection';
+  layer: string;
+  status: string;
+  source_attribution: string;
+  features: Feature[];
+}
+
+export interface CommandCenterMapLayersResponse {
+  generated_at: string;
+  default_center: [number, number];
+  default_zoom: number;
+  boundaries_available: boolean;
+  boundaries_notice: string;
+  observation_summary: SatelliteObservationSummary;
+  layers: Record<string, NationalMapLayerCollection>;
+}
+
+export interface NationalIncidentMarkerDetail {
+  id: string;
+  name: string;
+  hazard_type: string;
+  severity: string;
+  status: string;
+  mode: string;
+  state?: string | null;
+  district?: string | null;
+  location: string;
+  reported_at: string;
+  updated_at: string;
+  source_data: string;
+  verification_status: string;
+  affected_population?: number | null;
+  population_status: string;
+  coordinates: [number, number];
+  bbox?: [number, number, number, number] | null;
+  flood_area_km2?: number | null;
+  active_missions_count: number;
+  rescue_teams_count: number;
+  missions_summary?: Array<{ id: string; title: string; status: string; priority: string }>;
+  is_demo: boolean;
+  data_role: string;
+}
+
+export type EpistemicClass =
+  | 'verified_observation'
+  | 'model_prediction'
+  | 'rule_based_recommendation'
+  | 'unverified_report';
+
+export interface IntelligenceItem {
+  id: string;
+  category: string;
+  title: string;
+  location: string;
+  state?: string | null;
+  district?: string | null;
+  incident_id?: string | null;
+  coordinates?: [number, number] | null;
+  bbox?: [number, number, number, number] | null;
+  disaster_type: string;
+  severity: string;
+  risk_score?: number | null;
+  reason: string;
+  data_source: string;
+  last_updated?: string | null;
+  suggested_action: string;
+  epistemic_class: EpistemicClass;
+  is_demo: boolean;
+}
+
+export interface CriticalIntelligenceResponse {
+  generated_at: string;
+  methodology: string;
+  total_items: number;
+  epistemic_counts: Record<EpistemicClass, number>;
+  items: IntelligenceItem[];
+}
+
+export interface ActivityEvent {
+  id: string;
+  activity_type: string;
+  description: string;
+  timestamp: string;
+  location: string;
+  category: string;
+  severity: string;
+  source: string;
+  verification_status: string;
+  incident_id?: string | null;
+  coordinates?: [number, number] | null;
+  is_demo: boolean;
+}
+
+export interface ActivityFeedResponse {
+  generated_at: string;
+  total: number;
+  events: ActivityEvent[];
+}
+
+export interface RescueTeamSnapshot {
+  id: string;
+  incident_id: string;
+  name: string;
+  team_type: string;
+  status: string;
+  capacity?: number | null;
+  last_reported_coords?: [number, number] | null;
+  last_reported_at?: string | null;
+  gps_mode: string;
+  is_demo: boolean;
+}
+
+export interface ResourceBucketSummary {
+  available: number;
+  allocated: number;
+  remaining: number;
+  items_count: number;
+}
+
+export interface OperationsStatusResponse {
+  generated_at: string;
+  has_demo_data: boolean;
+  rescue_teams: {
+    total_registered: number;
+    available: number;
+    deployed: number;
+    unavailable: number;
+    gps_notice: string;
+    teams: RescueTeamSnapshot[];
+  };
+  hospitals: {
+    total: number;
+    operational: number;
+    reported_unavailable: number;
+    capacity_total?: number | null;
+    capacity_status: string;
+    items: Array<{
+      id: string;
+      name: string;
+      operational_status: string;
+      capacity?: number | null;
+      is_demo: boolean;
+    }>;
+  };
+  relief_shelters: {
+    total: number;
+    active_shelters: number;
+    total_capacity?: number | null;
+    occupancy?: number | null;
+    available_capacity?: number | null;
+    capacity_status: string;
+    items: Array<{
+      id: string;
+      name: string;
+      operational_status: string;
+      capacity?: number | null;
+      occupancy?: number | null;
+      is_demo: boolean;
+    }>;
+  };
+  resources: {
+    total_records: number;
+    requires_human_review: boolean;
+    categories: {
+      rescue_boats: ResourceBucketSummary;
+      ambulances: ResourceBucketSummary;
+      emergency_vehicles: ResourceBucketSummary;
+      medical_supplies: ResourceBucketSummary;
+      food_and_water: ResourceBucketSummary;
+    };
+    items: Array<{
+      id: string;
+      incident_id: string;
+      resource_type: string;
+      unit: string;
+      available_quantity: number;
+      allocated_quantity: number;
+      remaining_quantity: number;
+      location_name: string;
+      requires_human_review: boolean;
+      is_demo: boolean;
+    }>;
+  };
+  rescue_requests: {
+    total: number;
+    pending: number;
+    high_priority: number;
+    assigned: number;
+    completed: number;
+    field_rescue_reports: number;
+  };
+}
+
+export interface SituationReportResponse {
+  id?: string | null;
+  incident_id?: string | null;
+  title: string;
+  report_status: 'DRAFT' | 'REVIEWED' | 'SNAPSHOT';
+  report_kind: string;
+  generated_at: string;
+  reviewed_by?: string | null;
+  generation_mode: string;
+  is_demo: boolean;
+  narrative_summary: string;
+  sections: {
+    overall_situation: {
+      active_disasters: number;
+      severity_breakdown: Record<string, number>;
+      has_demo_data: boolean;
+      isolated_settlements: number;
+      blocked_roads: number;
+      field_confirmations: number;
+    };
+    active_incidents: Array<{
+      id: string;
+      name: string;
+      hazard_type: string;
+      severity: string;
+      status: string;
+      location: string;
+      is_demo: boolean;
+      data_role: string;
+    }>;
+    highest_risk_locations: Array<{
+      title: string;
+      location: string;
+      risk_score?: number | null;
+      severity: string;
+      epistemic_class: string;
+      is_demo: boolean;
+    }>;
+    affected_population: {
+      status: string;
+      total_exposed?: number | null;
+      display_value: string;
+      note: string;
+    };
+    critical_alerts: Array<{
+      id: string;
+      headline: string;
+      severity: string;
+      issuer: string;
+      verification_status: string;
+    }>;
+    rescue_operations: {
+      teams_total: number;
+      teams_deployed: number;
+      teams_available: number;
+      missions_pending: number;
+      missions_assigned: number;
+      missions_completed: number;
+    };
+    operational_resource_gaps: string[];
+    recommended_priorities: Array<{
+      title: string;
+      location: string;
+      suggested_action: string;
+      epistemic_class: string;
+    }>;
+  };
+  epistemic_summary: Record<string, number>;
+  limitations: string[];
+}
+
+export interface PlaceSearchResult {
+  id: string;
+  display_name: string;
+  name: string;
+  feature_type: string;
+  country?: string | null;
+  state?: string | null;
+  district?: string | null;
+  subdistrict?: string | null;
+  city_or_town?: string | null;
+  postcode?: string | null;
+  lat: number;
+  lon: number;
+  bbox?: [number, number, number, number] | null;
+  provider: string;
+  attribution: string;
+  relevance_score?: number;
+  is_top_match?: boolean;
+}
+
+export interface GeocodingSearchResponse {
+  query: string;
+  status: string;
+  cached?: boolean;
+  ambiguous?: boolean;
+  total_candidates?: number;
+  results: PlaceSearchResult[];
+  error?: string;
+}

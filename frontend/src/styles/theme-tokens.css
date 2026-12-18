@@ -1,0 +1,199 @@
+:root {
+  color-scheme: light;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-sharp: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 140ms;
+  --duration-base: 220ms;
+
+  /* Exact 8-Color Reference Tokens */
+  --r360-black: #080909;
+  --r360-charcoal: #202321;
+  --r360-forest: #183D2B;
+  --r360-emerald: #24563B;
+  --r360-crimson: #8F252D;
+  --r360-white: #FFFFFF;
+  --r360-offwhite: #F5F5F2;
+  --r360-grey: #A5AAA6;
+
+  /*
+   * LIGHT MODE — Pure White (#FFFFFF) + Off White (#F5F5F2) + Forest Green (#183D2B) + Deep Crimson (#8F252D)
+   * - Canvas & Structural Shell: Pure White (#FFFFFF)
+   * - Secondary Surfaces & Cards: Off White (#F5F5F2)
+   * - Brand Identity & Selected States: Forest Green (#183D2B) / Deep Emerald (#24563B)
+   * - Critical Highlights & Focal Actions: Deep Crimson (#8F252D)
+   * - Typography: Near-Black (#080909) & Charcoal (#202321)
+   */
+  --bg-canvas: #FFFFFF;
+  --bg-shell: #FFFFFF;
+  --shell-text: #080909;
+  --shell-text-muted: #5A605C;
+  --shell-border: #DCDFD9;
+
+  --bg-panel: #F5F5F2;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #FAFAF8;
+  --bg-muted: #ECEEE9;
+  --bg-forest: #183D2B;
+  --text-on-forest: #FFFFFF;
+  --bg-hover: rgba(24, 61, 43, 0.06);
+
+  --border-subtle: #DCDFD9;
+  --border-strong: #A5AAA6;
+
+  --text-primary: #080909;
+  --text-secondary: #202321;
+  --text-muted: #5C625E;
+
+  --accent-primary: #183D2B;
+  --accent-primary-hover: #24563B;
+  --accent-secondary: #24563B;
+  --accent-text: #183D2B;
+  --accent-fill: #8F252D;
+  --accent-fill-hover: #731C23;
+  --accent-action: #8F252D;
+  --accent-action-hover: #731C23;
+  --accent-surface: rgba(24, 61, 43, 0.09);
+  --accent-ink: #FFFFFF;
+
+  /* Operational Status Tokens */
+  --status-critical: #8F252D;
+  --status-critical-bg: rgba(143, 37, 45, 0.09);
+  --status-critical-border: rgba(143, 37, 45, 0.36);
+  --status-critical-text: #8F252D;
+
+  --status-warning: #202321;
+  --status-warning-bg: #ECEEE9;
+  --status-warning-border: #A5AAA6;
+  --status-warning-text: #202321;
+
+  --status-resolved: #183D2B;
+  --status-resolved-bg: rgba(24, 61, 43, 0.09);
+  --status-resolved-border: rgba(36, 86, 59, 0.35);
+  --status-resolved-text: #183D2B;
+
+  --status-info: #24563B;
+  --status-info-bg: #F5F5F2;
+  --status-info-border: #DCDFD9;
+  --status-info-text: #202321;
+
+  --shadow-card: 0 1px 2px rgba(8, 9, 9, 0.04);
+  --shadow-popover: 0 16px 36px -10px rgba(8, 9, 9, 0.16), 0 2px 8px -2px rgba(8, 9, 9, 0.08);
+
+  --scrollbar-track: #F5F5F2;
+  --scrollbar-thumb: #A5AAA6;
+}
+
+:root.dark {
+  color-scheme: dark;
+
+  /*
+   * DARK MODE — Pure Black (#080909) + Charcoal (#202321) + Forest Green (#183D2B) + Deep Crimson (#8F252D)
+   * - Canvas & Structural Shell: Pure Black (#080909)
+   * - Secondary Surfaces & Cards: Charcoal (#202321)
+   * - Selected States & Green Identity: Forest Green (#183D2B) / Deep Emerald (#24563B)
+   * - Critical Highlights & Focal Actions: Deep Crimson (#8F252D)
+   * - Primary Text: Pure White (#FFFFFF) | Secondary Text & Borders: Soft Grey (#A5AAA6)
+   */
+  --bg-canvas: #080909;
+  --bg-shell: #080909;
+  --shell-text: #FFFFFF;
+  --shell-text-muted: #A5AAA6;
+  --shell-border: #202321;
+
+  --bg-panel: #202321;
+  --bg-surface: #131514;
+  --bg-elevated: #282C2A;
+  --bg-muted: #161917;
+  --bg-forest: #183D2B;
+  --text-on-forest: #FFFFFF;
+  --bg-hover: rgba(36, 86, 59, 0.18);
+
+  --border-subtle: #2D312E;
+  --border-strong: #A5AAA6;
+
+  --text-primary: #FFFFFF;
+  --text-secondary: #E8EAE8;
+  --text-muted: #A5AAA6;
+
+  --accent-primary: #24563B;
+  --accent-primary-hover: #183D2B;
+  --accent-secondary: #A5AAA6;
+  --accent-text: #FFFFFF;
+  --accent-fill: #8F252D;
+  --accent-fill-hover: #A62D36;
+  --accent-action: #8F252D;
+  --accent-action-hover: #A62D36;
+  --accent-surface: rgba(24, 61, 43, 0.45);
+  --accent-ink: #FFFFFF;
+
+  /* Crisp WCAG AA+ Badges on Dark Background */
+  --status-critical: #8F252D;
+  --status-critical-bg: #8F252D;
+  --status-critical-border: rgba(255, 255, 255, 0.20);
+  --status-critical-text: #FFFFFF;
+
+  --status-warning: #202321;
+  --status-warning-bg: #202321;
+  --status-warning-border: #A5AAA6;
+  --status-warning-text: #F5F5F2;
+
+  --status-resolved: #183D2B;
+  --status-resolved-bg: #183D2B;
+  --status-resolved-border: #24563B;
+  --status-resolved-text: #FFFFFF;
+
+  --status-info: #24563B;
+  --status-info-bg: #141715;
+  --status-info-border: #2D312E;
+  --status-info-text: #F5F5F2;
+
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-popover: 0 22px 48px -12px rgba(0, 0, 0, 0.85);
+
+  --scrollbar-track: #080909;
+  --scrollbar-thumb: #2D312E;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color var(--duration-base) var(--ease-standard),
+    color var(--duration-base) var(--ease-standard),
+    border-color var(--duration-base) var(--ease-standard);
+}
+
+input[type="range"],
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent-primary);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--border-strong);
+  outline-offset: 1px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

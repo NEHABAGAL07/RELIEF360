@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.incident import DisasterIncident, IncidentSource, SavedIncident, new_id
+from app.services.cache_service import invalidate_dashboard_cache
 from app.services.incident_service import record_audit
 
 # Verified historical Indian disaster reference records (official public metadata only;
@@ -147,6 +148,7 @@ def seed_historical_reference_records(db: Session) -> int:
         added += 1
     if added:
         db.commit()
+        invalidate_dashboard_cache()
     return added
 
 
@@ -236,6 +238,7 @@ async def ingest_usgs_india_earthquakes(
     if ingested:
         record_audit(db, "usgs_archive_ingested", "DisasterIncident", None, None, actor_role, {"ingested": ingested})
         db.commit()
+        invalidate_dashboard_cache()
 
     return {"status": "ok", "source": "USGS FDSN", "fetched": len(features), "ingested": ingested}
 

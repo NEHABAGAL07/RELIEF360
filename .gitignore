@@ -21,8 +21,11 @@ frontend/dist/
 frontend/.vite/
 *.tsbuildinfo
 
-# Local data / raster cache / generated artifacts
+# Local data / raster cache / backups / generated artifacts
 data/
+backups/
+*.dump
+*.dump.sha256
 *.tif
 *.tiff
 *.gpkg

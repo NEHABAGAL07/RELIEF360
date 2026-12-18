@@ -18,6 +18,7 @@ from app.models.operations import (
     RescueTeam,
 )
 from app.providers.llm import generate_llm_completion, get_llm_status
+from app.repositories import CopilotRepository
 from app.services import (
     copilot_actions,
     copilot_tools,
@@ -121,24 +122,7 @@ def add_knowledge_document(
 
 def search_knowledge_chunks(db: Session, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
     seed_default_knowledge_base(db)
-    tokens = {t for t in re.findall(r"[a-z0-9]{3,}", query.lower())}
-    chunks = db.execute(select(KnowledgeChunk, KnowledgeDocument).join(KnowledgeDocument)).all()
-    scored = []
-    for chk, doc in chunks:
-        text_tokens = set(re.findall(r"[a-z0-9]{3,}", f"{doc.title} {chk.content}".lower()))
-        overlap = len(tokens & text_tokens)
-        if overlap > 0 or not tokens:
-            scored.append(
-                {
-                    "chunk_id": chk.id,
-                    "document_title": doc.title,
-                    "source_organization": doc.source_organization,
-                    "content": chk.content,
-                    "score": overlap,
-                }
-            )
-    scored.sort(key=lambda x: x["score"], reverse=True)
-    return scored[:top_k]
+    return CopilotRepository(db).search_knowledge_chunks(query=query, top_k=top_k)
 
 
 def _resolve_target_incident(

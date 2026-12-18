@@ -24,13 +24,13 @@ from app.api import (
     reports,
     satellite,
     satellite_download,
+    telemetry,
     watch,
 )
 from app.core.config import get_settings
 from app.core.database import SessionLocal, check_database_status, classify_database_error
 from app.core.logging_config import configure_logging
-from app.seeds.demo_seed import seed_demo_incident
-from app.services.copilot_service import seed_default_knowledge_base
+from app.seeds.seed_runner import seed_all
 from copilot_llm import router as copilot_v2_router
 
 logger = logging.getLogger("relief360")
@@ -56,12 +56,23 @@ async def _watch_scheduler_loop(interval_minutes: int) -> None:
 async def lifespan(app: FastAPI):
     settings = get_settings()
     configure_logging(settings.log_level)
+    for sec_issue in settings.validate_production_security():
+        logger.warning("SECURITY CONFIGURATION WARNING: %s", sec_issue)
     db_status = check_database_status()
     if db_status["connected"] and db_status.get("schema_ready", True):
+        logger.info(
+            "Database ready [target=%s, host=%s, db=%s, pg=%s, postgis=%s, ssl=%s, alembic=%s]",
+            db_status.get("target_backend"),
+            db_status.get("database_host"),
+            db_status.get("database_name"),
+            db_status.get("postgres_version"),
+            db_status.get("postgis_version"),
+            db_status.get("ssl_active"),
+            db_status.get("alembic_revision"),
+        )
         try:
             with SessionLocal() as db:
-                seed_demo_incident(db)
-                seed_default_knowledge_base(db)
+                seed_all(db, include_demo=True)
         except Exception as exc:
             info = classify_database_error(exc)
             logger.warning(
@@ -237,6 +248,7 @@ def create_app() -> FastAPI:
     app.include_router(preparedness.router)
     app.include_router(watch.router)
     app.include_router(copilot.router)
+    app.include_router(telemetry.router)
     app.include_router(copilot_v2_router)
 
     return app

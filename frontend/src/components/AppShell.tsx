@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -19,6 +19,8 @@ import {
 import { useIncident } from '../context/IncidentContext';
 import { useTheme, type ThemePreference } from '../context/ThemeContext';
 import { CopilotAssistantPanel } from './copilot/CopilotAssistantPanel';
+import { SidebarResizeHandle } from './copilot/SidebarResizeHandle';
+import { useResizableSidebar } from './copilot/useResizableSidebar';
 import { HazardBadge, ProvenanceBadge } from './StatusBadges';
 
 const NAV_ITEMS = [
@@ -44,6 +46,14 @@ export const AppShell: React.FC = () => {
   } = useIncident();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const drawerSidebar = useResizableSidebar({
+    widthStorageKey: 'sarthi_drawer_width',
+    defaultWidth: 384,
+    minWidth: 280,
+    maxWidth: 600,
+    side: 'right',
+    cssVarName: '--sarthi-drawer-w',
+  });
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -254,15 +264,42 @@ export const AppShell: React.FC = () => {
         {/* Main Active View */}
         <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           <div key={location.pathname} className="r360-page-enter flex min-h-0 flex-1 flex-col">
-            <Outlet />
+            <Suspense
+              fallback={
+                <div className="flex h-full w-full items-center justify-center bg-[var(--bg-canvas)] p-6">
+                  <div className="r360-skeleton h-8 w-48 rounded-md" />
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
           </div>
         </main>
 
         {/* Persistent Streaming Sarthi Drawer */}
         {copilotOpen && (
-          <aside className="r360-shell r360-drawer-enter z-20 flex w-80 shrink-0 flex-col border-l shadow-xl sm:w-96">
-            <CopilotAssistantPanel variant="drawer" onClose={() => setCopilotOpen(false)} />
-          </aside>
+          <>
+            <SidebarResizeHandle
+              className="hidden sm:flex"
+              handleRef={drawerSidebar.handleRef}
+              ariaLabel="Resize Sarthi drawer"
+              valueNow={drawerSidebar.width}
+              valueMin={drawerSidebar.minWidth}
+              valueMax={drawerSidebar.maxWidth}
+              isDragging={drawerSidebar.isDragging}
+              onPointerDown={drawerSidebar.handlePointerDown}
+              onDoubleClick={drawerSidebar.resetWidth}
+              onKeyDown={drawerSidebar.handleKeyDown}
+            />
+            <aside
+              ref={drawerSidebar.panelRef}
+              aria-label="Sarthi assistant drawer"
+              style={{ '--sarthi-drawer-w': `${drawerSidebar.width}px` } as React.CSSProperties}
+              className="r360-shell r360-drawer-enter z-20 flex w-full shrink-0 flex-col border-l shadow-xl sm:w-[var(--sarthi-drawer-w)]"
+            >
+              <CopilotAssistantPanel variant="drawer" onClose={() => setCopilotOpen(false)} />
+            </aside>
+          </>
         )}
       </div>
     </div>

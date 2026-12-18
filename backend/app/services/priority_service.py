@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from sqlalchemy import desc, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, load_only
 
 from app.models.geospatial import InfrastructureAsset, PopulationExposure, RoadSegment, Settlement, VulnerabilityAssessment
 from app.models.incident import DisasterIncident, new_id

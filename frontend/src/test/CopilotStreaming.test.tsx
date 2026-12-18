@@ -3,24 +3,28 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CopilotAssistantPanel } from '../components/copilot/CopilotAssistantPanel';
 import { subscribeCopilotMapActions } from '../components/copilot/copilotMapBridge';
+import { CopilotPage } from '../pages/CopilotPage';
 
 const selectIncidentMock = vi.fn();
+const activeMockIncident = {
+  id: 'inc_assam_demo',
+  name: 'Assam Brahmaputra Flood Corridor',
+  hazard_type: 'flood',
+  mode: 'demo',
+  status: 'active',
+  state: 'Assam',
+  district: 'Morigaon',
+  country: 'India',
+  is_demo: true,
+  data_role: 'demo',
+};
 
 vi.mock('../context/IncidentContext', () => ({
   useIncident: () => ({
-    activeIncident: {
-      id: 'inc_assam_demo',
-      name: 'Assam Brahmaputra Flood Corridor',
-      hazard_type: 'flood',
-      mode: 'demo',
-      status: 'active',
-      state: 'Assam',
-      district: 'Morigaon',
-      country: 'India',
-      is_demo: true,
-      data_role: 'demo',
-    },
+    incidents: [activeMockIncident],
+    activeIncident: activeMockIncident,
     selectIncident: selectIncidentMock,
+    executeWorkspaceAction: vi.fn(),
     includeDemo: true,
   }),
 }));
@@ -342,5 +346,91 @@ describe('CopilotAssistantPanel (Sarthi Streaming UI)', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/Unsupported file "notes\.txt"/i);
     expect(screen.queryByTestId('sarthi-attachment-tray')).toBeNull();
+  });
+
+  it('supports drag-resizing, min/max clamping, double-click reset, and collapsible sidebar persistence in Sarthi', async () => {
+    window.localStorage.clear();
+    Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true });
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/copilot/v2/status')) {
+        return new Response(
+          JSON.stringify({
+            provider: 'google_gemini',
+            sdk: 'google-genai',
+            model: 'gemini-2.5-flash',
+            configured: true,
+            read_only: true,
+            tool_count: 17,
+            tools: [],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/copilot/knowledge')) {
+        return new Response(JSON.stringify({ documents: [] }), { status: 200 });
+      }
+      if (url.includes('/api/copilot/conversations')) {
+        return new Response(JSON.stringify({ conversations: [] }), { status: 200 });
+      }
+      if (url.includes('/api/copilot/actions')) {
+        return new Response(JSON.stringify({ actions: [] }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    }) as typeof fetch;
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/copilot']}>
+        <CopilotPage />
+      </MemoryRouter>
+    );
+
+    const separator = await screen.findByRole('separator', { name: 'Resize Sarthi sidebar' });
+    expect(separator).toHaveAttribute('aria-orientation', 'vertical');
+    expect(separator).toHaveAttribute('aria-valuemin', '240');
+    expect(separator).toHaveAttribute('aria-valuemax', '520');
+    expect(separator).toHaveAttribute('aria-valuenow', '340');
+
+    // Pointer drag left (+120px) widens sidebar from 340 -> 460
+    fireEvent(separator, new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 900 }));
+    fireEvent(window, new MouseEvent('pointermove', { bubbles: true, clientX: 780 }));
+    fireEvent(window, new MouseEvent('pointerup', { bubbles: true, clientX: 780 }));
+
+    expect(window.localStorage.getItem('sarthi_ops_sidebar_width')).toBe('460');
+    const sidebar = screen.getByLabelText('Sarthi operational sidebar');
+    expect(sidebar.style.getPropertyValue('--sarthi-sidebar-w')).toBe('460px');
+
+    // Clamp at max 520 and min 240 via drag
+    fireEvent(separator, new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 780 }));
+    fireEvent(window, new MouseEvent('pointermove', { bubbles: true, clientX: 300 }));
+    fireEvent(window, new MouseEvent('pointerup', { bubbles: true, clientX: 300 }));
+    expect(window.localStorage.getItem('sarthi_ops_sidebar_width')).toBe('520');
+
+    fireEvent(separator, new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 500 }));
+    fireEvent(window, new MouseEvent('pointermove', { bubbles: true, clientX: 950 }));
+    fireEvent(window, new MouseEvent('pointerup', { bubbles: true, clientX: 950 }));
+    expect(window.localStorage.getItem('sarthi_ops_sidebar_width')).toBe('240');
+
+    // Double-click resets back to default 340
+    fireEvent.doubleClick(separator);
+    expect(window.localStorage.getItem('sarthi_ops_sidebar_width')).toBe('340');
+
+    // Collapse & persist across remount
+    fireEvent.click(screen.getByLabelText('Collapse Sarthi sidebar'));
+    expect(window.localStorage.getItem('sarthi_ops_sidebar_collapsed')).toBe('true');
+    expect(screen.queryByRole('separator', { name: 'Resize Sarthi sidebar' })).toBeNull();
+    expect(screen.getByLabelText('Expand Sarthi sidebar')).toHaveAttribute('aria-expanded', 'false');
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={['/copilot']}>
+        <CopilotPage />
+      </MemoryRouter>
+    );
+    const expandBtn = await screen.findByLabelText('Expand Sarthi sidebar');
+    fireEvent.click(expandBtn);
+    expect(window.localStorage.getItem('sarthi_ops_sidebar_collapsed')).toBe('false');
+    expect(await screen.findByRole('separator', { name: 'Resize Sarthi sidebar' })).toBeInTheDocument();
   });
 });

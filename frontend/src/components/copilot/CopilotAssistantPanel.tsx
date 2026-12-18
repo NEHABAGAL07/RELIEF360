@@ -881,7 +881,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close Sarthi drawer"
-              className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] sm:h-7 sm:w-7"
             >
               <X className="h-4 w-4" />
             </button>
@@ -890,16 +890,16 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
       </div>
 
       {/* Compact Context Pill */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-3.5 py-1.5 text-[10px] text-[var(--text-muted)]">
-        <span className="font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-3.5 py-1.5 text-[10px] text-[var(--text-muted)]">
+        <span className="shrink-0 font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
           Context:
         </span>
-        <span>
+        <span className="min-w-0 flex-1 truncate">
           {effectiveIncident
             ? `${effectiveIncident.name} (${effectiveIncident.district || effectiveIncident.state || 'Scoped'})`
             : 'National / Global Overview (Unpinned)'}
         </span>
-        <span className="ml-auto font-mono-data">Read-Only Tools</span>
+        <span className="shrink-0 font-mono-data">Read-Only Tools</span>
       </div>
 
       {/* Message Stream */}
@@ -1288,7 +1288,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
           e.preventDefault();
           void sendPrompt(input);
         }}
-        className="flex items-center gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2.5"
+        className="flex items-center gap-1.5 border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2 sm:gap-2 sm:p-2.5"
       >
         <input
           ref={fileInputRef}
@@ -1308,7 +1308,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
           disabled={isStreaming}
           title="Attach photos, PDFs, or videos"
           aria-label="Attach files"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-45"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:h-8 sm:w-8"
         >
           <Paperclip className="h-3.5 w-3.5" />
         </button>
@@ -1322,14 +1322,14 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
               : 'Ask Sarthi across active disasters...'
           }
           aria-label="Sarthi question"
-          className="r360-input flex-1 rounded-md px-3 py-1.5 text-xs"
+          className="r360-input min-w-0 flex-1 rounded-md px-2.5 py-2 text-xs sm:px-3 sm:py-1.5"
         />
         {isStreaming ? (
           <button
             type="button"
             onClick={stopStreaming}
             aria-label="Stop streaming"
-            className="inline-flex items-center gap-1 rounded-md border border-red-400/60 bg-red-500/10 px-2.5 py-1.5 text-xs font-medium text-red-600 dark:text-red-300"
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-md border border-red-400/60 bg-red-500/10 px-2.5 py-1.5 text-xs font-medium text-red-600 dark:text-red-300 sm:h-auto"
           >
             <Square className="h-3 w-3 fill-current" />
             Stop
@@ -1339,7 +1339,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
             type="submit"
             disabled={!input.trim() && attachments.length === 0}
             aria-label="Ask Sarthi"
-            className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-45"
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-md bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-45 sm:h-auto"
           >
             <Send className="h-3.5 w-3.5" />
             {!isDrawer && <span>Ask</span>}

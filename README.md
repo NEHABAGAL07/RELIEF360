@@ -19,7 +19,15 @@ RELIEF360 is an India-first disaster intelligence, geospatial analysis, and resc
   8. Preparedness (`/preparedness`)
   9. Explore Disasters (`/explore`)
 - **Backend (`backend/app/`)**: FastAPI modular monolith with PostGIS spatial indexing (`GiST`), Pydantic v2 schemas, replaceable provider interfaces (`backend/app/providers/`), and Alembic migrations (`backend/alembic/`).
-- **Database (`docker-compose.yml` / `docker/postgres/`)**: PostgreSQL 16 + PostGIS 3.4 + `pgvector`.
+- **Database (`AWS RDS Primary` / Optional Local `docker-compose.yml`)**: PostgreSQL 16 + PostGIS 3.4 with `pgcrypto` and PostgreSQL native GIN `tsvector` search (`pgvector` is optional and not required). AWS RDS is the primary authoritative database (`DB_PRIMARY_TARGET=rds`); Docker Compose (`postgis/postgis:16-3.4`) remains available for optional local development (`DB_PRIMARY_TARGET=local`).
+- **Database Documentation (`docs/database/`)**:
+  - [AWS RDS Cloud Migration & Setup](docs/database/aws_rds_migration.md)
+  - [Architecture Overview](docs/database/architecture.md)
+  - [ER Diagram](docs/database/er_diagram.md)
+  - [Schema Dictionary](docs/database/schema_dictionary.md)
+  - [Indexing, Caching & Optimization](docs/database/optimization_and_indexing.md)
+  - [Security, PII Privacy & Backup Runbook](docs/database/security_and_backup.md)
+  - [Local Setup & Production Deployment](docs/database/deployment_and_operations.md)
 
 ---
 
@@ -40,22 +48,24 @@ Copy `.env.example` to `.env` and fill in any optional provider credentials (Cop
 Copy-Item .env.example .env
 ```
 
-### 2. PostgreSQL + PostGIS (Docker Compose or Local)
-With Docker Desktop running:
+### 2. Primary Database: Amazon RDS PostgreSQL 16 + PostGIS (or Optional Local Docker)
+**Default (`DB_PRIMARY_TARGET=rds`):** Point `DATABASE_URL` in `.env` at your Amazon RDS PostgreSQL 16 + PostGIS instance (`ap-south-1`), set `DB_SSL_MODE=verify-full` with `DB_SSL_ROOT_CERT=certs/global-bundle.pem`, and see [docs/database/aws_rds_migration.md](docs/database/aws_rds_migration.md) for provisioning via [scripts/aws_rds_setup.ps1](scripts/aws_rds_setup.ps1). Docker PostgreSQL is **not** required when using RDS.
+
+*Optional local Docker PostgreSQL (`DB_PRIMARY_TARGET=local`)*: With Docker Desktop running, set `DB_PRIMARY_TARGET=local` in `.env` and start the optional local container:
 ```powershell
 docker compose up -d db
 ```
-*Alternative local PostgreSQL/PostGIS path*: Install PostgreSQL 16 + PostGIS 3.4 locally, create database `relief360` with user `relief360`, run `CREATE EXTENSION postgis;` and `CREATE EXTENSION vector;`, and set `DATABASE_URL` in `.env`.
 
-### 3. Backend Setup & Migrations
+### 3. Backend Setup, Migrations & Seeding
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\pip.exe install -r backend\requirements.txt
+python -m venv venv
+.\venv\Scripts\pip.exe install -r backend\requirements.txt
 Set-Location backend
-..\.venv\Scripts\alembic.exe upgrade head
-..\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
+..\venv\Scripts\python.exe -m alembic upgrade head
+..\venv\Scripts\python.exe -m app.seeds.seed_runner
+..\venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
-Health check: `http://localhost:8000/api/health`
+Root discovery: `http://localhost:8000/` | Health check: `http://localhost:8000/api/health` | DB readiness check: `http://localhost:8000/api/health/db`
 
 ### 4. Frontend Setup
 ```powershell

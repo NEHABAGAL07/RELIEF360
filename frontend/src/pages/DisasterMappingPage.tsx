@@ -175,8 +175,8 @@ export const DisasterMappingPage: React.FC = () => {
         </div>
 
         {/* Date Window & India-First Region Presets */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="flex flex-wrap items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1">
             <Calendar className="h-3.5 w-3.5 text-[var(--text-muted)]" />
             <label htmlFor="pre-date" className="text-[10px] text-[var(--text-muted)]">
               Pre:
@@ -223,8 +223,8 @@ export const DisasterMappingPage: React.FC = () => {
       </div>
 
       {/* Main Split: Left AOI/Imagery Panel + Center Map + Right Feature Detail */}
-      <div className="flex flex-1 overflow-hidden">
-        <aside className="hidden lg:flex w-72 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs space-y-3 overflow-y-auto">
+      <div className="relative flex flex-1 flex-col overflow-hidden lg:flex-row">
+        <aside className="flex w-full max-h-[44%] shrink-0 flex-col border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs space-y-3 overflow-y-auto lg:max-h-none lg:w-72 xl:w-80 lg:border-b-0 lg:border-r">
           <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5">
             <div className="flex items-center justify-between font-semibold text-[var(--text-secondary)]">
               <span className="flex items-center gap-1.5">
@@ -381,7 +381,7 @@ export const DisasterMappingPage: React.FC = () => {
           </div>
         </aside>
 
-        <div className="relative flex-1 h-full min-h-[280px] overflow-hidden">
+        <div className="relative min-h-[240px] flex-1 overflow-hidden lg:h-full">
           <Relief360Map
             heightClass="h-full"
             showLayerDrawerByDefault
@@ -393,7 +393,7 @@ export const DisasterMappingPage: React.FC = () => {
         </div>
 
         {(selectedFeature || featureLoading) && (
-          <div className="w-80 shrink-0 h-full">
+          <div className="absolute inset-y-0 right-0 z-30 h-full w-full shrink-0 sm:w-80 lg:static">
             <FeatureDetailPanel
               feature={selectedFeature}
               loading={featureLoading}

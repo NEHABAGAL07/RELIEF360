@@ -7,6 +7,33 @@ from pyproj import Geod
 from shapely.geometry import MultiPolygon, Polygon, mapping, shape
 
 _GEOD = Geod(ellps="WGS84")
+DEFAULT_SRID = 4326
+
+
+def validate_lon_lat(lon: float, lat: float) -> Tuple[float, float]:
+    """Validate WGS84 longitude/latitude coordinates."""
+    if not (math.isfinite(lon) and math.isfinite(lat)):
+        raise ValueError("Longitude and latitude must be finite numbers.")
+    if not (-180.0 <= lon <= 180.0 and -90.0 <= lat <= 90.0):
+        raise ValueError("Coordinates out of WGS84 bounds: lon must be [-180, 180], lat [-90, 90].")
+    return float(lon), float(lat)
+
+
+def validate_bbox_bounds(minx: float, miny: float, maxx: float, maxy: float) -> Tuple[float, float, float, float]:
+    """Validate a WGS84 bounding box [minx, miny, maxx, maxy]."""
+    validate_lon_lat(minx, miny)
+    validate_lon_lat(maxx, maxy)
+    if minx >= maxx or miny >= maxy:
+        raise ValueError("Invalid bbox bounds: min must be less than max")
+    return float(minx), float(miny), float(maxx), float(maxy)
+
+
+def make_point_wkb(lon: float, lat: float) -> WKBElement:
+    """Build a SRID 4326 POINT WKBElement after validating WGS84 bounds."""
+    from shapely.geometry import Point
+
+    v_lon, v_lat = validate_lon_lat(lon, lat)
+    return from_shape(Point(v_lon, v_lat), srid=DEFAULT_SRID)
 
 
 def geom_to_geojson(geom: Any) -> Optional[Dict[str, Any]]:
@@ -88,10 +115,7 @@ def parse_bbox_param(bbox_str: Optional[str]) -> Optional[Tuple[float, float, fl
     parts = [float(p.strip()) for p in bbox_str.split(",")]
     if len(parts) != 4:
         raise ValueError("bbox must have 4 comma-separated floats: minx,miny,maxx,maxy")
-    minx, miny, maxx, maxy = parts
-    if minx >= maxx or miny >= maxy:
-        raise ValueError("Invalid bbox bounds: min must be less than max")
-    return (minx, miny, maxx, maxy)
+    return validate_bbox_bounds(*parts)
 
 
 def validate_polygon_geojson(geojson_dict: Dict[str, Any]) -> MultiPolygon:

@@ -96,7 +96,7 @@ export const TimelineStrip: React.FC<TimelineStripProps> = ({ incidentId }) => {
               {events.map((ev) => (
                 <div
                   key={ev.id}
-                  className="r360-panel flex items-start justify-between gap-3 rounded-lg px-3 py-2"
+                  className="r360-panel flex flex-col gap-2 rounded-lg px-3 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
                 >
                   <div className="flex items-start gap-2.5">
                     <div className="mt-0.5">{iconFor(ev.kind)}</div>

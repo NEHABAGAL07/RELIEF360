@@ -1,4 +1,5 @@
 from enum import Enum
+import hmac
 from typing import Optional
 from fastapi import Header, HTTPException, status
 
@@ -11,6 +12,12 @@ class UserRole(str, Enum):
     VIEWER = "viewer"
 
 
+def _token_matches(provided: str, expected: str) -> bool:
+    if not provided or not expected:
+        return False
+    return hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
+
+
 def get_current_role(
     authorization: Optional[str] = Header(default=None),
     x_relief360_role: Optional[str] = Header(default=None),
@@ -18,7 +25,7 @@ def get_current_role(
     """
     Lightweight configurable role check.
     When AUTH_REQUIRED=false (default for local dev), honours X-RELIEF360-Role or defaults to operator.
-    When AUTH_REQUIRED=true, validates bearer token against configured operator/field_team tokens.
+    When AUTH_REQUIRED=true, validates bearer token in constant time against configured tokens.
     """
     settings = get_settings()
     if not settings.auth_required:
@@ -35,9 +42,9 @@ def get_current_role(
             detail="Missing or invalid Bearer token.",
         )
     token = authorization.removeprefix("Bearer ").strip()
-    if settings.operator_api_token and token == settings.operator_api_token:
+    if _token_matches(token, settings.operator_api_token):
         return UserRole.OPERATOR
-    if settings.field_team_api_token and token == settings.field_team_api_token:
+    if _token_matches(token, settings.field_team_api_token):
         return UserRole.FIELD_TEAM
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
@@ -62,13 +69,12 @@ def require_operator_or_field_team(role: UserRole) -> None:
 
 
 def check_ws_token(token: Optional[str]) -> bool:
-    """Validate optional WebSocket query token when AUTH_REQUIRED=true."""
+    """Validate optional WebSocket query token in constant time when AUTH_REQUIRED=true."""
     settings = get_settings()
     if not settings.auth_required:
         return True
     if not token:
         return False
-    valid_tokens = {
-        t for t in (settings.operator_api_token, settings.field_team_api_token) if t
-    }
-    return token in valid_tokens
+    return _token_matches(token, settings.operator_api_token) or _token_matches(
+        token, settings.field_team_api_token
+    )

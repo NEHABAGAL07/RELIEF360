@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.models.geospatial import InfrastructureAsset, RoadSegment, Settlement
 from app.models.incident import DisasterIncident, new_id
+from app.repositories import GeospatialRepository, transactional
+from app.services.geometry_utils import geom_to_centroid_lonlat
 from app.services.incident_service import record_audit
 
 logger = logging.getLogger("relief360.osm")
@@ -239,113 +241,105 @@ async def ingest_osm_for_incident(
         }
 
     parsed = parse_overpass_payload(payload)
-    existing_road_osm = {
-        r[0]
-        for r in db.execute(
-            select(RoadSegment.osm_id).where(RoadSegment.incident_id == incident_id)
-        ).all()
-        if r[0]
-    }
-    existing_asset_osm = {
-        r[0]
-        for r in db.execute(
-            select(InfrastructureAsset.osm_id).where(InfrastructureAsset.incident_id == incident_id)
-        ).all()
-        if r[0]
-    }
-    existing_stl_osm = {
-        r[0]
-        for r in db.execute(
-            select(Settlement.osm_id).where(Settlement.incident_id == incident_id)
-        ).all()
-        if r[0]
-    }
+    geo_repo = GeospatialRepository(db)
+    existing_road_osm, existing_asset_osm, existing_stl_osm = geo_repo.list_existing_osm_ids(incident_id)
 
-    roads_added = 0
-    for rd in parsed["roads"][:800]:
-        if rd["osm_id"] in existing_road_osm:
-            continue
-        db.add(
-            RoadSegment(
-                id=new_id("rd"),
-                incident_id=incident_id,
-                osm_id=rd["osm_id"],
-                name=rd["name"],
-                highway_type=rd["highway_type"],
-                geom=from_shape(LineString(rd["coords"]), srid=4326),
-                u_node=rd["u_node"],
-                v_node=rd["v_node"],
-                length_m=rd["length_m"],
-                max_speed_kmh=rd["max_speed_kmh"],
-                is_bridge=rd["is_bridge"],
-                flood_exposed=False,
-                operational_status="open",
-                source_data="OpenStreetMap contributors (ODbL)",
-                is_demo=inc.is_demo,
+    with transactional(db):
+        roads_added = 0
+        new_roads: List[RoadSegment] = []
+        for rd in parsed["roads"][:800]:
+            if rd["osm_id"] in existing_road_osm:
+                continue
+            existing_road_osm.add(rd["osm_id"])
+            new_roads.append(
+                RoadSegment(
+                    id=new_id("rd"),
+                    incident_id=incident_id,
+                    osm_id=rd["osm_id"],
+                    name=rd["name"],
+                    highway_type=rd["highway_type"],
+                    geom=from_shape(LineString(rd["coords"]), srid=4326),
+                    u_node=rd["u_node"],
+                    v_node=rd["v_node"],
+                    length_m=rd["length_m"],
+                    max_speed_kmh=rd["max_speed_kmh"],
+                    is_bridge=rd["is_bridge"],
+                    flood_exposed=False,
+                    operational_status="open",
+                    source_data="OpenStreetMap contributors (ODbL)",
+                    is_demo=inc.is_demo,
+                )
             )
-        )
-        roads_added += 1
+            roads_added += 1
+        db.add_all(new_roads)
 
-    assets_added = 0
-    for ast in parsed["assets"][:1500]:
-        if ast["osm_id"] in existing_asset_osm:
-            continue
-        db.add(
-            InfrastructureAsset(
-                id=new_id("inf"),
-                incident_id=incident_id,
-                asset_type=ast["asset_type"],
-                name=ast["name"],
-                osm_id=ast["osm_id"],
-                geom=from_shape(ast["geom"], srid=4326),
-                exposure_status="not_analyzed",
-                field_damage_status="unconfirmed",
-                operational_status="unknown",
-                source_data="OpenStreetMap contributors (ODbL)",
-                attributes=ast.get("attributes"),
-                is_demo=inc.is_demo,
+        assets_added = 0
+        new_assets: List[InfrastructureAsset] = []
+        seen_asset_keys = {(osm, None) for osm in existing_asset_osm}
+        for ast in parsed["assets"][:1500]:
+            key = (ast["osm_id"], ast["asset_type"])
+            if ast["osm_id"] in existing_asset_osm or key in seen_asset_keys:
+                continue
+            seen_asset_keys.add(key)
+            new_assets.append(
+                InfrastructureAsset(
+                    id=new_id("inf"),
+                    incident_id=incident_id,
+                    asset_type=ast["asset_type"],
+                    name=ast["name"],
+                    osm_id=ast["osm_id"],
+                    geom=from_shape(ast["geom"], srid=4326),
+                    exposure_status="not_analyzed",
+                    field_damage_status="unconfirmed",
+                    operational_status="unknown",
+                    source_data="OpenStreetMap contributors (ODbL)",
+                    attributes=ast.get("attributes"),
+                    is_demo=inc.is_demo,
+                )
             )
-        )
-        assets_added += 1
+            assets_added += 1
+        db.add_all(new_assets)
 
-    settlements_added = 0
-    for stl in parsed["settlements"][:300]:
-        if stl["osm_id"] in existing_stl_osm:
-            continue
-        db.add(
-            Settlement(
-                id=new_id("stl"),
-                incident_id=incident_id,
-                name=stl["name"],
-                settlement_type=stl["settlement_type"],
-                osm_id=stl["osm_id"],
-                geom=from_shape(stl["geom"], srid=4326),
-                exposure_status="not_analyzed",
-                isolation_status="not_analyzed",
-                source_data="OpenStreetMap contributors (ODbL)",
-                is_demo=inc.is_demo,
+        settlements_added = 0
+        new_settlements: List[Settlement] = []
+        for stl in parsed["settlements"][:300]:
+            if stl["osm_id"] in existing_stl_osm:
+                continue
+            existing_stl_osm.add(stl["osm_id"])
+            new_settlements.append(
+                Settlement(
+                    id=new_id("stl"),
+                    incident_id=incident_id,
+                    name=stl["name"],
+                    settlement_type=stl["settlement_type"],
+                    osm_id=stl["osm_id"],
+                    geom=from_shape(stl["geom"], srid=4326),
+                    exposure_status="not_analyzed",
+                    isolation_status="not_analyzed",
+                    source_data="OpenStreetMap contributors (ODbL)",
+                    is_demo=inc.is_demo,
+                )
             )
+            settlements_added += 1
+        db.add_all(new_settlements)
+
+        avail = dict(inc.data_availability or {})
+        avail["infrastructure"] = "available"
+        inc.data_availability = avail
+
+        record_audit(
+            db,
+            action="osm_infrastructure_ingested",
+            entity_type="DisasterIncident",
+            entity_id=incident_id,
+            incident_id=incident_id,
+            actor_role=actor_role,
+            details={
+                "roads_added": roads_added,
+                "assets_added": assets_added,
+                "settlements_added": settlements_added,
+            },
         )
-        settlements_added += 1
-
-    avail = dict(inc.data_availability or {})
-    avail["infrastructure"] = "available"
-    inc.data_availability = avail
-
-    record_audit(
-        db,
-        action="osm_infrastructure_ingested",
-        entity_type="DisasterIncident",
-        entity_id=incident_id,
-        incident_id=incident_id,
-        actor_role=actor_role,
-        details={
-            "roads_added": roads_added,
-            "assets_added": assets_added,
-            "settlements_added": settlements_added,
-        },
-    )
-    db.commit()
     return {
         "status": "completed",
         "attribution": "OpenStreetMap contributors (ODbL)",
@@ -353,6 +347,42 @@ async def ingest_osm_for_incident(
         "assets_added": assets_added,
         "settlements_added": settlements_added,
     }
+
+
+def find_nearby_shelters(
+    db: Session,
+    incident_id: str,
+    lon: float,
+    lat: float,
+    radius_m: float = 25_000.0,
+    limit: int = 20,
+) -> List[Dict[str, Any]]:
+    rows = GeospatialRepository(db).find_nearby_shelters_with_status(
+        incident_id=incident_id,
+        lon=lon,
+        lat=lat,
+        radius_m=radius_m,
+        limit=limit,
+    )
+    out: List[Dict[str, Any]] = []
+    for item in rows:
+        asset = item["asset"]
+        ss = item["shelter_status"]
+        out.append(
+            {
+                "id": asset.id,
+                "name": asset.name,
+                "operational_status": asset.operational_status,
+                "exposure_status": asset.exposure_status,
+                "coordinates": geom_to_centroid_lonlat(asset.geom),
+                "distance_km": item["distance_km"],
+                "capacity": ss.total_capacity if ss else (asset.attributes or {}).get("capacity"),
+                "current_occupancy": ss.current_occupancy if ss else (asset.attributes or {}).get("occupancy"),
+                "water_supply_status": ss.water_supply_status if ss else "unknown",
+                "medical_aid_available": ss.medical_aid_available if ss else False,
+            }
+        )
+    return out
 
 
 def list_impact_assets(

@@ -1,11 +1,15 @@
+import json
 import logging
+from pathlib import Path
 import re
-from typing import Generator
+from typing import Any, Generator
+from urllib.parse import quote_plus
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import InterfaceError, OperationalError, ProgrammingError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings, normalize_database_url
 
 logger = logging.getLogger("relief360.database")
 
@@ -147,15 +151,112 @@ class Base(DeclarativeBase):
     pass
 
 
+_LOCAL_PG_HOSTS = {"localhost", "127.0.0.1", "::1", "db"}
+_UNCONFIGURED_RDS_HOST = "rds-not-configured.invalid"
+
+
+def describe_database_target(url: str | Any) -> dict[str, str | None]:
+    """Return non-sensitive database target classification and host/db metadata."""
+    try:
+        parsed = url if hasattr(url, "host") else make_url(str(url))
+    except Exception:
+        return {"target_backend": "unknown", "database_host": None, "database_name": None}
+    host = (parsed.host or "").strip()
+    dbname = (parsed.database or "").strip() or None
+    if host == _UNCONFIGURED_RDS_HOST:
+        return {"target_backend": "unconfigured", "database_host": None, "database_name": dbname}
+    if "rds.amazonaws.com" in host.lower():
+        return {"target_backend": "aws_rds", "database_host": host, "database_name": dbname}
+    if host.lower() in _LOCAL_PG_HOSTS:
+        return {"target_backend": "local", "database_host": host, "database_name": dbname}
+    return {"target_backend": "postgres", "database_host": host or None, "database_name": dbname}
+
+
+def resolve_database_url(cfg: Settings) -> str:
+    """
+    Resolve the SQLAlchemy database URL from environment configuration or, when
+    explicitly configured, AWS Secrets Manager without logging credentials.
+    Enforces DB_PRIMARY_TARGET='rds' by rejecting accidental localhost URLs.
+    """
+    primary_target = (getattr(cfg, "db_primary_target", "rds") or "rds").strip().lower()
+    secret_id = (getattr(cfg, "aws_secrets_manager_secret_id", "") or "").strip()
+    resolved: str | None = None
+    if secret_id:
+        try:
+            import boto3
+
+            client = boto3.client("secretsmanager", region_name=getattr(cfg, "aws_region", "ap-south-1") or "ap-south-1")
+            resp = client.get_secret_value(SecretId=secret_id)
+            secret_str = resp.get("SecretString") or "{}"
+            payload = json.loads(secret_str)
+            if payload.get("url"):
+                resolved = normalize_database_url(str(payload["url"]))
+            else:
+                username = quote_plus(str(payload["username"]))
+                password = quote_plus(str(payload["password"]))
+                host = str(payload["host"])
+                port = int(payload.get("port", 5432))
+                dbname = str(payload.get("dbname") or payload.get("database") or "resqx")
+                resolved = f"postgresql+psycopg2://{username}:{password}@{host}:{port}/{dbname}"
+        except Exception as exc:
+            logger.error(
+                "Failed loading RDS credentials from AWS Secrets Manager (%s): %s",
+                secret_id,
+                sanitize_db_error(str(exc)),
+            )
+            raise
+    else:
+        resolved = cfg.normalized_database_url
+
+    if primary_target == "rds":
+        info = describe_database_target(resolved)
+        if info["target_backend"] == "local":
+            raise RuntimeError(
+                f"Refusing local PostgreSQL host '{info['database_host']}' while DB_PRIMARY_TARGET='rds'. "
+                "Set an AWS RDS DATABASE_URL (or AWS_SECRETS_MANAGER_SECRET_ID), or explicitly set DB_PRIMARY_TARGET=local for Docker dev."
+            )
+    return resolved
+
+
+def build_engine_connect_args(cfg: Settings, db_url: str | None = None) -> dict[str, Any]:
+    """
+    Build psycopg2 connect_args enforcing UTC session timezone, statement_timeout,
+    and optional RDS TLS/SSL settings (DB_SSL_MODE / DB_SSL_ROOT_CERT).
+    """
+    resolved_url = db_url or cfg.normalized_database_url
+    connect_args: dict[str, Any] = {"connect_timeout": cfg.db_connect_timeout}
+    if resolved_url.startswith("postgresql"):
+        pg_opts = ["-c timezone=utc"]
+        if cfg.db_statement_timeout_ms > 0:
+            pg_opts.append(f"-c statement_timeout={int(cfg.db_statement_timeout_ms)}")
+        connect_args["options"] = " ".join(pg_opts)
+
+        ssl_mode = (cfg.db_ssl_mode or "").strip()
+        if ssl_mode and "sslmode=" not in resolved_url.lower():
+            connect_args["sslmode"] = ssl_mode
+
+        ssl_root_cert = (cfg.db_ssl_root_cert or "").strip()
+        if ssl_root_cert and "sslrootcert=" not in resolved_url.lower():
+            cert_path = Path(ssl_root_cert)
+            if not cert_path.is_absolute():
+                cert_path = Path(__file__).resolve().parents[3] / cert_path
+            connect_args["sslrootcert"] = str(cert_path)
+    return connect_args
+
+
 settings = get_settings()
+_database_url = resolve_database_url(settings)
+_connect_args: dict[str, Any] = build_engine_connect_args(settings, _database_url)
 
 engine = create_engine(
-    settings.normalized_database_url,
+    _database_url,
     pool_pre_ping=True,
-    pool_size=10,
-    max_overflow=20,
-    pool_recycle=1800,
-    connect_args={"connect_timeout": 3},
+    pool_size=settings.db_pool_size,
+    max_overflow=settings.db_max_overflow,
+    pool_timeout=settings.db_pool_timeout,
+    pool_recycle=settings.db_pool_recycle,
+    echo=settings.db_echo,
+    connect_args=_connect_args,
     future=True,
 )
 
@@ -178,21 +279,54 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def ensure_postgis_extensions() -> None:
+    """Idempotently enable required PostgreSQL/PostGIS extensions on the active DB."""
+    with engine.begin() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS pgcrypto"))
+
+
 def check_database_status() -> dict:
-    """Verify PostgreSQL connectivity, PostGIS version, pgvector, permissions, and migrated schema."""
+    """Verify PostgreSQL connectivity, target backend, SSL state, PostGIS version, and schema."""
+    target_info = describe_database_target(engine.url)
     status = {
         "connected": False,
+        "target_backend": target_info["target_backend"],
+        "database_host": target_info["database_host"],
+        "database_name": target_info["database_name"],
+        "postgres_version": None,
+        "ssl_active": None,
         "postgis": False,
         "postgis_version": None,
         "pgvector": False,
+        "alembic_revision": None,
         "schema_ready": False,
         "error_code": None,
         "error": None,
     }
+    if target_info["target_backend"] == "unconfigured":
+        status["error_code"] = "rds_not_configured"
+        status["error"] = (
+            "AWS RDS DATABASE_URL is not configured. Set DATABASE_URL (or AWS_SECRETS_MANAGER_SECRET_ID) in .env, "
+            "or set DB_PRIMARY_TARGET=local for optional Docker development."
+        )
+        return status
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
             status["connected"] = True
+            try:
+                pg_ver = conn.execute(text("SHOW server_version")).scalar()
+                status["postgres_version"] = str(pg_ver) if pg_ver else None
+            except Exception:
+                status["postgres_version"] = None
+            try:
+                ssl_flag = conn.execute(
+                    text("SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()")
+                ).scalar()
+                status["ssl_active"] = bool(ssl_flag) if ssl_flag is not None else None
+            except Exception:
+                status["ssl_active"] = None
             try:
                 pgis = conn.execute(text("SELECT PostGIS_Version()")).scalar()
                 status["postgis"] = True
@@ -218,6 +352,7 @@ def check_database_status() -> dict:
                 rev = None
                 if alembic_tbl:
                     rev = conn.execute(text("SELECT version_num FROM alembic_version LIMIT 1")).scalar()
+                    status["alembic_revision"] = str(rev) if rev else None
                 if tbl:
                     conn.execute(text("SELECT id FROM public.disaster_incidents LIMIT 1"))
                     status["schema_ready"] = True

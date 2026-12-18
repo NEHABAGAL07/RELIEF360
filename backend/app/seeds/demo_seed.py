@@ -366,6 +366,7 @@ def seed_demo_incident(db: Session) -> bool:
             is_demo=True,
         ),
     ])
+    db.flush()
 
     db.add_all([
         RescueMission(
@@ -393,6 +394,7 @@ def seed_demo_incident(db: Session) -> bool:
             is_demo=True,
         ),
     ])
+    db.flush()
 
     primary_line = LineString([
         nodes["n_jagiroad"], nodes["n_khetri"], nodes["n_pobitora"], nodes["n_bridge_s"], nodes["n_mayong"]

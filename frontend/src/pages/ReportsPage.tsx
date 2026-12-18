@@ -103,8 +103,8 @@ export const ReportsPage: React.FC = () => {
           />
         </div>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-12">
-          <aside className="flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 space-y-3 overflow-y-auto lg:col-span-4 text-xs">
+        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-12 lg:overflow-hidden">
+          <aside className="flex flex-col border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 space-y-3 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:col-span-4 text-xs">
             <form onSubmit={handleGenerate} className="r360-panel rounded-lg p-3 space-y-2">
               <div className="font-semibold text-[var(--text-primary)]">
                 Generate Situation Report
@@ -182,7 +182,7 @@ export const ReportsPage: React.FC = () => {
             </div>
           </aside>
 
-          <section className="flex-1 overflow-y-auto p-4 lg:col-span-8 text-xs">
+          <section className="flex-1 p-3 sm:p-4 lg:overflow-y-auto lg:col-span-8 text-xs">
             {!selected ? (
               <EmptyOrUnavailableState
                 title="Select or Generate a Report"
@@ -226,7 +226,7 @@ export const ReportsPage: React.FC = () => {
                       value={reviewer}
                       onChange={(e) => setReviewer(e.target.value)}
                       placeholder="Reviewer name / role"
-                      className="r360-input flex-1 rounded-md px-2.5 py-1.5 text-xs"
+                      className="r360-input min-w-[140px] flex-1 rounded-md px-2.5 py-1.5 text-xs"
                     />
                     <button
                       type="button"

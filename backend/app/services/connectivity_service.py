@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models.geospatial import InfrastructureAsset, RoadSegment, Settlement
 from app.models.incident import DisasterIncident, new_id
 from app.models.operations import ConnectivityResult
+from app.repositories import transactional
 from app.services.incident_service import record_audit
 
 GRAPH_VERSION = "nx-graph-v2"
@@ -241,58 +242,60 @@ def recompute_connectivity(
     db: Session,
     incident_id: str,
     actor_role: str = "operator",
+    auto_commit: bool = True,
 ) -> Optional[ConnectivityResult]:
     inc = db.get(DisasterIncident, incident_id)
     if not inc:
         return None
 
-    roads = db.execute(select(RoadSegment).where(RoadSegment.incident_id == incident_id)).scalars().all()
-    settlements = db.execute(select(Settlement).where(Settlement.incident_id == incident_id)).scalars().all()
-    facilities = db.execute(
-        select(InfrastructureAsset).where(
-            InfrastructureAsset.incident_id == incident_id,
-            InfrastructureAsset.asset_type.in_(["hospital", "shelter"]),
+    with transactional(db, auto_commit=auto_commit):
+        roads = db.execute(select(RoadSegment).where(RoadSegment.incident_id == incident_id)).scalars().all()
+        settlements = db.execute(select(Settlement).where(Settlement.incident_id == incident_id)).scalars().all()
+        facilities = db.execute(
+            select(InfrastructureAsset).where(
+                InfrastructureAsset.incident_id == incident_id,
+                InfrastructureAsset.asset_type.in_(["hospital", "shelter"]),
+            )
+        ).scalars().all()
+
+        res = analyze_connectivity_in_memory(roads, settlements, facilities)
+        status_by_id = {item["id"]: item["isolation_status"] for item in res["settlements"]}
+        for stl in settlements:
+            if stl.id in status_by_id:
+                stl.isolation_status = status_by_id[stl.id]
+
+        conn = ConnectivityResult(
+            id=new_id("conn"),
+            incident_id=incident_id,
+            total_settlements=res["total_settlements"],
+            isolated_settlements=res["isolated_settlements"],
+            reachable_hospitals=res["reachable_hospitals"],
+            reachable_shelters=res["reachable_shelters"],
+            graph_version=GRAPH_VERSION,
+            algorithm_version=ALGO_VERSION,
+            details={
+                "isolated_names": res["isolated_names"],
+                "graph_nodes": res["graph_nodes"],
+                "graph_edges": res["graph_edges"],
+                "baseline_comparison": res["baseline_comparison"],
+                "components": res["components"],
+            },
+            is_demo=inc.is_demo,
+            computed_at=datetime.now(timezone.utc),
         )
-    ).scalars().all()
-
-    res = analyze_connectivity_in_memory(roads, settlements, facilities)
-    status_by_id = {item["id"]: item["isolation_status"] for item in res["settlements"]}
-    for stl in settlements:
-        if stl.id in status_by_id:
-            stl.isolation_status = status_by_id[stl.id]
-
-    conn = ConnectivityResult(
-        id=new_id("conn"),
-        incident_id=incident_id,
-        total_settlements=res["total_settlements"],
-        isolated_settlements=res["isolated_settlements"],
-        reachable_hospitals=res["reachable_hospitals"],
-        reachable_shelters=res["reachable_shelters"],
-        graph_version=GRAPH_VERSION,
-        algorithm_version=ALGO_VERSION,
-        details={
-            "isolated_names": res["isolated_names"],
-            "graph_nodes": res["graph_nodes"],
-            "graph_edges": res["graph_edges"],
-            "baseline_comparison": res["baseline_comparison"],
-            "components": res["components"],
-        },
-        is_demo=inc.is_demo,
-        computed_at=datetime.now(timezone.utc),
-    )
-    db.add(conn)
-    record_audit(
-        db,
-        action="connectivity_recomputed",
-        entity_type="ConnectivityResult",
-        entity_id=conn.id,
-        incident_id=incident_id,
-        actor_role=actor_role,
-        details={
-            "isolated_settlements": conn.isolated_settlements,
-            "newly_isolated": res["baseline_comparison"]["newly_isolated_settlements"],
-        },
-    )
-    db.commit()
-    db.refresh(conn)
+        db.add(conn)
+        record_audit(
+            db,
+            action="connectivity_recomputed",
+            entity_type="ConnectivityResult",
+            entity_id=conn.id,
+            incident_id=incident_id,
+            actor_role=actor_role,
+            details={
+                "isolated_settlements": conn.isolated_settlements,
+                "newly_isolated": res["baseline_comparison"]["newly_isolated_settlements"],
+            },
+        )
+    if auto_commit:
+        db.refresh(conn)
     return conn

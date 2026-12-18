@@ -1,40 +1,20 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  Activity,
-  ArrowRight,
-  ChevronDown,
-  Clock,
-  FileText,
-  Layers,
-  Plus,
-  RefreshCw,
-  Shield,
-  X,
-} from 'lucide-react';
-import { apiClient } from '../api/client';
+import { Activity, ArrowRight, ChevronDown, Layers, Plus, RefreshCw } from 'lucide-react';
 import { useIncident } from '../context/IncidentContext';
 import { FeatureDetailPanel } from '../components/FeatureDetailPanel';
 import { Relief360Map } from '../components/Relief360Map';
 import { ProvenanceBadge } from '../components/StatusBadges';
-import { TimelineStrip } from '../components/TimelineStrip';
+import {
+  CommandCenterDrawer,
+  type CommandCenterDrawerTab,
+} from '../components/command-center/CommandCenterDrawer';
+import { CreateIncidentModal } from '../components/command-center/CreateIncidentModal';
 import { CriticalIntelligencePanel } from '../components/command-center/CriticalIntelligencePanel';
-import { EmergencyOperationsPanel } from '../components/command-center/EmergencyOperationsPanel';
 import { IncidentDetailDrawer } from '../components/command-center/IncidentDetailDrawer';
-import { LiveActivityFeed } from '../components/command-center/LiveActivityFeed';
 import { NationalKpiStrip } from '../components/command-center/NationalKpiStrip';
-import { SituationReportPanel } from '../components/command-center/SituationReportPanel';
-import type {
-  ActivityEvent,
-  CommandCenterMapLayersResponse,
-  CriticalIntelligenceResponse,
-  IntelligenceItem,
-  KpiCard,
-  NationalIncidentMarkerDetail,
-  NationalOverviewResponse,
-  OperationsStatusResponse,
-  SituationReportResponse,
-} from '../types/relief360';
+import { useCommandCenterData } from '../components/command-center/useCommandCenterData';
+import type { KpiCard, NationalIncidentMarkerDetail } from '../types/relief360';
 
 export const CommandCenterPage: React.FC = () => {
   const {
@@ -53,7 +33,6 @@ export const CommandCenterPage: React.FC = () => {
   } = useIncident();
   const navigate = useNavigate();
 
-  const [scopeMode, setScopeMode] = useState<'national' | 'incident'>('national');
   const [localIncludeDemo, setLocalIncludeDemo] = useState(true);
   const includeDemo =
     typeof ctxSetIncludeDemo === 'function' ? (ctxIncludeDemo ?? true) : localIncludeDemo;
@@ -64,218 +43,23 @@ export const CommandCenterPage: React.FC = () => {
     }
   };
 
-  const [overview, setOverview] = useState<NationalOverviewResponse | null>(null);
-  const [overviewLoading, setOverviewLoading] = useState(true);
-  const [overviewError, setOverviewError] = useState<string | null>(null);
-
-  const [mapLayers, setMapLayers] = useState<CommandCenterMapLayersResponse | null>(null);
-  const [mapLoading, setMapLoading] = useState(false);
-
-  const [intelligence, setIntelligence] = useState<CriticalIntelligenceResponse | null>(null);
-  const [intelLoading, setIntelLoading] = useState(true);
-  const [intelError, setIntelError] = useState<string | null>(null);
-
-  const [operations, setOperations] = useState<OperationsStatusResponse | null>(null);
-  const [opsLoading, setOpsLoading] = useState(true);
-  const [opsError, setOpsError] = useState<string | null>(null);
-
-  const [situationReport, setSituationReport] = useState<SituationReportResponse | null>(null);
-  const [reportLoading, setReportLoading] = useState(true);
-  const [reportGenerating, setReportGenerating] = useState(false);
-  const [reportError, setReportError] = useState<string | null>(null);
-
   const [selectedMarkerIncident, setSelectedMarkerIncident] =
     useState<NationalIncidentMarkerDetail | null>(null);
-  const [flyTarget, setFlyTarget] = useState<{
-    center?: [number, number];
-    zoom?: number;
-    bbox?: [number, number, number, number];
-    key?: string | number;
-  } | null>(null);
-
-  // Slide-over drawer for secondary details (Operations snapshot, Live Activity, Situation Report, Timeline)
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<'activity' | 'operations' | 'sitrep' | 'timeline'>('activity');
+  const [drawerTab, setDrawerTab] = useState<CommandCenterDrawerTab>('activity');
   const [optionsOpen, setOptionsOpen] = useState(false);
-
-  // Create incident modal
   const [createOpen, setCreateOpen] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [newHazard, setNewHazard] = useState('flood');
-  const [newState, setNewState] = useState('Assam');
-  const [newDistrict, setNewDistrict] = useState('');
-  const [newLat, setNewLat] = useState('26.20');
-  const [newLon, setNewLon] = useState('92.12');
-  const [submitting, setSubmitting] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
 
-  const scopedIncidentId = scopeMode === 'incident' ? activeIncident?.id : undefined;
-
-  const loadOverview = useCallback(async () => {
-    setOverviewLoading(true);
-    try {
-      const data = await apiClient.getCommandCenterOverview({
-        include_demo: includeDemo,
-        incident_id: scopedIncidentId,
-      });
-      setOverview(data);
-      setOverviewError(null);
-    } catch (err) {
-      setOverviewError(err instanceof Error ? err.message : 'Failed to load national overview');
-    } finally {
-      setOverviewLoading(false);
-    }
-  }, [includeDemo, scopedIncidentId]);
-
-  const loadMapLayers = useCallback(async () => {
-    setMapLoading(true);
-    try {
-      const data = await apiClient.getCommandCenterMapLayers({
-        include_demo: includeDemo,
-      });
-      setMapLayers(data);
-    } catch {
-      // Keep last valid map state
-    } finally {
-      setMapLoading(false);
-    }
-  }, [includeDemo]);
-
-  const loadIntelligence = useCallback(async () => {
-    setIntelLoading(true);
-    try {
-      const data = await apiClient.getCriticalIntelligence({
-        include_demo: includeDemo,
-        incident_id: scopedIncidentId,
-      });
-      setIntelligence(data);
-      setIntelError(null);
-    } catch (err) {
-      setIntelError(err instanceof Error ? err.message : 'Failed to compute critical intelligence');
-    } finally {
-      setIntelLoading(false);
-    }
-  }, [includeDemo, scopedIncidentId]);
-
-  const loadOperations = useCallback(async () => {
-    setOpsLoading(true);
-    try {
-      const data = await apiClient.getOperationsStatus({
-        include_demo: includeDemo,
-        incident_id: scopedIncidentId,
-      });
-      setOperations(data);
-      setOpsError(null);
-    } catch (err) {
-      setOpsError(err instanceof Error ? err.message : 'Failed to fetch operations readiness');
-    } finally {
-      setOpsLoading(false);
-    }
-  }, [includeDemo, scopedIncidentId]);
-
-  const loadSituationReport = useCallback(async () => {
-    setReportLoading(true);
-    try {
-      const data = await apiClient.getSituationReport({
-        include_demo: includeDemo,
-        incident_id: scopedIncidentId,
-      });
-      setSituationReport(data);
-      setReportError(null);
-    } catch (err) {
-      setReportError(err instanceof Error ? err.message : 'Failed to load situation report');
-    } finally {
-      setReportLoading(false);
-    }
-  }, [includeDemo, scopedIncidentId]);
-
-  const refreshAllCommandCenter = useCallback(async () => {
-    await Promise.all([
-      loadOverview(),
-      loadMapLayers(),
-      loadIntelligence(),
-      loadOperations(),
-      loadSituationReport(),
-    ]);
-  }, [loadOverview, loadMapLayers, loadIntelligence, loadOperations, loadSituationReport]);
-
-  useEffect(() => {
-    void refreshAllCommandCenter();
-  }, [refreshAllCommandCenter]);
-
-  const handleGenerateSitRep = async () => {
-    setReportGenerating(true);
-    setReportError(null);
-    try {
-      const created = await apiClient.generateSituationReport({
-        include_demo: includeDemo,
-        incident_id: scopedIncidentId,
-      });
-      setSituationReport(created);
-    } catch (err) {
-      setReportError(err instanceof Error ? err.message : 'Failed to generate situation report');
-    } finally {
-      setReportGenerating(false);
-    }
-  };
-
-  const handleMarkReportReviewed = async (reportId: string, reviewer: string) => {
-    try {
-      const updated = await apiClient.reviewSituationReport(reportId, reviewer || 'Nodal Officer');
-      setSituationReport(updated);
-    } catch (err) {
-      setReportError(err instanceof Error ? err.message : 'Failed to approve situation report');
-    }
-  };
-
-  const handleFocusIntelligenceItem = (item: IntelligenceItem) => {
-    if (item.incident_id) {
-      selectIncident(item.incident_id);
-    }
-    if (item.bbox && item.bbox.length === 4) {
-      setFlyTarget({ bbox: item.bbox, key: `${item.id}_${Date.now()}` });
-    } else if (item.coordinates && item.coordinates.length === 2) {
-      setFlyTarget({ center: item.coordinates, zoom: 11, key: `${item.id}_${Date.now()}` });
-    }
-  };
-
-  const handleSelectActivityEvent = (ev: ActivityEvent) => {
-    if (ev.incident_id) {
-      selectIncident(ev.incident_id);
-    }
-    if (ev.coordinates && ev.coordinates.length === 2) {
-      setFlyTarget({ center: ev.coordinates, zoom: 11, key: `${ev.id}_${Date.now()}` });
-    }
-  };
+  const data = useCommandCenterData({
+    activeIncident,
+    includeDemo,
+    selectIncident,
+    refreshIncidents,
+  });
 
   const handleKpiClick = (card: KpiCard) => {
     if (card.detail_route) {
       navigate(card.detail_route);
-    }
-  };
-
-  const handleCreateIncident = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setCreateError(null);
-    try {
-      await apiClient.createIncident({
-        name: newName.trim(),
-        hazard_type: newHazard,
-        mode: 'active',
-        state: newState.trim() || undefined,
-        district: newDistrict.trim() || undefined,
-        lat: Number(newLat),
-        lon: Number(newLon),
-        source_organization: 'Operator Console Entry',
-      });
-      setCreateOpen(false);
-      setNewName('');
-      await Promise.all([refreshIncidents(), refreshAllCommandCenter()]);
-    } catch (err) {
-      setCreateError(err instanceof Error ? err.message : 'Failed to create incident');
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -292,7 +76,11 @@ export const CommandCenterPage: React.FC = () => {
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-lg font-semibold tracking-tight text-[var(--text-primary)] sm:text-xl">
-                  {activeIncident ? activeIncident.name : contextLoading ? 'Loading Monitor...' : 'Operational Monitor'}
+                  {activeIncident
+                    ? activeIncident.name
+                    : contextLoading
+                      ? 'Loading Monitor...'
+                      : 'Operational Monitor'}
                 </h1>
                 {activeIncident && (
                   <ProvenanceBadge
@@ -313,19 +101,22 @@ export const CommandCenterPage: React.FC = () => {
                     </span>
                     {' · '}Isolated settlements{' '}
                     <span className="font-mono-data font-medium text-[var(--text-secondary)]">
-                      {summary?.settlements_isolated !== null && summary?.settlements_isolated !== undefined
+                      {summary?.settlements_isolated !== null &&
+                      summary?.settlements_isolated !== undefined
                         ? `${summary.settlements_isolated} of ${summary.settlements_total}`
                         : 'Not analyzed'}
                     </span>
                     {' · '}Exposed population{' '}
                     <span className="font-mono-data font-medium text-[var(--text-secondary)]">
-                      {summary?.population_exposed !== null && summary?.population_exposed !== undefined
+                      {summary?.population_exposed !== null &&
+                      summary?.population_exposed !== undefined
                         ? summary.population_exposed.toLocaleString()
                         : 'Unavailable'}
                     </span>
                   </>
                 ) : (
-                  contextError || 'National disaster monitoring, active incidents, and immediate escalations.'
+                  contextError ||
+                  'National disaster monitoring, active incidents, and immediate escalations.'
                 )}
               </p>
             </div>
@@ -334,9 +125,9 @@ export const CommandCenterPage: React.FC = () => {
               <div className="flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-0.5 text-[11px]">
                 <button
                   type="button"
-                  onClick={() => setScopeMode('national')}
+                  onClick={() => data.setScopeMode('national')}
                   className={`rounded-md px-3 py-1 font-medium transition-colors ${
-                    scopeMode === 'national'
+                    data.scopeMode === 'national'
                       ? 'bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-sm'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
@@ -346,9 +137,9 @@ export const CommandCenterPage: React.FC = () => {
                 <button
                   type="button"
                   disabled={!activeIncident}
-                  onClick={() => setScopeMode('incident')}
+                  onClick={() => data.setScopeMode('incident')}
                   className={`rounded-md px-3 py-1 font-medium transition-colors disabled:opacity-40 ${
-                    scopeMode === 'incident'
+                    data.scopeMode === 'incident'
                       ? 'bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-sm'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
@@ -395,7 +186,7 @@ export const CommandCenterPage: React.FC = () => {
                       onClick={() => {
                         setOptionsOpen(false);
                         void refreshIncidents();
-                        void refreshAllCommandCenter();
+                        void data.refreshAllCommandCenter();
                       }}
                       className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                     >
@@ -419,14 +210,14 @@ export const CommandCenterPage: React.FC = () => {
 
           {/* Tier 1: Max 4 Essential Metrics */}
           <NationalKpiStrip
-            overview={overview}
-            loading={overviewLoading}
-            error={overviewError}
+            overview={data.overview}
+            loading={data.overviewLoading}
+            error={data.overviewError}
             maxCards={4}
             onCardClick={handleKpiClick}
             onRetry={() => {
               void refreshIncidents(includeDemo);
-              void loadOverview();
+              void data.loadOverview();
             }}
           />
 
@@ -439,10 +230,10 @@ export const CommandCenterPage: React.FC = () => {
                   <Relief360Map
                     heightClass="h-full"
                     commandCenterMode
-                    nationalMapData={mapLayers}
-                    mapLoading={mapLoading}
-                    onRefreshMap={() => void loadMapLayers()}
-                    flyToTarget={flyTarget}
+                    nationalMapData={data.mapLayers}
+                    mapLoading={data.mapLoading}
+                    onRefreshMap={() => void data.loadMapLayers()}
+                    flyToTarget={data.flyTarget}
                     onSelectNationalIncident={(incId) => selectIncident(incId)}
                     onSelectIncidentDetail={(detail) => {
                       clearFeature();
@@ -506,232 +297,50 @@ export const CommandCenterPage: React.FC = () => {
             {/* Right: Critical Alerts & Priority Queue */}
             <div className="lg:col-span-5 lg:h-[530px]">
               <CriticalIntelligencePanel
-                intelligence={intelligence}
-                loading={intelLoading}
-                error={intelError}
-                onFocusItem={handleFocusIntelligenceItem}
-                onRefresh={() => void loadIntelligence()}
+                intelligence={data.intelligence}
+                loading={data.intelLoading}
+                error={data.intelError}
+                onFocusItem={data.handleFocusIntelligenceItem}
+                onRefresh={() => void data.loadIntelligence()}
               />
             </div>
           </div>
         </div>
       </div>
 
-      {/* Contextual Slide-Over Drawer: Activity, Operations Snapshot, Situation Report & Timeline */}
-      {drawerOpen && (
-        <div
-          aria-hidden="true"
-          onClick={() => setDrawerOpen(false)}
-          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px]"
-        />
-      )}
-      <aside
-        aria-label="Activity and Situation Reports Drawer"
-        className={`r360-panel fixed inset-y-0 right-0 z-50 flex w-full max-w-2xl flex-col border-l shadow-2xl transition-transform duration-200 ${
-          drawerOpen ? 'translate-x-0 pointer-events-auto' : 'translate-x-full pointer-events-none'
-        }`}
-      >
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
-          <div>
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-              Operations Stream &amp; Situation Report
-            </h2>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              Real-time events, team readiness snapshot, verified briefs, and imagery timeline
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="Close activity drawer"
-            onClick={() => setDrawerOpen(false)}
-            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+      <CommandCenterDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        drawerTab={drawerTab}
+        setDrawerTab={setDrawerTab}
+        includeDemo={includeDemo}
+        scopedIncidentId={data.scopedIncidentId}
+        activeIncidentId={activeIncident?.id}
+        onSelectActivityEvent={data.handleSelectActivityEvent}
+        onLiveEventsRefresh={() => {
+          void refreshIncidents();
+          void data.refreshAllCommandCenter();
+        }}
+        operations={data.operations}
+        opsLoading={data.opsLoading}
+        opsError={data.opsError}
+        onRefreshOperations={() => void data.loadOperations()}
+        onFocusCoords={(coords) =>
+          data.setFlyTarget({ center: coords, zoom: 12, key: `team_${Date.now()}` })
+        }
+        situationReport={data.situationReport}
+        reportLoading={data.reportLoading}
+        reportGenerating={data.reportGenerating}
+        reportError={data.reportError}
+        onGenerateSitRep={() => void data.handleGenerateSitRep()}
+        onMarkReviewed={(id, reviewer) => void data.handleMarkReportReviewed(id, reviewer)}
+      />
 
-        <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-2 text-xs">
-          {(
-            [
-              ['activity', 'Live Activity', Activity],
-              ['operations', 'Ops Snapshot', Shield],
-              ['sitrep', 'Situation Report', FileText],
-              ['timeline', 'Timeline', Clock],
-            ] as const
-          ).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setDrawerTab(id)}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                drawerTab === id
-                  ? 'bg-[var(--accent-surface)] text-[var(--accent-text)] ring-1 ring-inset ring-[var(--accent-primary)]/30'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-4">
-          <div className={drawerTab === 'activity' ? 'block' : 'hidden'}>
-            <LiveActivityFeed
-              includeDemo={includeDemo}
-              incidentId={scopedIncidentId}
-              onSelectEvent={(ev) => {
-                handleSelectActivityEvent(ev);
-                setDrawerOpen(false);
-              }}
-              onLiveEvents={() => {
-                void refreshIncidents();
-                void refreshAllCommandCenter();
-              }}
-            />
-          </div>
-
-          <div className={drawerTab === 'operations' ? 'block' : 'hidden'}>
-            <EmergencyOperationsPanel
-              operations={operations}
-              loading={opsLoading}
-              error={opsError}
-              onRefresh={() => void loadOperations()}
-              onFocusCoords={(coords) => {
-                setFlyTarget({ center: coords, zoom: 12, key: `team_${Date.now()}` });
-                setDrawerOpen(false);
-              }}
-            />
-          </div>
-
-          <div className={drawerTab === 'sitrep' ? 'block' : 'hidden'}>
-            <SituationReportPanel
-              report={situationReport}
-              loading={reportLoading}
-              generating={reportGenerating}
-              error={reportError}
-              onGenerate={() => void handleGenerateSitRep()}
-              onMarkReviewed={(id, reviewer) => void handleMarkReportReviewed(id, reviewer)}
-            />
-          </div>
-
-          <div className={drawerTab === 'timeline' ? 'block' : 'hidden'}>
-            <TimelineStrip incidentId={activeIncident?.id} />
-          </div>
-        </div>
-      </aside>
-
-      {/* Create Incident Modal */}
-      {createOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Create New Incident"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-4"
-        >
-          <form
-            onSubmit={handleCreateIncident}
-            className="r360-panel max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl p-5 text-xs shadow-2xl space-y-3"
-          >
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5">
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Create Operational Incident</h2>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              >
-                Close
-              </button>
-            </div>
-
-            {createError && <div className="r360-badge-critical rounded-md p-2">{createError}</div>}
-
-            <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">Incident Name</label>
-              <input
-                required
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="e.g., Kaziranga Flood Event"
-                className="r360-input w-full rounded-md px-2.5 py-1.5"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-[var(--text-secondary)]">Hazard Type</label>
-                <select
-                  value={newHazard}
-                  onChange={(e) => setNewHazard(e.target.value)}
-                  className="r360-input w-full rounded-md px-2 py-1.5"
-                >
-                  <option value="flood">Flood</option>
-                  <option value="cyclone">Cyclone</option>
-                  <option value="landslide">Landslide</option>
-                  <option value="earthquake">Earthquake</option>
-                  <option value="wildfire">Wildfire</option>
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-[var(--text-secondary)]">State</label>
-                <input
-                  value={newState}
-                  onChange={(e) => setNewState(e.target.value)}
-                  className="r360-input w-full rounded-md px-2.5 py-1.5"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div>
-                <label className="mb-1 block text-[var(--text-secondary)]">District</label>
-                <input
-                  value={newDistrict}
-                  onChange={(e) => setNewDistrict(e.target.value)}
-                  className="r360-input w-full rounded-md px-2.5 py-1.5"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[var(--text-secondary)]">Latitude</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={newLat}
-                  onChange={(e) => setNewLat(e.target.value)}
-                  className="r360-input w-full rounded-md px-2.5 py-1.5 font-mono-data"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[var(--text-secondary)]">Longitude</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={newLon}
-                  onChange={(e) => setNewLon(e.target.value)}
-                  className="r360-input w-full rounded-md px-2.5 py-1.5 font-mono-data"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="rounded-md border border-[var(--border-subtle)] px-3 py-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="r360-btn-primary rounded-md px-3.5 py-1.5 font-medium disabled:opacity-50"
-              >
-                {submitting ? 'Creating...' : 'Create Incident'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <CreateIncidentModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onSubmitIncident={data.handleCreateIncidentSubmit}
+      />
     </div>
   );
 };

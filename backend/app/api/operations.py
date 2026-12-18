@@ -1,126 +1,40 @@
-from typing import Any, Dict, List, Optional
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.operations_missions import missions_router
+from app.api.operations_schemas import (
+    EvacuationCreateRequest,
+    FieldReportRequest,
+    FieldReportUpdateRequest,
+    MissionCreateRequest,
+    MissionUpdateRequest,
+    PriorityWeightsRequest,
+    ResourceAllocateRequest,
+    ResourceCreateRequest,
+    RouteComputeRequest,
+    ShelterStatusUpdateRequest,
+    TeamCreateRequest,
+    TeamUpdateRequest,
+    raise_http_for_value_error as _raise_http_for_value_error,
+)
 from app.core.database import get_db
-from app.core.security import UserRole, get_current_role, require_operator, require_operator_or_field_team
+from app.core.security import (
+    UserRole,
+    get_current_role,
+    require_operator,
+    require_operator_or_field_team,
+)
 from app.repositories import OperationsRepository
 from app.services import (
     connectivity_service,
-    field_report_service,
     infrastructure_service,
-    mission_service,
     priority_service,
     resource_service,
     route_service,
 )
 
 router = APIRouter(prefix="/api/incidents/{incident_id}", tags=["rescue-operations"])
-
-
-def _raise_http_for_value_error(exc: ValueError) -> None:
-    msg = str(exc)
-    code = status.HTTP_404_NOT_FOUND if "not found" in msg.lower() else status.HTTP_400_BAD_REQUEST
-    raise HTTPException(status_code=code, detail=msg) from exc
-
-
-class RouteComputeRequest(BaseModel):
-    origin_settlement_id: str
-    dest_settlement_id: str
-    mission_id: Optional[str] = None
-
-
-class PriorityWeightsRequest(BaseModel):
-    weights: Optional[Dict[str, float]] = None
-
-
-class ResourceCreateRequest(BaseModel):
-    resource_type: str = Field(..., min_length=2, max_length=64)
-    unit: str = Field(default="units", max_length=32)
-    available_quantity: int = Field(..., ge=0)
-    allocated_quantity: int = Field(default=0, ge=0)
-    location_name: str = Field(..., min_length=2, max_length=255)
-
-
-class ResourceAllocateRequest(BaseModel):
-    resource_id: str
-    quantity: int = Field(..., gt=0)
-    target_settlement_id: Optional[str] = None
-    mission_id: Optional[str] = None
-    notes: Optional[str] = None
-
-
-class ShelterStatusUpdateRequest(BaseModel):
-    total_capacity: Optional[int] = Field(default=None, ge=0)
-    current_occupancy: Optional[int] = Field(default=0, ge=0)
-    water_supply_status: str = Field(default="unknown", pattern="^(available|limited|unavailable|unknown)$")
-    medical_aid_available: bool = False
-    power_backup: bool = False
-
-
-class EvacuationCreateRequest(BaseModel):
-    headcount: int = Field(default=1, ge=1)
-    vulnerable_count: int = Field(default=0, ge=0)
-    priority_level: str = Field(default="high", pattern="^(critical|high|moderate|low)$")
-    settlement_id: Optional[str] = None
-    shelter_asset_id: Optional[str] = None
-    mission_id: Optional[str] = None
-    masked_contact: Optional[str] = Field(default=None, max_length=64)
-    vulnerability_tags: Optional[List[str]] = None
-    lat: Optional[float] = Field(default=None, ge=-90, le=90)
-    lon: Optional[float] = Field(default=None, ge=-180, le=180)
-
-
-class TeamCreateRequest(BaseModel):
-    name: str = Field(..., min_length=2, max_length=128)
-    team_type: str = Field(default="NDRF/SDRF")
-    capacity: Optional[int] = Field(default=None, ge=0)
-    lat: Optional[float] = Field(default=None, ge=-90, le=90)
-    lon: Optional[float] = Field(default=None, ge=-180, le=180)
-
-
-class TeamUpdateRequest(BaseModel):
-    status: Optional[str] = Field(default=None, pattern="^(available|deployed|en_route|returning|offline)$")
-    capacity: Optional[int] = Field(default=None, ge=0)
-    lat: Optional[float] = Field(default=None, ge=-90, le=90)
-    lon: Optional[float] = Field(default=None, ge=-180, le=180)
-
-
-class MissionCreateRequest(BaseModel):
-    title: str = Field(..., min_length=2, max_length=255)
-    target_settlement_id: Optional[str] = None
-    assigned_team_id: Optional[str] = None
-    priority_level: str = Field(default="high")
-    notes: Optional[str] = None
-
-
-class MissionUpdateRequest(BaseModel):
-    status: Optional[str] = Field(default=None, pattern="^(planned|dispatched|active|rerouted|completed|cancelled)$")
-    assigned_team_id: Optional[str] = None
-    priority_level: Optional[str] = Field(default=None, pattern="^(critical|high|moderate|low)$")
-    route_status: Optional[str] = None
-    notes: Optional[str] = None
-
-
-class FieldReportRequest(BaseModel):
-    reporter_name: str = Field(..., min_length=2, max_length=128)
-    report_type: str = Field(..., min_length=2, max_length=64)
-    summary: str = Field(..., min_length=3, max_length=4000)
-    target_feature_type: Optional[str] = None
-    target_feature_id: Optional[str] = None
-    operational_status: Optional[str] = None
-    team_id: Optional[str] = None
-    lat: Optional[float] = Field(default=None, ge=-90, le=90)
-    lon: Optional[float] = Field(default=None, ge=-180, le=180)
-    attachments: Optional[List[Dict[str, Any]]] = None
-
-
-class FieldReportUpdateRequest(BaseModel):
-    verification_status: Optional[str] = Field(
-        default=None, pattern="^(field_confirmed|official_verified|disputed|unverified|resolved)$"
-    )
-    summary: Optional[str] = Field(default=None, min_length=3, max_length=4000)
 
 
 @router.get("/connectivity")
@@ -372,154 +286,20 @@ def create_evacuation_request(
         _raise_http_for_value_error(exc)
 
 
-@router.get("/teams")
-def list_teams(incident_id: str, db: Session = Depends(get_db)):
-    return mission_service.list_teams(db, incident_id)
+router.include_router(missions_router)
 
-
-@router.post("/teams", status_code=status.HTTP_201_CREATED)
-def create_team(
-    incident_id: str,
-    payload: TeamCreateRequest,
-    db: Session = Depends(get_db),
-    role: UserRole = Depends(get_current_role),
-):
-    require_operator(role)
-    try:
-        return mission_service.create_team(
-            db, incident_id, payload.name, payload.team_type, payload.capacity, payload.lat, payload.lon, role.value
-        )
-    except ValueError as exc:
-        _raise_http_for_value_error(exc)
-
-
-@router.patch("/teams/{team_id}")
-def update_team(
-    incident_id: str,
-    team_id: str,
-    payload: TeamUpdateRequest,
-    db: Session = Depends(get_db),
-    role: UserRole = Depends(get_current_role),
-):
-    require_operator_or_field_team(role)
-    updated = mission_service.update_team(
-        db,
-        incident_id=incident_id,
-        team_id=team_id,
-        status=payload.status,
-        capacity=payload.capacity,
-        lat=payload.lat,
-        lon=payload.lon,
-        actor_role=role.value,
-    )
-    if not updated:
-        raise HTTPException(status_code=404, detail="Rescue team not found.")
-    return updated
-
-
-@router.get("/missions")
-def list_missions(incident_id: str, db: Session = Depends(get_db)):
-    return mission_service.list_missions(db, incident_id)
-
-
-@router.post("/missions", status_code=status.HTTP_201_CREATED)
-def create_mission(
-    incident_id: str,
-    payload: MissionCreateRequest,
-    db: Session = Depends(get_db),
-    role: UserRole = Depends(get_current_role),
-):
-    require_operator(role)
-    try:
-        return mission_service.create_mission(
-            db,
-            incident_id,
-            payload.title,
-            payload.target_settlement_id,
-            payload.assigned_team_id,
-            payload.priority_level,
-            payload.notes,
-            role.value,
-        )
-    except ValueError as exc:
-        _raise_http_for_value_error(exc)
-
-
-@router.patch("/missions/{mission_id}")
-def update_mission(
-    incident_id: str,
-    mission_id: str,
-    payload: MissionUpdateRequest,
-    db: Session = Depends(get_db),
-    role: UserRole = Depends(get_current_role),
-):
-    require_operator_or_field_team(role)
-    updated = mission_service.update_mission(
-        db,
-        incident_id=incident_id,
-        mission_id=mission_id,
-        status=payload.status,
-        assigned_team_id=payload.assigned_team_id,
-        priority_level=payload.priority_level,
-        route_status=payload.route_status,
-        notes=payload.notes,
-        actor_role=role.value,
-    )
-    if not updated:
-        raise HTTPException(status_code=404, detail="Rescue mission not found.")
-    return updated
-
-
-@router.get("/field-reports")
-def list_field_reports(incident_id: str, db: Session = Depends(get_db)):
-    return field_report_service.list_field_reports(db, incident_id)
-
-
-@router.post("/field-reports", status_code=status.HTTP_201_CREATED)
-def submit_field_report(
-    incident_id: str,
-    payload: FieldReportRequest,
-    db: Session = Depends(get_db),
-    role: UserRole = Depends(get_current_role),
-):
-    require_operator_or_field_team(role)
-    try:
-        return field_report_service.submit_field_report_and_reroute(
-            db,
-            incident_id,
-            reporter_name=payload.reporter_name,
-            report_type=payload.report_type,
-            summary=payload.summary,
-            target_feature_type=payload.target_feature_type,
-            target_feature_id=payload.target_feature_id,
-            operational_status=payload.operational_status,
-            team_id=payload.team_id,
-            lat=payload.lat,
-            lon=payload.lon,
-            attachments=payload.attachments,
-            actor_role=role.value,
-        )
-    except ValueError as exc:
-        _raise_http_for_value_error(exc)
-
-
-@router.patch("/field-reports/{report_id}")
-def update_field_report(
-    incident_id: str,
-    report_id: str,
-    payload: FieldReportUpdateRequest,
-    db: Session = Depends(get_db),
-    role: UserRole = Depends(get_current_role),
-):
-    require_operator(role)
-    updated = field_report_service.update_field_report(
-        db,
-        incident_id=incident_id,
-        report_id=report_id,
-        verification_status=payload.verification_status,
-        summary=payload.summary,
-        actor_role=role.value,
-    )
-    if not updated:
-        raise HTTPException(status_code=404, detail="Field report not found.")
-    return updated
+__all__ = [
+    "EvacuationCreateRequest",
+    "FieldReportRequest",
+    "FieldReportUpdateRequest",
+    "MissionCreateRequest",
+    "MissionUpdateRequest",
+    "PriorityWeightsRequest",
+    "ResourceAllocateRequest",
+    "ResourceCreateRequest",
+    "RouteComputeRequest",
+    "ShelterStatusUpdateRequest",
+    "TeamCreateRequest",
+    "TeamUpdateRequest",
+    "router",
+]

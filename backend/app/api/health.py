@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
@@ -7,6 +7,25 @@ from app.core.database import check_database_status
 from app.services.cache_service import dashboard_cache
 
 router = APIRouter(tags=["health"])
+
+
+@router.get("/")
+def root_index():
+    """Root API discovery endpoint preventing browser 404 on '/'."""
+    settings = get_settings()
+    return {
+        "service": settings.app_name,
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/api/health",
+        "database_health": "/api/health/db",
+        "incidents": "/api/incidents",
+    }
+
+
+@router.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return Response(status_code=204)
 
 
 @router.get("/api/health")

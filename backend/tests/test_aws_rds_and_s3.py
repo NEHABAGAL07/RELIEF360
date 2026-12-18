@@ -10,7 +10,12 @@ from fastapi.testclient import TestClient
 import pytest
 
 from app.core.config import Settings
-from app.core.database import build_engine_connect_args, resolve_database_url, sanitize_db_error
+from app.core.database import (
+    build_engine_connect_args,
+    describe_database_target,
+    resolve_database_url,
+    sanitize_db_error,
+)
 from app.main import app
 from app.services.s3_storage_service import S3StorageError, S3StorageService
 
@@ -155,3 +160,32 @@ def test_presigned_download_endpoint_requires_operator_and_returns_url():
         assert body["presigned_url"] == "https://example-presigned.local/object"
     finally:
         app.dependency_overrides.clear()
+
+
+def test_rds_primary_target_blocks_accidental_localhost_and_reports_target():
+    for bad_host in ("localhost", "127.0.0.1", "db"):
+        cfg_bad = Settings(
+            db_primary_target="rds",
+            database_url=f"postgresql+psycopg2://u:p@{bad_host}:5432/relief360",
+        )
+        with pytest.raises(RuntimeError, match="Refusing local PostgreSQL"):
+            resolve_database_url(cfg_bad)
+
+    cfg_empty_rds = Settings(db_primary_target="rds", database_url="")
+    unconfigured = resolve_database_url(cfg_empty_rds)
+    assert "localhost" not in unconfigured
+    assert describe_database_target(unconfigured)["target_backend"] == "unconfigured"
+
+    cfg_local = Settings(db_primary_target="local", database_url="")
+    local_url = resolve_database_url(cfg_local)
+    assert "@localhost:5432/relief360" in local_url
+    assert describe_database_target(local_url)["target_backend"] == "local"
+
+    rds_info = describe_database_target(
+        "postgresql+psycopg2://resqx_admin:secret@resqx-db.abc.ap-south-1.rds.amazonaws.com:5432/resqx"
+    )
+    assert rds_info == {
+        "target_backend": "aws_rds",
+        "database_host": "resqx-db.abc.ap-south-1.rds.amazonaws.com",
+        "database_name": "resqx",
+    }

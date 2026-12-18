@@ -60,6 +60,16 @@ async def lifespan(app: FastAPI):
         logger.warning("SECURITY CONFIGURATION WARNING: %s", sec_issue)
     db_status = check_database_status()
     if db_status["connected"] and db_status.get("schema_ready", True):
+        logger.info(
+            "Database ready [target=%s, host=%s, db=%s, pg=%s, postgis=%s, ssl=%s, alembic=%s]",
+            db_status.get("target_backend"),
+            db_status.get("database_host"),
+            db_status.get("database_name"),
+            db_status.get("postgres_version"),
+            db_status.get("postgis_version"),
+            db_status.get("ssl_active"),
+            db_status.get("alembic_revision"),
+        )
         try:
             with SessionLocal() as db:
                 seed_all(db, include_demo=True)

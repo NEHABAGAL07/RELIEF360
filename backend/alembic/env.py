@@ -4,7 +4,12 @@ from alembic import context
 import geoalchemy2  # noqa: F401
 
 from app.core.config import get_settings
-from app.core.database import Base, build_engine_connect_args, resolve_database_url
+from app.core.database import (
+    Base,
+    build_engine_connect_args,
+    describe_database_target,
+    resolve_database_url,
+)
 import app.models  # noqa: F401
 
 config = context.config
@@ -13,6 +18,11 @@ if config.config_file_name is not None:
 
 settings = get_settings()
 _resolved_url = resolve_database_url(settings)
+if describe_database_target(_resolved_url)["target_backend"] == "unconfigured":
+    raise RuntimeError(
+        "DATABASE_URL or AWS_SECRETS_MANAGER_SECRET_ID must be set when DB_PRIMARY_TARGET='rds' "
+        "(or set DB_PRIMARY_TARGET=local for optional local Docker PostgreSQL)."
+    )
 config.set_main_option("sqlalchemy.url", _resolved_url)
 
 target_metadata = Base.metadata

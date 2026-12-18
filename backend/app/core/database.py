@@ -5,6 +5,7 @@ import re
 from typing import Any, Generator
 from urllib.parse import quote_plus
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import InterfaceError, OperationalError, ProgrammingError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -150,28 +151,53 @@ class Base(DeclarativeBase):
     pass
 
 
+_LOCAL_PG_HOSTS = {"localhost", "127.0.0.1", "::1", "db"}
+_UNCONFIGURED_RDS_HOST = "rds-not-configured.invalid"
+
+
+def describe_database_target(url: str | Any) -> dict[str, str | None]:
+    """Return non-sensitive database target classification and host/db metadata."""
+    try:
+        parsed = url if hasattr(url, "host") else make_url(str(url))
+    except Exception:
+        return {"target_backend": "unknown", "database_host": None, "database_name": None}
+    host = (parsed.host or "").strip()
+    dbname = (parsed.database or "").strip() or None
+    if host == _UNCONFIGURED_RDS_HOST:
+        return {"target_backend": "unconfigured", "database_host": None, "database_name": dbname}
+    if "rds.amazonaws.com" in host.lower():
+        return {"target_backend": "aws_rds", "database_host": host, "database_name": dbname}
+    if host.lower() in _LOCAL_PG_HOSTS:
+        return {"target_backend": "local", "database_host": host, "database_name": dbname}
+    return {"target_backend": "postgres", "database_host": host or None, "database_name": dbname}
+
+
 def resolve_database_url(cfg: Settings) -> str:
     """
     Resolve the SQLAlchemy database URL from environment configuration or, when
     explicitly configured, AWS Secrets Manager without logging credentials.
+    Enforces DB_PRIMARY_TARGET='rds' by rejecting accidental localhost URLs.
     """
-    secret_id = (cfg.aws_secrets_manager_secret_id or "").strip()
+    primary_target = (getattr(cfg, "db_primary_target", "rds") or "rds").strip().lower()
+    secret_id = (getattr(cfg, "aws_secrets_manager_secret_id", "") or "").strip()
+    resolved: str | None = None
     if secret_id:
         try:
             import boto3
 
-            client = boto3.client("secretsmanager", region_name=cfg.aws_region or "ap-south-1")
+            client = boto3.client("secretsmanager", region_name=getattr(cfg, "aws_region", "ap-south-1") or "ap-south-1")
             resp = client.get_secret_value(SecretId=secret_id)
             secret_str = resp.get("SecretString") or "{}"
             payload = json.loads(secret_str)
             if payload.get("url"):
-                return normalize_database_url(str(payload["url"]))
-            username = quote_plus(str(payload["username"]))
-            password = quote_plus(str(payload["password"]))
-            host = str(payload["host"])
-            port = int(payload.get("port", 5432))
-            dbname = str(payload.get("dbname") or payload.get("database") or "resqx")
-            return f"postgresql+psycopg2://{username}:{password}@{host}:{port}/{dbname}"
+                resolved = normalize_database_url(str(payload["url"]))
+            else:
+                username = quote_plus(str(payload["username"]))
+                password = quote_plus(str(payload["password"]))
+                host = str(payload["host"])
+                port = int(payload.get("port", 5432))
+                dbname = str(payload.get("dbname") or payload.get("database") or "resqx")
+                resolved = f"postgresql+psycopg2://{username}:{password}@{host}:{port}/{dbname}"
         except Exception as exc:
             logger.error(
                 "Failed loading RDS credentials from AWS Secrets Manager (%s): %s",
@@ -179,7 +205,17 @@ def resolve_database_url(cfg: Settings) -> str:
                 sanitize_db_error(str(exc)),
             )
             raise
-    return cfg.normalized_database_url
+    else:
+        resolved = cfg.normalized_database_url
+
+    if primary_target == "rds":
+        info = describe_database_target(resolved)
+        if info["target_backend"] == "local":
+            raise RuntimeError(
+                f"Refusing local PostgreSQL host '{info['database_host']}' while DB_PRIMARY_TARGET='rds'. "
+                "Set an AWS RDS DATABASE_URL (or AWS_SECRETS_MANAGER_SECRET_ID), or explicitly set DB_PRIMARY_TARGET=local for Docker dev."
+            )
+    return resolved
 
 
 def build_engine_connect_args(cfg: Settings, db_url: str | None = None) -> dict[str, Any]:
@@ -251,9 +287,13 @@ def ensure_postgis_extensions() -> None:
 
 
 def check_database_status() -> dict:
-    """Verify PostgreSQL connectivity, SSL state, PostGIS version, optional pgvector, and migrated schema."""
+    """Verify PostgreSQL connectivity, target backend, SSL state, PostGIS version, and schema."""
+    target_info = describe_database_target(engine.url)
     status = {
         "connected": False,
+        "target_backend": target_info["target_backend"],
+        "database_host": target_info["database_host"],
+        "database_name": target_info["database_name"],
         "postgres_version": None,
         "ssl_active": None,
         "postgis": False,
@@ -264,6 +304,13 @@ def check_database_status() -> dict:
         "error_code": None,
         "error": None,
     }
+    if target_info["target_backend"] == "unconfigured":
+        status["error_code"] = "rds_not_configured"
+        status["error"] = (
+            "AWS RDS DATABASE_URL is not configured. Set DATABASE_URL (or AWS_SECRETS_MANAGER_SECRET_ID) in .env, "
+            "or set DB_PRIMARY_TARGET=local for optional Docker development."
+        )
+        return status
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))

@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '..', '')
-  const apiTarget = (env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(
+  const apiTarget = (env.VITE_API_BASE_URL || 'http://127.0.0.1:8001').replace(
     '://localhost:',
     '://127.0.0.1:'
   )
@@ -37,7 +37,7 @@ export default defineConfig(({ mode }) => {
                 res.writeHead(503, { 'Content-Type': 'application/json' })
                 res.end(
                   JSON.stringify({
-                    detail: `Backend API server unreachable at ${apiTarget}. Start uvicorn on port 8000.`,
+                    detail: `Backend API server unreachable at ${apiTarget}. Start uvicorn on port 8001.`,
                   })
                 )
               }

@@ -228,7 +228,7 @@ export const LiveActivityFeed: React.FC<LiveActivityFeedProps> = ({
   return (
     <section
       aria-label="Live Activity Feed"
-      className="flex h-[420px] flex-col rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] backdrop-blur-sm overflow-hidden"
+      className="flex h-[340px] sm:h-[420px] flex-col rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] backdrop-blur-sm overflow-hidden"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-2">
         <div className="flex items-center gap-2">

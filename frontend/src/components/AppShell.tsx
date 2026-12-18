@@ -1,4 +1,4 @@
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -15,6 +15,7 @@ import {
   Search,
   ShieldAlert,
   Sun,
+  X,
 } from 'lucide-react';
 import { useIncident } from '../context/IncidentContext';
 import { useTheme, type ThemePreference } from '../context/ThemeContext';
@@ -57,6 +58,19 @@ export const AppShell: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileNavOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileNavOpen]);
+
   const cycleTheme = () => {
     const order: ThemePreference[] = ['light', 'dark', 'system'];
     const idx = order.indexOf(theme);
@@ -87,23 +101,26 @@ export const AppShell: React.FC = () => {
   const dbWarning = dbConnected && !dbHealthy;
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="flex h-screen supports-[height:100dvh]:h-dvh w-full max-w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Top Global Incident Bar */}
-      <header className="r360-shell z-30 flex h-12 shrink-0 items-center justify-between border-b px-3">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <header className="r360-shell z-30 flex min-h-12 shrink-0 items-center justify-between gap-1.5 border-b px-2 py-1 sm:gap-2.5 sm:px-3">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
           <button
-            className="rounded-md p-1.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] lg:hidden"
+            type="button"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] lg:hidden"
             onClick={() => setMobileNavOpen((v) => !v)}
             aria-label="Toggle navigation"
+            aria-expanded={mobileNavOpen}
+            aria-controls="r360-primary-nav"
           >
             <Menu className="h-4 w-4" />
           </button>
 
           <NavLink
             to="/command"
-            className="flex items-center gap-2 rounded-md pr-2 transition-opacity hover:opacity-90"
+            className="flex shrink-0 items-center gap-2 rounded-md pr-1 transition-opacity hover:opacity-90 sm:pr-2"
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-sky-500 to-blue-600 text-[11px] font-bold tracking-tight text-white shadow-sm">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-sky-500 to-blue-600 text-[11px] font-bold tracking-tight text-white shadow-sm">
               R3
             </div>
             <div className="leading-none">
@@ -117,12 +134,12 @@ export const AppShell: React.FC = () => {
           </NavLink>
 
           {/* Incident selector */}
-          <div className="flex items-center gap-2 border-l border-[var(--border-subtle)] pl-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2 border-l border-[var(--border-subtle)] pl-2 sm:pl-2.5">
             <select
               aria-label="Active incident"
               value={activeIncident?.id || ''}
               onChange={(e) => selectIncident(e.target.value)}
-              className="r360-input max-w-[200px] truncate rounded-md px-2 py-1 text-xs font-medium sm:max-w-[270px]"
+              className="r360-input w-full min-w-0 max-w-[135px] truncate rounded-md px-2 py-1 text-xs font-medium min-[375px]:max-w-[180px] sm:max-w-[270px]"
             >
               {incidents.length === 0 ? (
                 <option value="">No incidents loaded</option>
@@ -147,7 +164,7 @@ export const AppShell: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             onClick={() => navigate('/explore')}
             className="hidden items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] md:flex"
@@ -185,7 +202,7 @@ export const AppShell: React.FC = () => {
             onClick={cycleTheme}
             aria-label={`Switch color theme (current: ${theme})`}
             title={`Theme: ${theme} (resolved: ${resolvedTheme}). Click to cycle Light / Dark / System`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:h-auto sm:w-auto"
           >
             {theme === 'light' ? (
               <Sun className="h-3.5 w-3.5 text-amber-500" />
@@ -198,8 +215,11 @@ export const AppShell: React.FC = () => {
           </button>
 
           <button
+            type="button"
             onClick={() => setCopilotOpen(!copilotOpen)}
-            className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+            aria-label="Toggle Sarthi assistant"
+            aria-expanded={copilotOpen}
+            className={`flex h-9 min-w-[36px] items-center justify-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors sm:h-auto sm:min-w-0 ${
               copilotOpen
                 ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-primary)]'
                 : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
@@ -212,14 +232,46 @@ export const AppShell: React.FC = () => {
       </header>
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        {/* Left Navigation Rail */}
+        {/* Mobile & Tablet Drawer Backdrop */}
+        {mobileNavOpen && (
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileNavOpen(false)}
+            className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[1px] lg:hidden"
+          />
+        )}
+
+        {/* Left Navigation Rail / Mobile Drawer */}
         <aside
-          className={`r360-shell z-20 shrink-0 flex-col border-r py-2.5 ${
+          id="r360-primary-nav"
+          aria-label="Sidebar navigation"
+          className={`r360-shell shrink-0 flex-col border-r ${
             mobileNavOpen
-              ? 'fixed inset-y-12 left-0 flex w-60 shadow-xl'
-              : 'r360-sidebar hidden lg:flex'
+              ? 'fixed inset-y-0 left-0 z-40 flex w-64 max-w-[82vw] overflow-y-auto py-3 shadow-2xl lg:static lg:inset-auto lg:z-20 lg:w-auto lg:max-w-none lg:py-2.5 lg:shadow-none'
+              : 'r360-sidebar z-20 hidden py-2.5 lg:flex'
           }`}
         >
+          {mobileNavOpen && (
+            <div className="mb-2 flex items-center justify-between border-b border-[var(--border-subtle)] px-3 pb-2.5 lg:hidden">
+              <div className="flex items-center gap-2">
+                <div className="flex h-6 w-6 items-center justify-center rounded bg-gradient-to-br from-sky-500 to-blue-600 text-[10px] font-bold text-white">
+                  R3
+                </div>
+                <span className="text-xs font-bold tracking-wider text-[var(--text-primary)]">
+                  RELIEF360
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                aria-label="Close navigation"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
           <nav className="flex flex-1 flex-col gap-0.5 px-2" aria-label="Main navigation">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -231,7 +283,7 @@ export const AppShell: React.FC = () => {
                   onClick={() => setMobileNavOpen(false)}
                   title={item.label}
                   className={({ isActive }) =>
-                    `group flex items-center gap-3 rounded-md px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
+                    `group flex items-center gap-3 rounded-md px-2.5 py-2.5 text-xs font-medium whitespace-nowrap transition-colors duration-150 lg:py-2 ${
                       isActive
                         ? 'bg-[var(--accent-surface)] text-[var(--accent-primary)] ring-1 ring-inset ring-[var(--accent-primary)]/25'
                         : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
@@ -251,7 +303,23 @@ export const AppShell: React.FC = () => {
             })}
           </nav>
 
-          <div className="border-t border-[var(--border-subtle)] px-2.5 pt-2 text-[10px] text-[var(--text-muted)]">
+          <div className="space-y-2 border-t border-[var(--border-subtle)] px-2.5 pt-2.5 text-[10px] text-[var(--text-muted)]">
+            {mobileNavOpen && (
+              <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 sm:hidden">
+                <span className="font-medium text-[var(--text-secondary)]">Backend</span>
+                <span
+                  className={
+                    dbHealthy
+                      ? 'font-semibold text-emerald-600 dark:text-emerald-400'
+                      : dbWarning
+                      ? 'font-semibold text-amber-600 dark:text-amber-400'
+                      : 'font-semibold text-red-600 dark:text-red-400'
+                  }
+                >
+                  {dbLabel}
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-center gap-1.5 lg:justify-start">
               <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
               <span className={mobileNavOpen ? 'inline' : 'nav-text truncate'}>
@@ -280,7 +348,7 @@ export const AppShell: React.FC = () => {
         {copilotOpen && (
           <>
             <SidebarResizeHandle
-              className="hidden sm:flex"
+              className="hidden md:flex"
               handleRef={drawerSidebar.handleRef}
               ariaLabel="Resize Sarthi drawer"
               valueNow={drawerSidebar.width}
@@ -295,7 +363,7 @@ export const AppShell: React.FC = () => {
               ref={drawerSidebar.panelRef}
               aria-label="Sarthi assistant drawer"
               style={{ '--sarthi-drawer-w': `${drawerSidebar.width}px` } as React.CSSProperties}
-              className="r360-shell r360-drawer-enter z-20 flex w-full shrink-0 flex-col border-l shadow-xl sm:w-[var(--sarthi-drawer-w)]"
+              className="r360-shell r360-drawer-enter fixed inset-0 z-40 flex w-full shrink-0 flex-col shadow-2xl md:static md:inset-auto md:z-20 md:w-[var(--sarthi-drawer-w)] md:border-l md:shadow-xl"
             >
               <CopilotAssistantPanel variant="drawer" onClose={() => setCopilotOpen(false)} />
             </aside>

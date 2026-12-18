@@ -109,7 +109,7 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
                     {operations.rescue_requests.total}
                   </span>
                 </div>
-                <div className="grid grid-cols-4 gap-1 text-center text-[10px]">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-center text-[10px]">
                   <div className="rounded bg-[var(--bg-surface)] p-1">
                     <div className="text-[var(--text-muted)]">Pending</div>
                     <div className="font-mono-data font-bold text-amber-700 dark:text-amber-300">
@@ -239,7 +239,7 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
 
             {/* Last Reported Team Snapshots (Honest Non-GPS) */}
             <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5">
-              <div className="flex items-center justify-between text-[10px]">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
                 <span className="flex items-center gap-1 font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                   <Ambulance className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
                   Team Last Reported Locations

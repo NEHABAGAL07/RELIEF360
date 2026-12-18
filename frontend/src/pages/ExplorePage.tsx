@@ -146,7 +146,7 @@ export function ExplorePage() {
 
   return (
     <div className="flex h-full flex-col md:flex-row overflow-hidden">
-      <div className="w-full md:w-96 shrink-0 overflow-y-auto p-4 space-y-3 text-xs border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+      <div className="w-full max-h-[50%] md:max-h-none md:w-80 lg:w-96 shrink-0 overflow-y-auto p-3 sm:p-4 space-y-3 text-xs border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
         <h1 className="text-xl font-semibold text-[var(--text-primary)]">Explore Disasters</h1>
 
         <form onSubmit={handleSubmit} className="flex gap-2">
@@ -291,7 +291,7 @@ export function ExplorePage() {
           ))}
         </select>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
           <button
             type="button"
             className={field}

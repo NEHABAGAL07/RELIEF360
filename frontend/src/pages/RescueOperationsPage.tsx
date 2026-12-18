@@ -170,9 +170,9 @@ export const RescueOperationsPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col md:flex-row overflow-hidden">
+      <div className="relative flex flex-1 flex-col md:flex-row overflow-hidden">
         {/* Left Operations Panel (Mobile-First Responsive Width) */}
-        <div className="w-full md:w-[500px] max-h-[50%] md:max-h-none shrink-0 overflow-y-auto border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs space-y-3">
+        <div className="w-full md:w-[360px] lg:w-[440px] xl:w-[500px] max-h-[48%] md:max-h-none shrink-0 overflow-y-auto border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs space-y-3">
           {notice && (
             <div className="rounded border border-sky-300 dark:border-cyan-500/40 bg-sky-50 dark:bg-cyan-950/30 p-2 text-[11px] text-sky-900 dark:text-cyan-100">
               {notice}
@@ -201,7 +201,7 @@ export const RescueOperationsPage: React.FC = () => {
           ) : (
             <>
               {/* Connectivity KPI Bar */}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2">
                 <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
                   <div className="text-[10px] text-[var(--text-muted)] uppercase">Isolated</div>
                   <div className="font-mono-data text-sm font-semibold text-red-600 dark:text-red-400">
@@ -230,7 +230,7 @@ export const RescueOperationsPage: React.FC = () => {
                       <Navigation className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
                       Compute Primary &amp; Alternate Route
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <select
                         aria-label="Origin settlement"
                         value={originId}
@@ -388,7 +388,7 @@ export const RescueOperationsPage: React.FC = () => {
                         setNotice(err instanceof Error ? err.message : 'Failed to register resource.');
                       }
                     }}
-                    className="r360-surface grid grid-cols-3 gap-1.5 rounded-lg p-2"
+                    className="r360-surface grid grid-cols-1 sm:grid-cols-3 gap-1.5 rounded-lg p-2"
                   >
                     <input
                       value={newResourceType}
@@ -414,7 +414,7 @@ export const RescueOperationsPage: React.FC = () => {
                       value={newResourceLoc}
                       onChange={(e) => setNewResourceLoc(e.target.value)}
                       placeholder="Depot / staging location"
-                      className="r360-input col-span-3 rounded px-2 py-1 text-[11px]"
+                      className="r360-input sm:col-span-3 rounded px-2 py-1 text-[11px]"
                     />
                   </form>
 
@@ -502,13 +502,13 @@ export const RescueOperationsPage: React.FC = () => {
                         setNotice(err instanceof Error ? err.message : 'Team creation failed.');
                       }
                     }}
-                    className="r360-surface flex gap-1.5 rounded-lg p-2"
+                    className="r360-surface flex flex-wrap gap-1.5 rounded-lg p-2 sm:flex-nowrap"
                   >
                     <input
                       value={newTeamName}
                       onChange={(e) => setNewTeamName(e.target.value)}
                       placeholder="New rescue unit name (e.g. NDRF Unit 4)"
-                      className="r360-input flex-1 rounded px-2 py-1 text-[11px]"
+                      className="r360-input min-w-[140px] flex-1 rounded px-2 py-1 text-[11px]"
                     />
                     <select
                       value={newTeamType}
@@ -592,13 +592,13 @@ export const RescueOperationsPage: React.FC = () => {
                         setNotice(err instanceof Error ? err.message : 'Mission creation failed.');
                       }
                     }}
-                    className="r360-surface flex gap-1.5 rounded-lg p-2"
+                    className="r360-surface flex flex-wrap gap-1.5 rounded-lg p-2 sm:flex-nowrap"
                   >
                     <input
                       value={newMissionTitle}
                       onChange={(e) => setNewMissionTitle(e.target.value)}
                       placeholder="New rescue mission objective..."
-                      className="r360-input flex-1 rounded px-2 py-1 text-[11px]"
+                      className="r360-input min-w-[150px] flex-1 rounded px-2 py-1 text-[11px]"
                     />
                     <button
                       type="submit"
@@ -673,7 +673,7 @@ export const RescueOperationsPage: React.FC = () => {
                       className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[var(--text-primary)]"
                     />
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <select
                         value={reportType}
                         onChange={(e) => setReportType(e.target.value)}
@@ -695,7 +695,7 @@ export const RescueOperationsPage: React.FC = () => {
                       </select>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <select
                         value={targetType}
                         onChange={(e) => setTargetType(e.target.value)}
@@ -752,12 +752,12 @@ export const RescueOperationsPage: React.FC = () => {
         </div>
 
         {/* Map */}
-        <div className="flex-1 h-full min-h-[260px] relative overflow-hidden">
+        <div className="relative min-h-[240px] flex-1 overflow-hidden md:h-full">
           <Relief360Map heightClass="h-full" />
         </div>
 
         {(selectedFeature || featureLoading) && (
-          <div className="w-80 shrink-0 h-full">
+          <div className="absolute inset-y-0 right-0 z-30 h-full w-full shrink-0 sm:w-80 md:static">
             <FeatureDetailPanel
               feature={selectedFeature}
               loading={featureLoading}

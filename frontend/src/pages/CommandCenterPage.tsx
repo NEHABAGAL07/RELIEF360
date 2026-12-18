@@ -448,7 +448,7 @@ export const CommandCenterPage: React.FC = () => {
 
         {/* 2. National Live Disaster Map + Critical Intelligence Panel */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <div className="relative lg:col-span-8 flex h-[440px] sm:h-[500px] xl:h-[560px] rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] overflow-hidden">
+          <div className="relative lg:col-span-8 flex h-[340px] sm:h-[460px] lg:h-[520px] xl:h-[560px] rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] overflow-hidden">
             <div className="relative flex-1 overflow-hidden">
               <Relief360Map
                 heightClass="h-full"
@@ -485,7 +485,7 @@ export const CommandCenterPage: React.FC = () => {
             )}
           </div>
 
-          <div className="lg:col-span-4 h-[440px] sm:h-[500px] xl:h-[560px]">
+          <div className="lg:col-span-4 min-h-[340px] max-h-[480px] lg:h-[520px] xl:h-[560px] lg:max-h-none">
             <CriticalIntelligencePanel
               intelligence={intelligence}
               loading={intelLoading}
@@ -542,11 +542,11 @@ export const CommandCenterPage: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Create New Incident"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4"
         >
           <form
             onSubmit={handleCreateIncident}
-            className="w-full max-w-md rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 text-xs shadow-2xl space-y-3"
+            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 text-xs shadow-2xl space-y-3"
           >
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
               <h2 className="text-sm font-semibold text-[var(--text-primary)]">Create Operational Incident</h2>
@@ -576,7 +576,7 @@ export const CommandCenterPage: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div>
                 <label className="block text-[var(--text-secondary)] mb-1">Hazard Type</label>
                 <select
@@ -601,7 +601,7 @@ export const CommandCenterPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <div>
                 <label className="block text-[var(--text-secondary)] mb-1">District</label>
                 <input

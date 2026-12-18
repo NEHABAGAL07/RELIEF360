@@ -89,16 +89,24 @@ export interface CopilotChatMessage {
   verifiedFacts?: string[];
   estimates?: string[];
   unavailableInfo?: string[];
-  sources?: Array<{ name: string; type: string }>;
+  sources?: Array<{ name: string; type: string; url?: string | null; domain?: string | null }>;
   isDemo?: boolean;
+}
+
+export interface CopilotSourceItem {
+  name: string;
+  type: string;
+  url?: string | null;
+  domain?: string | null;
 }
 
 export type CopilotSSEEvent =
   | { event: 'status'; data: { stage?: string; model?: string; session_id?: string; message?: string } }
   | { event: 'tool_start'; data: { tool: string; label?: string; round?: number } }
   | { event: 'tool_result'; data: { tool: string; status: 'ok' | 'error' | 'timeout'; cached?: boolean; duration_ms?: number; summary?: string } }
+  | { event: 'sources'; data: { sources: CopilotSourceItem[] } }
   | { event: 'token'; data: { text: string } }
   | { event: 'map_action'; data: CopilotMapAction }
-  | { event: 'done'; data: { session_id: string; model?: string; answer?: string; tools_used?: string[]; tool_activity?: CopilotToolActivityItem[]; map_actions?: CopilotMapAction[]; duration_ms?: number; context_incident_id?: string | null } }
+  | { event: 'done'; data: { session_id: string; model?: string; answer?: string; tools_used?: string[]; tool_activity?: CopilotToolActivityItem[]; sources?: CopilotSourceItem[]; map_actions?: CopilotMapAction[]; duration_ms?: number; context_incident_id?: string | null } }
   | { event: 'error'; data: { code: string; message: string } }
   | { event: 'cancelled'; data: { reason?: string } };

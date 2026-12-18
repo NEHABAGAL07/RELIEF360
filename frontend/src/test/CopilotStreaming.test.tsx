@@ -433,4 +433,106 @@ describe('CopilotAssistantPanel (Sarthi Streaming UI)', () => {
     expect(window.localStorage.getItem('sarthi_ops_sidebar_collapsed')).toBe('false');
     expect(await screen.findByRole('separator', { name: 'Resize Sarthi sidebar' })).toBeInTheDocument();
   });
+
+  it('renders live web grounding URLs and live API sources cleanly in Sources & Tool Activity without provider leaks', async () => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/copilot/v2/status')) {
+        return new Response(
+          JSON.stringify({
+            provider: 'google_gemini',
+            sdk: 'google-genai',
+            model: 'gemini-3.5-flash-lite',
+            configured: true,
+            read_only: true,
+            tool_count: 19,
+            tools: [],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/copilot/v2/stream')) {
+        return makeSseStreamResponse([
+          { event: 'status', data: { stage: 'thinking', model: 'gemini-3.5-flash-lite' } },
+          {
+            event: 'tool_start',
+            data: { tool: 'live_web_search', label: 'Searching live web disaster sources...', round: 1 },
+          },
+          {
+            event: 'sources',
+            data: {
+              sources: [
+                {
+                  name: 'IMD Cyclone Warning Update',
+                  type: 'LIVE WEB',
+                  url: 'https://mausam.imd.gov.in/cyclone-update',
+                  domain: 'mausam.imd.gov.in',
+                },
+              ],
+            },
+          },
+          {
+            event: 'tool_result',
+            data: {
+              tool: 'live_web_search',
+              status: 'ok',
+              cached: false,
+              duration_ms: 82.0,
+              summary: 'live_web_search: 1 web source(s)',
+            },
+          },
+          { event: 'token', data: { text: '### LIVE WEB / API\nCoastal alert active.' } },
+          {
+            event: 'done',
+            data: {
+              session_id: 'sess_web',
+              model: 'gemini-3.5-flash-lite',
+              answer: '### LIVE WEB / API\nCoastal alert active.',
+              tools_used: ['live_web_search'],
+              sources: [
+                {
+                  name: 'IMD Cyclone Warning Update',
+                  type: 'LIVE WEB',
+                  url: 'https://mausam.imd.gov.in/cyclone-update',
+                  domain: 'mausam.imd.gov.in',
+                },
+                {
+                  name: 'Open-Meteo (get_live_weather)',
+                  type: 'LIVE WEB / API',
+                  url: 'https://open-meteo.com/',
+                },
+              ],
+              duration_ms: 95.0,
+            },
+          },
+        ]);
+      }
+      return new Response('{}', { status: 404 });
+    }) as typeof fetch;
+
+    render(
+      <MemoryRouter initialEntries={['/command']}>
+        <CopilotAssistantPanel variant="drawer" />
+      </MemoryRouter>
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('copilot-provider-badge')).toHaveTextContent('Sarthi AI')
+    );
+
+    fireEvent.change(screen.getByLabelText('Sarthi question'), {
+      target: { value: 'Latest breaking news on cyclones and live weather' },
+    });
+    fireEvent.click(screen.getByLabelText('Ask Sarthi'));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Coastal alert active/i)).toBeInTheDocument();
+    });
+
+    const imdLink = screen.getByRole('link', { name: /IMD Cyclone Warning Update/i });
+    expect(imdLink).toHaveAttribute('href', 'https://mausam.imd.gov.in/cyclone-update');
+    const meteoLink = screen.getByRole('link', { name: /Open-Meteo/i });
+    expect(meteoLink).toHaveAttribute('href', 'https://open-meteo.com/');
+    expect(document.body.textContent).not.toMatch(/gemini/i);
+  });
 });

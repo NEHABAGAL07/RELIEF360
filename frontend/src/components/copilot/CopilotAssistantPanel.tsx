@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Copy,
   Eraser,
+  ExternalLink,
   FileText,
   Film,
   Image as ImageIcon,
@@ -41,6 +42,7 @@ import {
 import type {
   CopilotChatMessage,
   CopilotMapAction,
+  CopilotSourceItem,
   CopilotToolActivityItem,
   CopilotUIContext,
   CopilotV2Status,
@@ -155,6 +157,33 @@ function AttachmentKindIcon({ kind, className = 'h-3.5 w-3.5' }: { kind: SarthiM
   return <FileText className={className} />;
 }
 
+function mergeUniqueSources(
+  existing: CopilotSourceItem[] | undefined,
+  incoming: CopilotSourceItem[] | undefined
+): CopilotSourceItem[] | undefined {
+  if ((!existing || existing.length === 0) && (!incoming || incoming.length === 0)) {
+    return existing;
+  }
+  const merged: CopilotSourceItem[] = [];
+  const seen = new Set<string>();
+  for (const src of [...(existing || []), ...(incoming || [])]) {
+    const key = `${src.url || ''}::${src.name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(src);
+  }
+  return merged;
+}
+
+function getSafeExternalUrl(rawUrl?: string | null): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
+    return trimmed;
+  }
+  return null;
+}
+
 function getSuggestedPrompts(
   pathname: string,
   hasIncident: boolean,
@@ -184,6 +213,7 @@ function getSuggestedPrompts(
       'Where should rescue resources be prioritized?',
       'What are the available alternate rescue routes?',
       ...(incidentName ? [`Generate a quick SITREP for ${incidentName}`] : []),
+      'Check live weather & 24h rainfall forecast for this area',
     ];
   }
   return [
@@ -191,6 +221,7 @@ function getSuggestedPrompts(
     'Which districts have critical priority scores right now?',
     'Which settlements are isolated?',
     'What rescue teams, hospitals, and shelters are available?',
+    'Latest USGS earthquakes & live weather forecast in India',
   ];
 }
 
@@ -581,6 +612,14 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                   return { ...m, toolActivity: updated };
                 })
               );
+            } else if (evt.event === 'sources') {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantMsgId
+                    ? { ...m, sources: mergeUniqueSources(m.sources, evt.data.sources) }
+                    : m
+                )
+              );
             } else if (evt.event === 'token') {
               setMessages((prev) =>
                 prev.map((m) =>
@@ -630,6 +669,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                           evt.data.tool_activity && evt.data.tool_activity.length > 0
                             ? evt.data.tool_activity
                             : m.toolActivity,
+                        sources: mergeUniqueSources(m.sources, evt.data.sources),
                         mapActions:
                           evt.data.map_actions && evt.data.map_actions.length > 0
                             ? evt.data.map_actions
@@ -1135,14 +1175,32 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                           </span>
                         </div>
                       ))}
-                      {msg.sources?.map((src, i) => (
-                        <span
-                          key={`${src.name}-${i}`}
-                          className="mr-1.5 inline-block rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5"
-                        >
-                          {src.name} ({src.type})
-                        </span>
-                      ))}
+                      {msg.sources?.map((src, i) => {
+                        const safeHref = getSafeExternalUrl(src.url);
+                        if (safeHref) {
+                          return (
+                            <a
+                              key={`${src.name}-${i}`}
+                              href={safeHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mr-1.5 inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--accent-primary)] hover:border-[var(--accent-primary)]"
+                            >
+                              <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                              <span className="max-w-[220px] truncate">{src.name}</span>
+                              <span className="text-[9px] text-[var(--text-muted)]">({src.type})</span>
+                            </a>
+                          );
+                        }
+                        return (
+                          <span
+                            key={`${src.name}-${i}`}
+                            className="mr-1.5 inline-block rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5"
+                          >
+                            {src.name} ({src.type})
+                          </span>
+                        );
+                      })}
                     </div>
                   </details>
                 )}

@@ -32,6 +32,11 @@ class CopilotLLMSettings(BaseSettings):
     copilot_max_video_mb: int = Field(default=100, ge=1, le=200)
     copilot_file_poll_interval_seconds: float = Field(default=1.0, ge=0.01, le=10.0)
     copilot_file_poll_timeout_seconds: float = Field(default=90.0, ge=0.1, le=300.0)
+    copilot_web_grounding_enabled: bool = Field(default=True)
+    copilot_live_api_timeout_seconds: float = Field(default=8.0, ge=2.0, le=30.0)
+    open_meteo_base_url: str = Field(default="https://api.open-meteo.com/v1/forecast")
+    open_meteo_geocoding_url: str = Field(default="https://geocoding-api.open-meteo.com/v1/search")
+    usgs_earthquake_api_url: str = Field(default="https://earthquake.usgs.gov/fdsnws/event/1/query")
 
 
 def get_copilot_settings() -> CopilotLLMSettings:

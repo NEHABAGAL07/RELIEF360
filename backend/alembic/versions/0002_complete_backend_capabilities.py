@@ -17,7 +17,17 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    op.execute(
+        """
+        DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector') THEN
+                CREATE EXTENSION IF NOT EXISTS vector;
+            END IF;
+        END
+        $$;
+        """
+    )
 
     # SatelliteScene provenance & download tracking
     op.add_column("satellite_scenes", sa.Column("product_type", sa.String(64), nullable=True))

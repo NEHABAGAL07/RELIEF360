@@ -1,4 +1,5 @@
 import asyncio
+from collections import deque
 from datetime import datetime, timezone
 import logging
 from typing import Optional
@@ -179,6 +180,16 @@ async def command_center_activity_ws(
         return
     await websocket.accept()
     seen_ids: set[str] = set()
+    seen_order: deque[str] = deque(maxlen=2000)
+
+    def _track_seen(event_id: str) -> None:
+        if event_id in seen_ids:
+            return
+        if len(seen_order) == seen_order.maxlen:
+            oldest = seen_order.popleft()
+            seen_ids.discard(oldest)
+        seen_order.append(event_id)
+        seen_ids.add(event_id)
 
     async def _send_db_error(context: str, exc: Exception) -> None:
         info = classify_database_error(exc)
@@ -199,7 +210,7 @@ async def command_center_activity_ws(
 
         if initial is not None:
             for ev in initial["events"]:
-                seen_ids.add(ev["id"])
+                _track_seen(ev["id"])
             await websocket.send_json({"type": "snapshot", **initial})
 
         while True:
@@ -220,13 +231,13 @@ async def command_center_activity_ws(
 
             if force_refresh:
                 for ev in latest["events"]:
-                    seen_ids.add(ev["id"])
+                    _track_seen(ev["id"])
                 await websocket.send_json({"type": "snapshot", **latest})
             else:
                 new_events = [ev for ev in latest["events"] if ev["id"] not in seen_ids]
                 if new_events:
                     for ev in new_events:
-                        seen_ids.add(ev["id"])
+                        _track_seen(ev["id"])
                     await websocket.send_json({
                         "type": "events",
                         "generated_at": latest["generated_at"],

@@ -2,3 +2,9 @@
 pythonpath = ["backend"]
 testpaths = ["backend/tests"]
 asyncio_default_fixture_loop_scope = "function"
+
+[tool.pyrefly]
+search-path = ["backend"]
+
+[tool.pyright]
+extraPaths = ["backend"]

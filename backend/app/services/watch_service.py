@@ -5,26 +5,28 @@ from shapely.geometry import Point
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from app.models.incident import DisasterIncident, new_id
+from app.models.incident import new_id
 from app.models.operations import NewsItem, OfficialAlert, ProviderSyncStatus
 from app.providers.disaster_watch import get_watch_provider_registry, make_dedup_hash
+from app.repositories import IncidentRepository, OperationsRepository, transactional
+from app.services.cache_service import invalidate_dashboard_cache
 from app.services.geometry_utils import geom_to_centroid_lonlat
 from app.services.incident_service import record_audit
 from app.services.realtime_service import ws_hub
 
 
-def _match_incident_id(db: Session, region_text: Optional[str]) -> Optional[str]:
-    if not region_text:
+def _match_incident_from_candidates(
+    candidates: List[tuple[str, Optional[str], Optional[str]]],
+    region_text: Optional[str],
+) -> Optional[str]:
+    if not region_text or not candidates:
         return None
     reg_low = region_text.lower()
-    incidents = db.execute(
-        select(DisasterIncident).where(DisasterIncident.is_demo.is_(False))
-    ).scalars().all()
-    for inc in incidents:
-        if inc.state and inc.state.lower() in reg_low:
-            return inc.id
-        if inc.district and inc.district.lower() in reg_low:
-            return inc.id
+    for inc_id, state, district in candidates:
+        if state and state.lower() in reg_low:
+            return inc_id
+        if district and district.lower() in reg_low:
+            return inc_id
     return None
 
 
@@ -86,52 +88,65 @@ async def sync_provider(
     sync_row.error_message = res.get("error")
 
     inserted = 0
-    if status == "ok":
-        sync_row.last_success_at = now
-        existing_hashes = {
-            r[0] for r in db.execute(select(OfficialAlert.dedup_hash)).all()
-        }
-        for a in alerts:
-            dhash = make_dedup_hash(provider_name, a.get("external_id", ""), a.get("headline", ""))
-            if dhash in existing_hashes:
-                continue
-            lat, lon = a.get("lat"), a.get("lon")
-            geom = from_shape(Point(lon, lat), srid=4326) if (lat is not None and lon is not None) else None
-            matched_inc = _match_incident_id(db, a.get("region_text"))
-            alert = OfficialAlert(
-                id=new_id("alt"),
-                incident_id=matched_inc,
-                headline=a["headline"],
-                hazard_category=a["hazard_category"],
-                severity=a.get("severity"),
-                region_text=a.get("region_text"),
-                issuer=a["issuer"],
-                source_url=a.get("source_url"),
-                issued_at=a.get("issued_at"),
-                retrieved_at=now,
-                verification_status="official_verified",
-                dedup_hash=dhash,
-                external_id=a.get("external_id"),
-                description=a.get("description"),
-                geom=geom,
-                raw_payload=a.get("raw_payload"),
+    ops_repo = OperationsRepository(db)
+    inc_repo = IncidentRepository(db)
+
+    with transactional(db):
+        if status == "ok":
+            sync_row.last_success_at = now
+            candidate_pairs = [
+                (
+                    make_dedup_hash(provider_name, a.get("external_id", ""), a.get("headline", "")),
+                    a,
+                )
+                for a in alerts
+            ]
+            existing_hashes = ops_repo.get_existing_alert_hashes(
+                [h for h, _ in candidate_pairs]
             )
-            db.add(alert)
-            existing_hashes.add(dhash)
-            inserted += 1
+            match_candidates = (
+                inc_repo.list_non_demo_match_candidates() if candidate_pairs else []
+            )
+            for dhash, a in candidate_pairs:
+                if dhash in existing_hashes:
+                    continue
+                lat, lon = a.get("lat"), a.get("lon")
+                geom = from_shape(Point(lon, lat), srid=4326) if (lat is not None and lon is not None) else None
+                matched_inc = _match_incident_from_candidates(match_candidates, a.get("region_text"))
+                alert = OfficialAlert(
+                    id=new_id("alt"),
+                    incident_id=matched_inc,
+                    headline=a["headline"],
+                    hazard_category=a["hazard_category"],
+                    severity=a.get("severity"),
+                    region_text=a.get("region_text"),
+                    issuer=a["issuer"],
+                    source_url=a.get("source_url"),
+                    issued_at=a.get("issued_at"),
+                    retrieved_at=now,
+                    verification_status="official_verified",
+                    dedup_hash=dhash,
+                    external_id=a.get("external_id"),
+                    description=a.get("description"),
+                    geom=geom,
+                    raw_payload=a.get("raw_payload"),
+                )
+                db.add(alert)
+                existing_hashes.add(dhash)
+                inserted += 1
 
-    sync_row.records_inserted = inserted
-    if inserted > 0:
-        record_audit(
-            db,
-            action="watch_alerts_synced",
-            entity_type="OfficialAlert",
-            actor_role=actor_role,
-            details={"provider": provider_name, "inserted": inserted, "fetched": len(alerts)},
-        )
-    db.commit()
+        sync_row.records_inserted = inserted
+        if inserted > 0:
+            record_audit(
+                db,
+                action="watch_alerts_synced",
+                entity_type="OfficialAlert",
+                actor_role=actor_role,
+                details={"provider": provider_name, "inserted": inserted, "fetched": len(alerts)},
+            )
 
     if inserted > 0:
+        invalidate_dashboard_cache()
         ws_hub.emit_sync(
             "official_alerts_synced",
             {"provider": provider_name, "inserted": inserted},

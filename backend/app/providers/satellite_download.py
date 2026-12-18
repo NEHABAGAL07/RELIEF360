@@ -43,7 +43,7 @@ class SatelliteDownloadProvider:
     def _get_product_download_url(self, product_id: str) -> str:
         """Get the CDSE product download URL."""
         base = self.settings.cdse_odata_url.rstrip("/")
-        return f"{base}/Products({product_id})/\$value"
+        return f"{base}/Products({product_id})/$value"
 
     async def _download_with_progress(
         self,

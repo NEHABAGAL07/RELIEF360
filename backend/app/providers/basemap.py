@@ -115,36 +115,36 @@ def _apply_dark_operational_palette(style: Dict[str, Any]) -> None:
         lid = str(layer.get("id") or "")
         paint = layer.setdefault("paint", {})
         if lid == "background":
-            paint["background-color"] = "#070f1d"
+            paint["background-color"] = "#080909"
         elif lid == "water":
-            paint["fill-color"] = "#0d1b33"
+            paint["fill-color"] = "#0E2419"
         elif lid == "waterway":
-            paint["line-color"] = "#162d4d"
+            paint["line-color"] = "#183D2B"
         elif lid == "water_name":
-            paint["text-color"] = "#60a5fa"
-            paint["text-halo-color"] = "#070f1d"
+            paint["text-color"] = "#FFFFFF"
+            paint["text-halo-color"] = "#0E2419"
             paint["text-halo-width"] = 1.2
         elif lid in ("boundary_country_z0-4", "boundary_country_z5-"):
-            paint["line-color"] = "#3b557a"
+            paint["line-color"] = "#A5AAA6"
         elif lid == "boundary_state":
-            paint["line-color"] = "#243856"
+            paint["line-color"] = "#24563B"
         elif lid.startswith("place_country_"):
-            paint["text-color"] = "#e2e8f0"
-            paint["text-halo-color"] = "#060d18"
+            paint["text-color"] = "#FFFFFF"
+            paint["text-halo-color"] = "#080909"
         elif lid == "place_state":
-            paint["text-color"] = "#cbd5e1"
-            paint["text-halo-color"] = "#060d18"
+            paint["text-color"] = "#F5F5F2"
+            paint["text-halo-color"] = "#080909"
         elif lid in ("place_city_large", "place_city"):
-            paint["text-color"] = "#f8fafc"
-            paint["text-halo-color"] = "#060d18"
+            paint["text-color"] = "#FFFFFF"
+            paint["text-halo-color"] = "#080909"
         elif lid in ("place_town", "place_village", "place_suburb", "place_other"):
-            paint["text-color"] = "#94a3b8"
-            paint["text-halo-color"] = "#060d18"
+            paint["text-color"] = "#A5AAA6"
+            paint["text-halo-color"] = "#080909"
         elif lid == "highway_name_other":
-            paint["text-color"] = "#94a3b8"
-            paint["text-halo-color"] = "#060d18"
+            paint["text-color"] = "#A5AAA6"
+            paint["text-halo-color"] = "#080909"
         elif lid == "highway_name_motorway":
-            paint["text-color"] = "#cbd5e1"
+            paint["text-color"] = "#F5F5F2"
 
     extra_layers: List[Dict[str, Any]] = []
     if has_openmaptiles and "waterway_line_label" not in existing_ids:
@@ -164,8 +164,8 @@ def _apply_dark_operational_palette(style: Dict[str, Any]) -> None:
                     "text-max-angle": 30,
                 },
                 "paint": {
-                    "text-color": "#60a5fa",
-                    "text-halo-color": "#070f1d",
+                    "text-color": "#FFFFFF",
+                    "text-halo-color": "#0E2419",
                     "text-halo-width": 1.2,
                 },
             }
@@ -186,9 +186,9 @@ def _apply_dark_operational_palette(style: Dict[str, Any]) -> None:
                     "text-padding": 4,
                 },
                 "paint": {
-                    "text-color": "#38bdf8",
-                    "text-halo-color": "#060d18",
-                    "text-halo-width": 1.2,
+                    "text-color": "#FFFFFF",
+                    "text-halo-color": "#8F252D",
+                    "text-halo-width": 1.4,
                 },
             }
         )

@@ -104,8 +104,8 @@ def test_english_vector_style_endpoint_rewrites_symbol_layers(monkeypatch):
     assert body["metadata"]["relief360:palette"] == "dark_operational"
 
     by_layer = {lyr["id"]: lyr for lyr in body["layers"]}
-    assert by_layer["background"]["paint"]["background-color"] == "#070f1d"
-    assert by_layer["water_name"]["paint"]["text-color"] == "#60a5fa"
+    assert by_layer["background"]["paint"]["background-color"] == "#080909"
+    assert by_layer["water_name"]["paint"]["text-color"] == "#FFFFFF"
     assert by_layer["place_country_major"]["layout"]["text-field"] == basemap_provider.ENGLISH_TEXT_FIELD_EXPR
     assert "name:nonlatin" not in str(by_layer["place_country_major"])
     assert by_layer["highway_name_motorway"]["layout"]["text-field"] == ["to-string", ["get", "ref"]]

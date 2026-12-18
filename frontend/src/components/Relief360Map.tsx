@@ -245,7 +245,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
                 id: 'basemap-background',
                 type: 'background',
                 paint: {
-                  'background-color': activeBasemap.id === 'osm_dark' ? '#070f1d' : '#f8fafc',
+                  'background-color': activeBasemap.id === 'osm_dark' ? '#080909' : '#FFFFFF',
                 },
               },
             ],
@@ -631,13 +631,13 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
         id: 'relief360-aoi-draft-fill',
         type: 'fill',
         source: srcId,
-        paint: { 'fill-color': '#22d3ee', 'fill-opacity': 0.18 },
+        paint: { 'fill-color': '#183D2B', 'fill-opacity': 0.24 },
       });
       map.addLayer({
         id: 'relief360-aoi-draft-line',
         type: 'line',
         source: srcId,
-        paint: { 'line-color': '#22d3ee', 'line-width': 2, 'line-dasharray': [2, 2] },
+        paint: { 'line-color': '#24563B', 'line-width': 2, 'line-dasharray': [2, 2] },
       });
     }
   }, [draftPoints, mapReady]);
@@ -905,14 +905,14 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
         <div className="pointer-events-none absolute inset-0 z-10 flex">
           <div
             style={{ width: `${splitPct}%` }}
-            className="relative h-full border-r-2 border-sky-500 bg-slate-900/10 backdrop-grayscale-[0.4] dark:bg-slate-950/25"
+            className="relative h-full border-r-2 border-[#24563B] bg-[#080909]/25 backdrop-grayscale-[0.4] dark:bg-[#080909]/45"
           >
             <span className="r360-panel absolute top-24 left-2.5 max-w-[44vw] truncate rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] sm:top-16 sm:left-4 sm:max-w-none">
               Pre-Event Baseline (No Flood Mask)
             </span>
           </div>
           <div className="relative flex-1">
-            <span className="r360-panel absolute top-24 right-12 max-w-[42vw] truncate rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-300 sm:top-16 sm:right-14 sm:max-w-none">
+            <span className="r360-panel absolute top-24 right-12 max-w-[42vw] truncate rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-text)] sm:top-16 sm:right-14 sm:max-w-none">
               Post-Event Flood Extent
             </span>
           </div>
@@ -925,9 +925,9 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
               value={splitPct}
               onChange={(e) => setSplitPct(Number(e.target.value))}
               aria-label="Before and after comparison swipe"
-              className="min-w-0 flex-1 accent-sky-600 dark:accent-sky-400 sm:w-36 sm:flex-none"
+              className="min-w-0 flex-1 accent-[var(--accent-primary)] sm:w-36 sm:flex-none"
             />
-            <span className="shrink-0 font-mono-data text-[var(--accent-primary)]">{splitPct}%</span>
+            <span className="shrink-0 font-mono-data text-[var(--accent-text)]">{splitPct}%</span>
           </div>
         </div>
       )}
@@ -935,7 +935,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       {mapError && (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-[var(--bg-canvas)]/92 p-6 text-center text-xs text-[var(--text-secondary)]">
           <div>
-            <div className="font-semibold text-amber-600 dark:text-amber-300">
+            <div className="font-semibold text-[var(--status-critical-text)]">
               Interactive Map Fallback
             </div>
             <p className="mt-1 text-[var(--text-muted)]">{mapError}</p>
@@ -951,11 +951,11 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
           onClick={() => setLayerDrawerOpen((v) => !v)}
           className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md transition-colors ${
             layerDrawerOpen
-              ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-primary)]'
+              ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-text)]'
               : 'border-[var(--border-subtle)] bg-[var(--bg-panel)]/92 text-[var(--text-primary)] hover:border-[var(--border-strong)]'
           }`}
         >
-          <Layers className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+          <Layers className="h-3.5 w-3.5 text-[var(--accent-text)]" />
           Layers
         </button>
 
@@ -979,7 +979,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
           title="Toggle 2D / Globe projection"
           className={`flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md transition-colors ${
             isGlobe
-              ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-primary)]'
+              ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-text)]'
               : 'border-[var(--border-subtle)] bg-[var(--bg-panel)]/92 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
@@ -994,7 +994,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
           title={mapConfig?.terrain.notice || 'Terrain elevation'}
           className={`flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md transition-colors ${
             terrainEnabled
-              ? 'border-amber-400/70 bg-amber-50/95 text-amber-800 dark:bg-amber-950/75 dark:text-amber-200'
+              ? 'r360-badge-warning'
               : 'border-[var(--border-subtle)] bg-[var(--bg-panel)]/92 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
@@ -1007,7 +1007,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
           onClick={handleFlyIndia}
           className="flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)]/92 px-2 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-sm backdrop-blur-md transition-colors hover:text-[var(--text-primary)]"
         >
-          <Compass className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+          <Compass className="h-3.5 w-3.5 text-[var(--accent-text)]" />
           India
         </button>
 
@@ -1017,7 +1017,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
             onClick={handleFlyIncident}
             className="flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)]/92 px-2 py-1.5 text-xs font-medium text-[var(--text-primary)] shadow-sm backdrop-blur-md transition-colors hover:border-[var(--accent-primary)]"
           >
-            <LocateFixed className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            <LocateFixed className="h-3.5 w-3.5 text-[var(--accent-text)]" />
             Zoom Incident
           </button>
         )}
@@ -1030,7 +1030,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
               aria-pressed={legendOpen}
               className={`rounded-md border px-2 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md transition-colors ${
                 legendOpen
-                  ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-primary)]'
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-text)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-panel)]/92 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -1046,7 +1046,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
                 className="flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)]/92 px-2 py-1.5 text-xs font-medium text-[var(--text-primary)] shadow-sm backdrop-blur-md transition-colors hover:border-[var(--accent-primary)]"
               >
                 <RefreshCw
-                  className={`h-3.5 w-3.5 text-[var(--accent-primary)] ${
+                  className={`h-3.5 w-3.5 text-[var(--accent-text)] ${
                     mapLoading ? 'animate-spin' : ''
                   }`}
                 />
@@ -1086,7 +1086,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
                 </div>
                 <button
                   type="submit"
-                  className="rounded-r-md border border-l-0 border-[var(--accent-primary)] bg-[var(--accent-primary)] px-2.5 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90"
+                  className="r360-btn-primary rounded-r-md border border-l-0 border-[var(--accent-fill)] px-2.5 py-1.5 text-xs font-medium"
                 >
                   Go
                 </button>
@@ -1100,7 +1100,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
                   <div className="r360-panel absolute left-0 top-9 z-30 max-h-60 w-full max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg p-1.5 text-xs backdrop-blur-md sm:w-72">
                     {matchingIncidents.length > 0 && (
                       <div className="mb-1 border-b border-[var(--border-subtle)] pb-1">
-                        <div className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+                        <div className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
                           Matching Incidents
                         </div>
                         {matchingIncidents.map((inc) => (
@@ -1143,7 +1143,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
                       </div>
                     )}
                     {searchNotice && !searchingPlaces && (
-                      <div className="px-2 py-1 text-[11px] text-amber-700 dark:text-amber-300">
+                      <div className="px-2 py-1 text-[11px] text-[var(--status-warning-text)]">
                         {searchNotice}
                       </div>
                     )}
@@ -1171,7 +1171,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
                         }}
                         className="flex w-full items-start gap-1.5 rounded-md px-2 py-1 text-left hover:bg-[var(--bg-hover)]"
                       >
-                        <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
+                        <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-[var(--accent-text)]" />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span className="truncate font-medium text-[var(--text-primary)]">
@@ -1205,11 +1205,11 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
               }}
               className={`flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md transition-colors ${
                 drawMode === 'rectangle'
-                  ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-primary)]'
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-text)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-panel)]/92 text-[var(--text-primary)] hover:border-[var(--border-strong)]'
               }`}
             >
-              <Square className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              <Square className="h-3.5 w-3.5 text-[var(--accent-text)]" />
               Draw Box AOI
             </button>
             <button
@@ -1220,11 +1220,11 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
               }}
               className={`flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md transition-colors ${
                 drawMode === 'polygon'
-                  ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-primary)]'
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-text)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-panel)]/92 text-[var(--text-primary)] hover:border-[var(--border-strong)]'
               }`}
             >
-              <PenTool className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              <PenTool className="h-3.5 w-3.5 text-[var(--accent-text)]" />
               Draw Polygon AOI
             </button>
           </>
@@ -1237,11 +1237,11 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
             aria-pressed={compareMode}
             className={`flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md transition-colors ${
               compareMode
-                ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-primary)]'
+                ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-text)]'
                 : 'border-[var(--border-subtle)] bg-[var(--bg-panel)]/92 text-[var(--text-primary)] hover:border-[var(--border-strong)]'
             }`}
           >
-            <SplitSquareHorizontal className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            <SplitSquareHorizontal className="h-3.5 w-3.5 text-[var(--accent-text)]" />
             Before/After
           </button>
         )}
@@ -1261,7 +1261,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
             <button
               type="button"
               onClick={handleFinishPolygon}
-              className="flex items-center gap-1 rounded-md bg-[var(--accent-primary)] px-2 py-0.5 text-[11px] font-medium text-white"
+              className="r360-btn-primary flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium"
             >
               <Check className="h-3 w-3" /> Save AOI
             </button>
@@ -1280,7 +1280,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       )}
 
       {tileWarning && !mapError && (
-        <div className="pointer-events-auto max-w-sm rounded border border-amber-300 bg-amber-50/95 px-2.5 py-1.5 text-[11px] text-amber-900 shadow-lg dark:border-amber-500/40 dark:bg-[#081126]/95 dark:text-amber-200">
+        <div className="r360-badge-warning pointer-events-auto max-w-sm rounded px-2.5 py-1.5 text-[11px] shadow-lg backdrop-blur-md">
           {tileWarning}
         </div>
       )}
@@ -1310,7 +1310,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
 
       {/* Terrain unavailable honest notice */}
       {terrainEnabled && !mapConfig?.terrain.enabled && (
-        <div className="absolute bottom-24 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-lg border border-amber-300 bg-amber-50/95 px-2.5 py-1.5 text-[11px] text-amber-900 shadow-lg dark:border-amber-500/40 dark:bg-amber-950/90 dark:text-amber-200 sm:bottom-20 sm:left-16 sm:max-w-xs">
+        <div className="r360-badge-warning absolute bottom-24 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-lg px-2.5 py-1.5 text-[11px] shadow-lg backdrop-blur-md sm:bottom-20 sm:left-16 sm:max-w-xs">
           {mapConfig?.terrain.notice ||
             'Terrain DEM tile source not configured; showing 2D elevation fallback.'}
         </div>
@@ -1337,41 +1337,41 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#ef4444]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#8F252D] ring-1 ring-[#FFFFFF]/40" />
                     Critical
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#f97316]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#183D2B] ring-1 ring-[#FFFFFF]/35" />
                     High
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#f59e0b]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#24563B]" />
                     Moderate
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#38bdf8]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#A5AAA6]" />
                     Low
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5 text-[var(--text-secondary)]">
                   <span className="flex items-center gap-1">
-                    <Waves className="h-3 w-3 text-blue-500" />
+                    <Waves className="h-3 w-3 text-[#24563B] dark:text-[#FFFFFF]" />
                     Flood
                   </span>
                   <span className="flex items-center gap-1">
-                    <Wind className="h-3 w-3 text-cyan-600 dark:text-cyan-300" />
+                    <Wind className="h-3 w-3 text-[#183D2B] dark:text-[#A5AAA6]" />
                     Cyclone
                   </span>
                   <span className="flex items-center gap-1">
-                    <Zap className="h-3 w-3 text-orange-500" />
+                    <Zap className="h-3 w-3 text-[#8F252D]" />
                     Quake
                   </span>
                   <span className="flex items-center gap-1">
-                    <Mountain className="h-3 w-3 text-amber-500" />
+                    <Mountain className="h-3 w-3 text-[#A5AAA6]" />
                     Landslide
                   </span>
                   <span className="flex items-center gap-1">
-                    <Flame className="h-3 w-3 text-rose-500" />
+                    <Flame className="h-3 w-3 text-[#8F252D]" />
                     Fire
                   </span>
                 </div>
@@ -1381,7 +1381,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
             )}
 
             <div className="r360-panel pointer-events-auto hidden max-w-xs rounded-lg px-2.5 py-1.5 text-[10px] text-[var(--text-secondary)] backdrop-blur-md sm:block">
-              <div className="flex items-center gap-1.5 font-semibold text-[var(--accent-primary)]">
+              <div className="flex items-center gap-1.5 font-semibold text-[var(--accent-text)]">
                 <Satellite className="h-3 w-3 shrink-0" />
                 <span>Last Satellite Observation</span>
                 {nationalMapData?.observation_summary.is_demo && <ProvenanceBadge isDemo />}
@@ -1508,8 +1508,8 @@ function addStyledMapLayer(
       paint: {
         'fill-color':
           lid === 'flood'
-            ? ['match', ['get', 'severity_class'], 'critical', '#1d4ed8', 'moderate', '#3b82f6', '#2563eb']
-            : '#a78bfa',
+            ? ['match', ['get', 'severity_class'], 'critical', '#8F252D', 'moderate', '#183D2B', '#24563B']
+            : '#24563B',
         'fill-opacity': lid === 'flood' ? floodOpacity : 0.28,
       },
     });
@@ -1518,7 +1518,7 @@ function addStyledMapLayer(
       type: 'line',
       source: sourceId,
       paint: {
-        'line-color': lid === 'flood' ? '#60a5fa' : '#a78bfa',
+        'line-color': lid === 'flood' ? '#FFFFFF' : '#183D2B',
         'line-width': 1.5,
       },
     });
@@ -1529,10 +1529,10 @@ function addStyledMapLayer(
   if (lid === 'roads' || lid === 'blocked_roads' || lid === 'rescue_routes' || lid === 'alternate_routes') {
     const lineLayer = `relief360-${lid}-line`;
     const colorMap: Record<string, unknown> = {
-      roads: ['case', ['get', 'flood_exposed'], '#a78bfa', '#64748b'],
-      blocked_roads: '#ef4444',
-      rescue_routes: '#38bdf8',
-      alternate_routes: '#a855f7',
+      roads: ['case', ['get', 'flood_exposed'], '#8F252D', '#A5AAA6'],
+      blocked_roads: '#8F252D',
+      rescue_routes: '#24563B',
+      alternate_routes: '#183D2B',
     };
     map.addLayer({
       id: lineLayer,
@@ -1550,17 +1550,17 @@ function addStyledMapLayer(
 
   const circleLayer = `relief360-${lid}-circle`;
   const circleColors: Record<string, string> = {
-    buildings: '#64748b',
-    affected_buildings: '#a855f7',
-    bridges: '#06b6d4',
-    settlements: '#38bdf8',
-    isolated_settlements: '#ef4444',
-    hospitals: '#16a34a',
-    schools: '#0ea5e9',
-    shelters: '#10b981',
-    government: '#f59e0b',
-    critical_infra: '#f97316',
-    rescue_teams: '#06b6d4',
+    buildings: '#A5AAA6',
+    affected_buildings: '#8F252D',
+    bridges: '#202321',
+    settlements: '#F5F5F2',
+    isolated_settlements: '#8F252D',
+    hospitals: '#FFFFFF',
+    schools: '#A5AAA6',
+    shelters: '#24563B',
+    government: '#202321',
+    critical_infra: '#8F252D',
+    rescue_teams: '#183D2B',
   };
   map.addLayer({
     id: circleLayer,
@@ -1568,9 +1568,9 @@ function addStyledMapLayer(
     source: sourceId,
     paint: {
       'circle-radius': lid === 'isolated_settlements' || lid === 'hospitals' ? 7 : 5.5,
-      'circle-color': circleColors[lid] || '#38bdf8',
+      'circle-color': circleColors[lid] || '#FFFFFF',
       'circle-stroke-width': 1.5,
-      'circle-stroke-color': '#ffffff',
+      'circle-stroke-color': '#FFFFFF',
     },
   });
   bindClick(circleLayer);
@@ -1688,10 +1688,10 @@ function addClusteredDisastersLayer(
     source: sourceId,
     filter: ['has', 'point_count'],
     paint: {
-      'circle-color': ['step', ['get', 'point_count'], '#0891b2', 5, '#f59e0b', 15, '#ef4444'],
+      'circle-color': ['step', ['get', 'point_count'], '#183D2B', 5, '#24563B', 15, '#8F252D'],
       'circle-radius': ['step', ['get', 'point_count'], 16, 5, 21, 15, 26],
       'circle-stroke-width': 2,
-      'circle-stroke-color': '#060d18',
+      'circle-stroke-color': '#FFFFFF',
     },
   });
 
@@ -1738,17 +1738,17 @@ function addClusteredDisastersLayer(
         'match',
         ['get', 'severity'],
         'critical',
-        '#ef4444',
+        '#8F252D',
         'high',
-        '#f97316',
+        '#183D2B',
         'moderate',
-        '#f59e0b',
+        '#24563B',
         'low',
-        '#38bdf8',
-        '#64748b',
+        '#A5AAA6',
+        '#202321',
       ],
       'circle-stroke-width': 2,
-      'circle-stroke-color': '#f8fafc',
+      'circle-stroke-color': '#FFFFFF',
     },
   });
 
@@ -1852,8 +1852,8 @@ function addCommandCenterSecondaryLayer(
         type: 'fill',
         source: sourceId,
         paint: {
-          'fill-color': lid === 'flood_risk' ? '#2563eb' : '#38bdf8',
-          'fill-opacity': lid === 'flood_risk' ? floodOpacity : 0.05,
+          'fill-color': lid === 'flood_risk' ? '#24563B' : '#A5AAA6',
+          'fill-opacity': lid === 'flood_risk' ? floodOpacity : 0.06,
         },
       });
     }
@@ -1863,7 +1863,7 @@ function addCommandCenterSecondaryLayer(
       source: sourceId,
       paint: {
         'line-color':
-          lid === 'flood_risk' ? '#60a5fa' : lid === 'admin_boundaries' ? '#38bdf8' : '#94a3b8',
+          lid === 'flood_risk' ? '#FFFFFF' : lid === 'admin_boundaries' ? '#24563B' : '#A5AAA6',
         'line-width': lid === 'admin_boundaries' ? 1.5 : 1.2,
         'line-dasharray': lid === 'flood_risk' ? [1, 0] : [3, 2],
       },
@@ -1873,14 +1873,14 @@ function addCommandCenterSecondaryLayer(
   }
 
   const circleColors: Record<string, string> = {
-    cyclone_alerts: '#06b6d4',
-    earthquake_activity: '#f97316',
-    landslide_risk: '#eab308',
-    fire_incidents: '#fb7185',
-    rescue_locations: '#22d3ee',
-    relief_shelters: '#10b981',
-    hospitals: '#22c55e',
-    population_exposure: '#c084fc',
+    cyclone_alerts: '#8F252D',
+    earthquake_activity: '#8F252D',
+    landslide_risk: '#202321',
+    fire_incidents: '#8F252D',
+    rescue_locations: '#183D2B',
+    relief_shelters: '#F5F5F2',
+    hospitals: '#FFFFFF',
+    population_exposure: '#A5AAA6',
   };
   const circleId = `cc-${lid}-circle`;
   map.addLayer({
@@ -1889,9 +1889,9 @@ function addCommandCenterSecondaryLayer(
     source: sourceId,
     paint: {
       'circle-radius': lid === 'hospitals' || lid === 'relief_shelters' ? 6 : 7,
-      'circle-color': circleColors[lid] || '#38bdf8',
+      'circle-color': circleColors[lid] || '#FFFFFF',
       'circle-stroke-width': 1.5,
-      'circle-stroke-color': '#060d18',
+      'circle-stroke-color': '#080909',
       'circle-opacity': 0.9,
     },
   });

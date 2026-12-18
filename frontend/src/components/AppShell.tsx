@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
@@ -10,6 +10,7 @@ import {
   Menu,
   Monitor,
   Moon,
+  Package,
   Radio,
   Route,
   Search,
@@ -19,21 +20,53 @@ import {
 } from 'lucide-react';
 import { useIncident } from '../context/IncidentContext';
 import { useTheme, type ThemePreference } from '../context/ThemeContext';
+import { CommandPalette } from './CommandPalette';
+import { BrandLoadingScreen, ReliefLogo } from './brand';
 import { CopilotAssistantPanel } from './copilot/CopilotAssistantPanel';
 import { SidebarResizeHandle } from './copilot/SidebarResizeHandle';
 import { useResizableSidebar } from './copilot/useResizableSidebar';
 import { HazardBadge, ProvenanceBadge } from './StatusBadges';
 
-const NAV_ITEMS = [
-  { to: '/command', label: 'Command Center', icon: Activity, end: true },
-  { to: '/mapping', label: 'Disaster Mapping', icon: Layers },
-  { to: '/impact', label: 'Impact Assessment', icon: AlertTriangle },
-  { to: '/rescue', label: 'Rescue Operations', icon: Route },
-  { to: '/copilot', label: 'Sarthi', icon: Bot },
-  { to: '/watch', label: 'Disaster Watch', icon: Radio },
-  { to: '/reports', label: 'Reports & Intel', icon: FileText },
-  { to: '/preparedness', label: 'Preparedness', icon: ShieldAlert },
-  { to: '/explore', label: 'Explore Disasters', icon: Compass },
+const NAV_GROUPS: Array<{
+  group: string;
+  items: Array<{
+    to: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    end?: boolean;
+  }>;
+}> = [
+  {
+    group: 'Monitor',
+    items: [
+      { to: '/command', label: 'Command Center', icon: Activity, end: true },
+      { to: '/watch', label: 'Disaster Watch', icon: Radio },
+    ],
+  },
+  {
+    group: 'Investigate',
+    items: [
+      { to: '/mapping', label: 'Disaster Mapping', icon: Layers },
+      { to: '/impact', label: 'Impact Assessment', icon: AlertTriangle },
+    ],
+  },
+  {
+    group: 'Respond',
+    items: [{ to: '/rescue', label: 'Rescue Operations', icon: Route }],
+  },
+  {
+    group: 'Manage',
+    items: [{ to: '/resources', label: 'Resources & Teams', icon: Package }],
+  },
+  {
+    group: 'Analyse',
+    items: [
+      { to: '/reports', label: 'Reports & Intel', icon: FileText },
+      { to: '/explore', label: 'Explore Disasters', icon: Compass },
+      { to: '/preparedness', label: 'Preparedness', icon: ShieldAlert },
+      { to: '/copilot', label: 'Sarthi', icon: Bot },
+    ],
+  },
 ];
 
 export const AppShell: React.FC = () => {
@@ -47,6 +80,7 @@ export const AppShell: React.FC = () => {
   } = useIncident();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const drawerSidebar = useResizableSidebar({
     widthStorageKey: 'sarthi_drawer_width',
     defaultWidth: 384,
@@ -55,7 +89,6 @@ export const AppShell: React.FC = () => {
     side: 'right',
     cssVarName: '--sarthi-drawer-w',
   });
-  const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
@@ -63,12 +96,16 @@ export const AppShell: React.FC = () => {
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!mobileNavOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileNavOpen(false);
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      } else if (e.key === 'Escape' && mobileNavOpen) {
+        setMobileNavOpen(false);
+      }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
   }, [mobileNavOpen]);
 
   const cycleTheme = () => {
@@ -107,7 +144,7 @@ export const AppShell: React.FC = () => {
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
           <button
             type="button"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] lg:hidden"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--shell-text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--shell-text)] lg:hidden"
             onClick={() => setMobileNavOpen((v) => !v)}
             aria-label="Toggle navigation"
             aria-expanded={mobileNavOpen}
@@ -120,14 +157,12 @@ export const AppShell: React.FC = () => {
             to="/command"
             className="flex shrink-0 items-center gap-2 rounded-md pr-1 transition-opacity hover:opacity-90 sm:pr-2"
           >
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-sky-500 to-blue-600 text-[11px] font-bold tracking-tight text-white shadow-sm">
-              R3
-            </div>
+            <ReliefLogo size={30} interactive variant="auto" />
             <div className="leading-none">
-              <div className="text-xs font-bold tracking-wider text-[var(--text-primary)]">
+              <div className="text-xs font-bold tracking-wider text-[var(--shell-text)]">
                 RELIEF360
               </div>
-              <div className="hidden text-[9px] font-medium uppercase tracking-widest text-[var(--text-muted)] sm:block">
+              <div className="hidden text-[9px] font-medium uppercase tracking-widest text-[var(--shell-text-muted)] sm:block">
                 Geospatial Ops
               </div>
             </div>
@@ -166,20 +201,25 @@ export const AppShell: React.FC = () => {
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
-            onClick={() => navigate('/explore')}
-            className="hidden items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] md:flex"
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Open quick command palette"
+            className="hidden items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[#24563B] hover:text-[var(--text-primary)] md:inline-flex"
           >
-            <Search className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-            <span>Find Place / Archive</span>
+            <Search className="h-3 w-3 text-[#24563B] dark:text-[#A5AAA6]" />
+            <span>Quick Jump</span>
+            <kbd className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 font-mono-data text-[9px] text-[var(--text-muted)]">
+              ⌘K
+            </kbd>
           </button>
 
           <span
             className={`hidden items-center gap-1.5 rounded-md border px-2 py-1 text-[10px] font-semibold uppercase tracking-wide sm:inline-flex ${
               dbHealthy
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300'
+                ? 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)]'
                 : dbWarning
-                ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300'
-                : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300'
+                ? 'border-[var(--border-strong)] bg-[var(--bg-panel)] text-[var(--text-secondary)]'
+                : 'border-[#8F252D] bg-[#8F252D] text-[#FFFFFF]'
             }`}
             title={
               health?.database.error ||
@@ -190,7 +230,11 @@ export const AppShell: React.FC = () => {
           >
             <span
               className={`h-1.5 w-1.5 rounded-full ${
-                dbHealthy ? 'bg-emerald-500' : dbWarning ? 'bg-amber-500' : 'bg-red-500'
+                dbHealthy
+                  ? 'bg-[#24563B]'
+                  : dbWarning
+                  ? 'bg-[#A5AAA6]'
+                  : 'bg-[#FFFFFF]'
               }`}
             />
             {dbLabel}
@@ -202,14 +246,14 @@ export const AppShell: React.FC = () => {
             onClick={cycleTheme}
             aria-label={`Switch color theme (current: ${theme})`}
             title={`Theme: ${theme} (resolved: ${resolvedTheme}). Click to cycle Light / Dark / System`}
-            className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:h-auto sm:w-auto"
+            className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:border-[#24563B] sm:h-auto sm:w-auto"
           >
             {theme === 'light' ? (
-              <Sun className="h-3.5 w-3.5 text-amber-500" />
+              <Sun className="h-3.5 w-3.5 text-[#183D2B]" />
             ) : theme === 'dark' ? (
-              <Moon className="h-3.5 w-3.5 text-sky-400" />
+              <Moon className="h-3.5 w-3.5 text-[#FFFFFF]" />
             ) : (
-              <Monitor className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              <Monitor className="h-3.5 w-3.5 text-[#A5AAA6]" />
             )}
             <span className="hidden capitalize xl:inline">{theme}</span>
           </button>
@@ -221,8 +265,8 @@ export const AppShell: React.FC = () => {
             aria-expanded={copilotOpen}
             className={`flex h-9 min-w-[36px] items-center justify-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors sm:h-auto sm:min-w-0 ${
               copilotOpen
-                ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-primary)]'
-                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                ? 'border-[#24563B] bg-[#183D2B] text-[#FFFFFF]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:border-[#24563B]'
             }`}
           >
             <Bot className="h-3.5 w-3.5" />
@@ -254,10 +298,8 @@ export const AppShell: React.FC = () => {
           {mobileNavOpen && (
             <div className="mb-2 flex items-center justify-between border-b border-[var(--border-subtle)] px-3 pb-2.5 lg:hidden">
               <div className="flex items-center gap-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded bg-gradient-to-br from-sky-500 to-blue-600 text-[10px] font-bold text-white">
-                  R3
-                </div>
-                <span className="text-xs font-bold tracking-wider text-[var(--text-primary)]">
+                <ReliefLogo size={26} variant="auto" />
+                <span className="text-xs font-bold tracking-wider text-[var(--shell-text)]">
                   RELIEF360
                 </span>
               </div>
@@ -265,42 +307,53 @@ export const AppShell: React.FC = () => {
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
                 aria-label="Close navigation"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-md text-[var(--shell-text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--shell-text)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
           )}
 
-          <nav className="flex flex-1 flex-col gap-0.5 px-2" aria-label="Main navigation">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={() => setMobileNavOpen(false)}
-                  title={item.label}
-                  className={({ isActive }) =>
-                    `group flex items-center gap-3 rounded-md px-2.5 py-2.5 text-xs font-medium whitespace-nowrap transition-colors duration-150 lg:py-2 ${
-                      isActive
-                        ? 'bg-[var(--accent-surface)] text-[var(--accent-primary)] ring-1 ring-inset ring-[var(--accent-primary)]/25'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                    }`
-                  }
+          <nav className="flex flex-1 flex-col gap-3 overflow-y-auto px-2" aria-label="Main navigation">
+            {NAV_GROUPS.map((section) => (
+              <div key={section.group} className="space-y-0.5">
+                <div
+                  className={`px-2.5 pb-0.5 text-[9px] font-semibold uppercase tracking-widest text-[var(--shell-text-muted)] ${
+                    mobileNavOpen ? 'block' : 'nav-text truncate'
+                  }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span
-                    className={
-                      mobileNavOpen ? 'inline opacity-100' : 'nav-text truncate'
-                    }
-                  >
-                    {item.label}
-                  </span>
-                </NavLink>
-              );
-            })}
+                  {section.group}
+                </div>
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      onClick={() => setMobileNavOpen(false)}
+                      title={item.label}
+                      className={({ isActive }) =>
+                        `group flex items-center gap-3 rounded-md px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
+                          isActive
+                            ? 'border-l-[3px] border-[#8F252D] bg-[#183D2B] text-[#FFFFFF] shadow-sm'
+                            : 'text-[var(--shell-text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--shell-text)]'
+                        }`
+                      }
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span
+                        className={
+                          mobileNavOpen ? 'inline opacity-100' : 'nav-text truncate'
+                        }
+                      >
+                        {item.label}
+                      </span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
           <div className="space-y-2 border-t border-[var(--border-subtle)] px-2.5 pt-2.5 text-[10px] text-[var(--text-muted)]">
@@ -310,10 +363,10 @@ export const AppShell: React.FC = () => {
                 <span
                   className={
                     dbHealthy
-                      ? 'font-semibold text-emerald-600 dark:text-emerald-400'
+                      ? 'font-semibold text-[var(--accent-text)]'
                       : dbWarning
-                      ? 'font-semibold text-amber-600 dark:text-amber-400'
-                      : 'font-semibold text-red-600 dark:text-red-400'
+                      ? 'font-semibold text-[var(--status-warning-text)]'
+                      : 'font-semibold text-[var(--status-critical-text)]'
                   }
                 >
                   {dbLabel}
@@ -321,7 +374,7 @@ export const AppShell: React.FC = () => {
               </div>
             )}
             <div className="flex items-center justify-center gap-1.5 lg:justify-start">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]" />
               <span className={mobileNavOpen ? 'inline' : 'nav-text truncate'}>
                 {health?.environment ? `${health.environment.toUpperCase()} · Live API` : 'Live System'}
               </span>
@@ -334,9 +387,11 @@ export const AppShell: React.FC = () => {
           <div key={location.pathname} className="r360-page-enter flex min-h-0 flex-1 flex-col">
             <Suspense
               fallback={
-                <div className="flex h-full w-full items-center justify-center bg-[var(--bg-canvas)] p-6">
-                  <div className="r360-skeleton h-8 w-48 rounded-md" />
-                </div>
+                <BrandLoadingScreen
+                  variant="fullscreen"
+                  label="Opening module"
+                  sublabel="Connecting live incident telemetry"
+                />
               }
             >
               <Outlet />
@@ -370,6 +425,8 @@ export const AppShell: React.FC = () => {
           </>
         )}
       </div>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 };

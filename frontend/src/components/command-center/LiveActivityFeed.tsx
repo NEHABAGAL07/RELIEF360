@@ -198,31 +198,31 @@ export const LiveActivityFeed: React.FC<LiveActivityFeedProps> = ({
     switch (type) {
       case 'disaster_reported':
       case 'severity_changed':
-        return <AlertTriangle className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />;
+        return <AlertTriangle className="h-3.5 w-3.5 text-[var(--status-critical-text)]" />;
       case 'alert_created':
-        return <Bell className="h-3.5 w-3.5 text-orange-600 dark:text-orange-400" />;
+        return <Bell className="h-3.5 w-3.5 text-[var(--status-warning-text)]" />;
       case 'rescue_started':
-        return <Shield className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />;
+        return <Shield className="h-3.5 w-3.5 text-[var(--accent-text)]" />;
       case 'rescue_completed':
       case 'incident_resolved':
-        return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />;
+        return <CheckCircle2 className="h-3.5 w-3.5 text-[var(--status-resolved-text)]" />;
       case 'field_report_received':
-        return <Flag className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />;
+        return <Flag className="h-3.5 w-3.5 text-[var(--status-warning-text)]" />;
       case 'satellite_updated':
-        return <Satellite className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />;
+        return <Satellite className="h-3.5 w-3.5 text-[var(--status-info-text)]" />;
       case 'shelter_activated':
-        return <Home className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />;
+        return <Home className="h-3.5 w-3.5 text-[var(--accent-text)]" />;
       default:
         return <Radio className="h-3.5 w-3.5 text-[var(--text-muted)]" />;
     }
   };
 
   const connLabel: Record<ConnectionState, { text: string; style: string }> = {
-    ws_live: { text: 'Live WebSocket', style: 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300' },
-    polling: { text: 'Polling Fallback', style: 'border-sky-300 dark:border-cyan-500/40 bg-sky-50 dark:bg-cyan-950/30 text-sky-700 dark:text-cyan-300' },
+    ws_live: { text: 'Live WebSocket', style: 'r360-badge-forest' },
+    polling: { text: 'Polling Fallback', style: 'r360-badge-info' },
     connecting: { text: 'Connecting', style: 'border-[var(--border-strong)] bg-[var(--bg-muted)] text-[var(--text-secondary)]' },
-    reconnecting: { text: 'Polling · Reconnecting WS', style: 'border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300' },
-    offline: { text: 'Offline', style: 'border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300' },
+    reconnecting: { text: 'Polling · Reconnecting WS', style: 'r360-badge-warning' },
+    offline: { text: 'Offline', style: 'r360-badge-critical' },
   };
 
   return (
@@ -232,7 +232,7 @@ export const LiveActivityFeed: React.FC<LiveActivityFeedProps> = ({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-2">
         <div className="flex items-center gap-2">
-          <Radio className="h-4 w-4 text-sky-600 dark:text-cyan-400" />
+          <Radio className="h-4 w-4 text-[var(--accent-text)]" />
           <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
             Live Activity Feed
           </h2>
@@ -292,7 +292,7 @@ export const LiveActivityFeed: React.FC<LiveActivityFeedProps> = ({
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
                 {iconForType(ev.activity_type)}
-                <span className="text-[11px] uppercase tracking-wide text-sky-700 dark:text-cyan-300">
+                <span className="text-[11px] uppercase tracking-wide text-[var(--accent-text)]">
                   {ev.activity_type.replace(/_/g, ' ')}
                 </span>
               </div>

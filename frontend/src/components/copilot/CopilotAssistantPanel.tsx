@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { useIncident } from '../../context/IncidentContext';
+import { ReliefLogo } from '../brand';
 import { ProvenanceBadge } from '../StatusBadges';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import {
@@ -824,7 +825,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
     >
       {dragOver && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[var(--accent-surface)]/80 backdrop-blur-[1px]">
-          <div className="rounded-lg border border-[var(--accent-primary)] bg-[var(--bg-panel)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-primary)] shadow-sm">
+          <div className="rounded-lg border border-[var(--accent-primary)] bg-[var(--bg-panel)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-text)] shadow-sm">
             Drop images, PDFs, or videos to attach to Sarthi
           </div>
         </div>
@@ -832,7 +833,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <Bot className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+          <Bot className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
           <span className="truncate font-semibold text-[var(--text-primary)]">
             {isDrawer ? 'Sarthi' : 'Sarthi — RELIEF360 Disaster Intelligence'}
           </span>
@@ -907,7 +908,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
         {messages.length === 0 ? (
           <div className="space-y-3">
             <div className="r360-panel rounded-lg p-4 text-center space-y-1.5">
-              <Bot className="mx-auto h-6 w-6 text-[var(--accent-primary)]" />
+              <Bot className="mx-auto h-6 w-6 text-[var(--accent-text)]" />
               <div className="text-xs font-semibold text-[var(--text-primary)]">
                 Evidence-Grounded Disaster Intelligence
               </div>
@@ -928,9 +929,9 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                     type="button"
                     disabled={isStreaming}
                     onClick={() => void sendPrompt(q)}
-                    className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 text-left text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 text-left text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-text)] disabled:opacity-50"
                   >
-                    <Sparkles className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
+                    <Sparkles className="h-3 w-3 shrink-0 text-[var(--accent-text)]" />
                     {q}
                   </button>
                 ))}
@@ -950,7 +951,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                             key={`${att.name}-${attIdx}`}
                             className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]"
                           >
-                            <AttachmentKindIcon kind={att.kind} className="h-3 w-3 text-[var(--accent-primary)]" />
+                            <AttachmentKindIcon kind={att.kind} className="h-3 w-3 text-[var(--accent-text)]" />
                             <span className="max-w-[140px] truncate">{att.name}</span>
                             <span className="font-mono-data text-[var(--text-muted)]">
                               {formatAttachmentBytes(att.size)}
@@ -974,7 +975,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-1.5 text-[10px] text-[var(--text-muted)]">
                   <div className="flex items-center gap-1.5">
-                    <Bot className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                    <Bot className="h-3.5 w-3.5 text-[var(--accent-text)]" />
                     <span className="font-semibold text-[var(--text-secondary)]">
                       {msg.mode === 'deterministic_fallback' ? 'Sarthi · Grounded' : 'Sarthi'}
                     </span>
@@ -993,7 +994,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                       >
                         {copiedId === msg.id ? (
                           <>
-                            <Check className="h-3 w-3 text-emerald-500" />
+                            <Check className="h-3 w-3 text-[var(--accent-text)]" />
                             Copied
                           </>
                         ) : (
@@ -1024,9 +1025,9 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                 {msg.streaming && msg.statusNote && (
                   <div
                     role="status"
-                    className="flex items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] text-[var(--accent-primary)]"
+                    className="flex items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] text-[var(--accent-text)]"
                   >
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent-primary)]" />
+                    <ReliefLogo size={18} spinning />
                     <span>{msg.statusNote}</span>
                   </div>
                 )}
@@ -1038,7 +1039,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                       .map((t, i) => (
                         <span
                           key={`${t.tool}-${i}`}
-                          className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-surface)] px-2 py-0.5 text-[10px] text-[var(--accent-primary)]"
+                          className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-surface)] px-2 py-0.5 text-[10px] text-[var(--accent-text)]"
                         >
                           <Wrench className="h-2.5 w-2.5 animate-spin" />
                           {t.label || t.tool}
@@ -1049,14 +1050,14 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
 
                 {/* Non-streaming status note (fallback / cancelled) */}
                 {!msg.streaming && msg.statusNote && (
-                  <div className="rounded-md border border-amber-300 bg-amber-50/80 px-2.5 py-1.5 text-[11px] text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/30 dark:text-amber-200">
+                  <div className="r360-badge-warning rounded-md px-2.5 py-1.5 text-[11px]">
                     {msg.statusNote}
                   </div>
                 )}
 
                 {/* Friendly Error Display (no raw provider/model codes shown to user) */}
                 {msg.errorMessage && (
-                  <div className="rounded-md border border-red-300 bg-red-50 px-2.5 py-2 text-[11px] text-red-700 dark:border-red-500/40 dark:bg-red-950/30 dark:text-red-300">
+                  <div className="r360-badge-critical rounded-md px-2.5 py-2 text-[11px]">
                     <div>{formatFriendlyAssistantError(msg.errorCode, msg.errorMessage)}</div>
                   </div>
                 )}
@@ -1075,8 +1076,8 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                 {(msg.verifiedFacts?.length || msg.estimates?.length || msg.unavailableInfo?.length) ? (
                   <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
                     {msg.verifiedFacts && msg.verifiedFacts.length > 0 && (
-                      <div className="rounded-lg border border-emerald-300 bg-emerald-50/60 p-2 dark:border-emerald-500/30 dark:bg-emerald-950/20">
-                        <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                      <div className="r360-badge-resolved rounded-lg p-2">
+                        <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider">
                           <CheckCircle2 className="h-3 w-3" /> Verified Facts
                         </div>
                         <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-[var(--text-secondary)]">
@@ -1087,8 +1088,8 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                       </div>
                     )}
                     {msg.estimates && msg.estimates.length > 0 && (
-                      <div className="rounded-lg border border-sky-300 bg-sky-50/60 p-2 dark:border-sky-500/30 dark:bg-sky-950/20">
-                        <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                      <div className="r360-badge-info rounded-lg p-2">
+                        <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider">
                           <Info className="h-3 w-3" /> Model / GIS Estimates
                         </div>
                         <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-[var(--text-secondary)]">
@@ -1099,8 +1100,8 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                       </div>
                     )}
                     {msg.unavailableInfo && msg.unavailableInfo.length > 0 && (
-                      <div className="rounded-lg border border-amber-300 bg-amber-50/60 p-2 dark:border-amber-500/30 dark:bg-amber-950/20">
-                        <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                      <div className="r360-badge-warning rounded-lg p-2">
+                        <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider">
                           <ShieldAlert className="h-3 w-3" /> Unavailable Data
                         </div>
                         <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-[var(--text-secondary)]">
@@ -1121,7 +1122,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                         key={`${act.action_type}-${i}`}
                         type="button"
                         onClick={() => applyMapAction(act)}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-primary)] hover:opacity-90"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-text)] hover:opacity-90"
                       >
                         {act.action_type === 'toggle_layer' ? (
                           <Layers className="h-3 w-3" />
@@ -1156,7 +1157,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                           </span>
                           <span className="flex items-center gap-1.5">
                             {ta.cached && (
-                              <span className="rounded bg-[var(--accent-surface)] px-1 text-[9px] text-[var(--accent-primary)]">
+                              <span className="rounded bg-[var(--accent-surface)] px-1 text-[9px] text-[var(--accent-text)]">
                                 cached
                               </span>
                             )}
@@ -1166,8 +1167,8 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                             <span
                               className={
                                 ta.status === 'ok'
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-amber-600 dark:text-amber-400'
+                                  ? 'text-[var(--status-resolved-text)]'
+                                  : 'text-[var(--status-warning-text)]'
                               }
                             >
                               {ta.status}
@@ -1184,7 +1185,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                               href={safeHref}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="mr-1.5 inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--accent-primary)] hover:border-[var(--accent-primary)]"
+                              className="mr-1.5 inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--accent-text)] hover:border-[var(--accent-primary)]"
                             >
                               <ExternalLink className="h-2.5 w-2.5 shrink-0" />
                               <span className="max-w-[220px] truncate">{src.name}</span>
@@ -1220,7 +1221,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
               type="button"
               disabled={isStreaming}
               onClick={() => void sendPrompt(q)}
-              className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-50"
+              className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-text)] disabled:opacity-50"
             >
               {q}
             </button>
@@ -1232,14 +1233,14 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
       {fileNotice && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-2 border-t border-amber-300/60 bg-amber-50/90 px-3 py-1.5 text-[11px] text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/40 dark:text-amber-200"
+          className="r360-badge-warning flex items-center justify-between gap-2 border-x-0 border-b-0 px-3 py-1.5 text-[11px]"
         >
           <span>{fileNotice}</span>
           <button
             type="button"
             onClick={() => setFileNotice(null)}
             aria-label="Dismiss attachment notice"
-            className="rounded p-0.5 hover:bg-amber-200/60 dark:hover:bg-amber-900/50"
+            className="rounded p-0.5 hover:bg-[var(--bg-elevated)]"
           >
             <X className="h-3 w-3" />
           </button>
@@ -1263,7 +1264,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
                   className="h-5 w-5 rounded object-cover"
                 />
               ) : (
-                <AttachmentKindIcon kind={att.kind} className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                <AttachmentKindIcon kind={att.kind} className="h-3.5 w-3.5 text-[var(--accent-text)]" />
               )}
               <span className="max-w-[140px] truncate font-medium">{att.name}</span>
               <span className="font-mono-data text-[10px] text-[var(--text-muted)]">
@@ -1308,7 +1309,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
           disabled={isStreaming}
           title="Attach photos, PDFs, or videos"
           aria-label="Attach files"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:h-8 sm:w-8"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-text)] disabled:opacity-45 sm:h-8 sm:w-8"
         >
           <Paperclip className="h-3.5 w-3.5" />
         </button>
@@ -1329,7 +1330,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
             type="button"
             onClick={stopStreaming}
             aria-label="Stop streaming"
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-md border border-red-400/60 bg-red-500/10 px-2.5 py-1.5 text-xs font-medium text-red-600 dark:text-red-300 sm:h-auto"
+            className="r360-badge-critical inline-flex h-9 shrink-0 items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium sm:h-auto"
           >
             <Square className="h-3 w-3 fill-current" />
             Stop
@@ -1339,7 +1340,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
             type="submit"
             disabled={!input.trim() && attachments.length === 0}
             aria-label="Ask Sarthi"
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-md bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-45 sm:h-auto"
+            className="r360-btn-primary inline-flex h-9 shrink-0 items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium disabled:opacity-45 sm:h-auto"
           >
             <Send className="h-3.5 w-3.5" />
             {!isDrawer && <span>Ask</span>}

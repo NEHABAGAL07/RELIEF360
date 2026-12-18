@@ -1,54 +1,56 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Activity,
   AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
+  ArrowRight,
   Bell,
   Building2,
   Home,
-  Minus,
   Shield,
   Users,
 } from 'lucide-react';
 import type { KpiCard, NationalOverviewResponse } from '../../types/relief360';
-import { EmptyOrUnavailableState, ProvenanceBadge, SeverityBadge } from '../StatusBadges';
+import { BrandLoadingScreen } from '../brand';
+import { EmptyOrUnavailableState, ProvenanceBadge } from '../StatusBadges';
 
 interface NationalKpiStripProps {
   overview: NationalOverviewResponse | null;
   loading: boolean;
   error: string | null;
+  maxCards?: number;
   onCardClick?: (card: KpiCard) => void;
   onRetry?: () => void;
 }
 
 const KPI_ICONS: Record<string, React.ReactNode> = {
-  active_disasters: <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400" />,
-  people_affected: <Users className="h-4 w-4 text-amber-600 dark:text-amber-400" />,
-  critical_alerts: <Bell className="h-4 w-4 text-orange-600 dark:text-orange-400" />,
-  active_rescue_teams: <Shield className="h-4 w-4 text-sky-600 dark:text-cyan-400" />,
-  operational_hospitals: <Building2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />,
-  active_relief_shelters: <Home className="h-4 w-4 text-teal-600 dark:text-teal-400" />,
+  active_disasters: <AlertTriangle className="h-4 w-4 text-[#8F252D]" />,
+  people_affected: <Users className="h-4 w-4 text-[#183D2B] dark:text-[#A5AAA6]" />,
+  critical_alerts: <Bell className="h-4 w-4 text-[#8F252D]" />,
+  active_rescue_teams: <Shield className="h-4 w-4 text-[#24563B] dark:text-[#FFFFFF]" />,
+  operational_hospitals: <Building2 className="h-4 w-4 text-[#24563B] dark:text-[#FFFFFF]" />,
+  active_relief_shelters: <Home className="h-4 w-4 text-[#183D2B] dark:text-[#A5AAA6]" />,
 };
 
-const SEVERITY_ACCENTS: Record<string, string> = {
-  critical: 'border-t-2 border-t-red-500',
-  high: 'border-t-2 border-t-orange-500',
-  moderate: 'border-t-2 border-t-amber-500',
-  normal: 'border-t-2 border-t-cyan-500',
-  unavailable: 'border-t-2 border-t-slate-600',
-};
+const PRIORITY_IDS = [
+  'active_disasters',
+  'critical_alerts',
+  'active_rescue_teams',
+  'people_affected',
+];
 
 export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
   overview,
   loading,
   error,
+  maxCards = 4,
   onCardClick,
   onRetry,
 }) => {
+  const [expanded, setExpanded] = useState(false);
+
   if (error) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded border border-red-300 dark:border-red-500/40 bg-red-50/80 dark:bg-red-950/25 px-3 py-2 text-xs">
+      <div className="r360-badge-critical flex items-center justify-between gap-3 rounded-lg px-4 py-3 text-xs">
         <EmptyOrUnavailableState
           title="National Situation Overview Unavailable"
           description={error}
@@ -58,7 +60,7 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
           <button
             type="button"
             onClick={onRetry}
-            className="shrink-0 rounded border border-red-300 dark:border-red-400/50 bg-red-50 dark:bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-500/25"
+            className="r360-badge-critical shrink-0 rounded-md px-3 py-1.5 text-xs font-medium hover:opacity-85"
           >
             Retry
           </button>
@@ -69,23 +71,26 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
 
   if (loading && !overview) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5" aria-busy="true">
-        {Array.from({ length: 6 }).map((_, idx) => (
-          <div
-            key={idx}
-            className="h-28 animate-pulse rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3"
-          >
-            <div className="h-3 w-24 rounded bg-[var(--bg-muted)]" />
-            <div className="mt-3 h-6 w-16 rounded bg-[var(--bg-muted)]" />
-            <div className="mt-3 h-2.5 w-full rounded bg-[var(--bg-muted)]" />
-          </div>
-        ))}
-      </div>
+      <section aria-label="National Situation Overview" className="space-y-3" aria-busy="true">
+        <BrandLoadingScreen variant="inline" label="Synchronizing national situation metrics..." />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: maxCards }).map((_, idx) => (
+            <div
+              key={idx}
+              className="r360-panel h-28 animate-pulse rounded-xl p-4"
+            >
+              <div className="h-3 w-24 rounded bg-[var(--bg-muted)]" />
+              <div className="mt-4 h-7 w-16 rounded bg-[var(--bg-muted)]" />
+              <div className="mt-3 h-2.5 w-3/4 rounded bg-[var(--bg-muted)]" />
+            </div>
+          ))}
+        </div>
+      </section>
     );
   }
 
-  const kpis = overview?.kpis || [];
-  if (kpis.length === 0) {
+  const allKpis = overview?.kpis || [];
+  if (allKpis.length === 0) {
     return (
       <EmptyOrUnavailableState
         title="National Overview Not Loaded"
@@ -94,32 +99,45 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
     );
   }
 
+  const sorted = [...allKpis].sort((a, b) => {
+    const ia = PRIORITY_IDS.indexOf(a.id);
+    const ib = PRIORITY_IDS.indexOf(b.id);
+    if (ia === -1 && ib === -1) return 0;
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
+
+  const visibleKpis = expanded || sorted.length <= maxCards ? sorted : sorted.slice(0, maxCards);
+  const hiddenCount = Math.max(0, sorted.length - maxCards);
+
   return (
-    <section aria-label="National Situation Overview" className="space-y-1.5">
+    <section aria-label="National Situation Overview" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
         <div className="flex items-center gap-2">
-          <Activity className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
           <span className="font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-            National Situation Overview
+            Key Situation Indicators
           </span>
           {overview?.data_scope.has_demo_data && <ProvenanceBadge isDemo />}
         </div>
-        <div className="flex flex-wrap items-center gap-3 font-mono-data text-[10px]">
-          {overview && (
-            <span>
-              Severity: {overview.severity_breakdown.critical || 0} crit ·{' '}
-              {overview.severity_breakdown.high || 0} high ·{' '}
-              {overview.severity_breakdown.moderate || 0} mod
-            </span>
-          )}
+        <div className="flex items-center gap-3 font-mono-data text-[10px]">
           {overview?.last_updated && (
-            <span>Updated: {new Date(overview.last_updated).toLocaleTimeString()}</span>
+            <span>Synced {new Date(overview.last_updated).toLocaleTimeString()}</span>
+          )}
+          {hiddenCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="font-sans text-[11px] font-medium text-[var(--accent-text)] hover:underline"
+            >
+              {expanded ? 'Show top 4 metrics' : `+${hiddenCount} more metrics`}
+            </button>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
-        {kpis.map((card) => {
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {visibleKpis.map((card) => {
           const clickable = Boolean(card.detail_route && onCardClick);
           return (
             <button
@@ -127,68 +145,45 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
               type="button"
               disabled={!clickable}
               onClick={() => clickable && onCardClick?.(card)}
-              className={`group flex flex-col justify-between rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2.5 text-left backdrop-blur-sm transition-colors ${
-                SEVERITY_ACCENTS[card.severity] || SEVERITY_ACCENTS.normal
+              className={`group flex flex-col justify-between rounded-xl border border-t-2 p-4 text-left shadow-sm transition-all duration-150 bg-[#F5F5F2] border-[#DCDFD9] dark:bg-[#202321] dark:border-[#2D312E] ${
+                card.severity === 'critical'
+                  ? 'border-t-[#8F252D] dark:border-t-[#8F252D]'
+                  : 'border-t-[#183D2B] dark:border-t-[#24563B]'
               } ${
                 clickable
-                  ? 'cursor-pointer hover:border-[var(--accent-primary)] hover:bg-[var(--bg-hover)]'
+                  ? 'cursor-pointer hover:border-[#24563B] dark:hover:border-[#A5AAA6]'
                   : 'cursor-default'
               }`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                  {KPI_ICONS[card.id] || <Activity className="h-4 w-4 text-sky-600 dark:text-cyan-400" />}
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+                  {KPI_ICONS[card.id] || <Activity className="h-4 w-4 text-[var(--accent-text)]" />}
                   <span>{card.label}</span>
                 </span>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-1.5">
+                  {card.severity === 'critical' && (
+                    <span className="h-2 w-2 rounded-full bg-[#8F252D]" />
+                  )}
                   {card.is_demo && (
-                    <span className="rounded bg-purple-100 dark:bg-purple-500/20 px-1 py-0.5 text-[9px] font-semibold text-purple-800 dark:text-purple-200">
+                    <span className="r360-badge-warning rounded px-1.5 py-0.5 text-[9px] font-semibold">
                       DEMO
                     </span>
                   )}
-                  <SeverityBadge severity={card.severity} />
                 </div>
               </div>
 
-              <div className="my-2 flex items-baseline justify-between gap-2">
-                <div className="font-mono-data text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+              <div className="my-3 flex items-baseline justify-between gap-2">
+                <div className="font-mono-data text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
                   {card.display_value}
                 </div>
-                {card.trend && (
-                  <span
-                    className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${
-                      card.trend_direction === 'up'
-                        ? 'text-amber-700 dark:text-amber-300'
-                        : card.trend_direction === 'down'
-                        ? 'text-emerald-700 dark:text-emerald-300'
-                        : 'text-[var(--text-muted)]'
-                    }`}
-                  >
-                    {card.trend_direction === 'up' && <ArrowUpRight className="h-3 w-3" />}
-                    {card.trend_direction === 'down' && <ArrowDownRight className="h-3 w-3" />}
-                    {card.trend_direction === 'neutral' && <Minus className="h-3 w-3" />}
-                    <span className="truncate max-w-[115px]" title={card.trend}>
-                      {card.trend}
-                    </span>
-                  </span>
+                {clickable && (
+                  <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100" />
                 )}
               </div>
 
-              <div className="space-y-1">
-                <p className="line-clamp-2 text-[11px] leading-snug text-[var(--text-muted)]">
-                  {card.description}
-                </p>
-                <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-1 text-[10px] text-[var(--text-muted)]">
-                  <span className="font-mono-data">
-                    {card.last_updated
-                      ? new Date(card.last_updated).toLocaleTimeString()
-                      : 'No timestamp'}
-                  </span>
-                  {clickable && (
-                    <span className="text-sky-600 dark:text-cyan-400 group-hover:underline">Inspect →</span>
-                  )}
-                </div>
-              </div>
+              <p className="line-clamp-1 text-[11px] text-[var(--text-muted)]">
+                {card.description}
+              </p>
             </button>
           );
         })}

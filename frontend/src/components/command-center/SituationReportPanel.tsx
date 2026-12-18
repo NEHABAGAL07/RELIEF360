@@ -68,13 +68,13 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <FileText className="h-4 w-4 text-sky-600 dark:text-cyan-400" />
+          <FileText className="h-4 w-4 text-[var(--accent-text)]" />
           <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
             AI Situation Report
           </h2>
           {report && (
             <>
-              <span className="rounded border border-sky-300 dark:border-cyan-500/40 bg-sky-50 dark:bg-cyan-500/10 px-1.5 py-0.5 font-mono-data text-[10px] text-sky-800 dark:text-cyan-200">
+              <span className="r360-badge-info rounded px-1.5 py-0.5 font-mono-data text-[10px]">
                 {report.report_status}
               </span>
               {report.is_demo && <ProvenanceBadge isDemo />}
@@ -90,7 +90,7 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
             type="button"
             onClick={onGenerate}
             disabled={generating}
-            className="flex items-center gap-1 rounded border border-sky-400 dark:border-cyan-500/50 bg-sky-50 dark:bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-800 dark:text-cyan-200 hover:bg-sky-100 dark:hover:bg-cyan-500/25 disabled:opacity-50"
+            className="r360-badge-forest flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium hover:opacity-85 disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${generating ? 'animate-spin' : ''}`} />
             {generating ? 'Generating...' : 'Generate Verified SitRep'}
@@ -134,7 +134,7 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
 
         {!error && report && (
           <>
-            <div className="rounded border border-sky-300 dark:border-cyan-500/30 bg-[var(--bg-surface)] p-3 space-y-1.5">
+            <div className="rounded border border-[var(--accent-primary)]/40 bg-[var(--bg-surface)] p-3 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-semibold text-[var(--text-primary)]">{report.title}</div>
                 <span className="font-mono-data text-[10px] text-[var(--text-muted)]">
@@ -147,7 +147,7 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5">
               {/* Active Incidents */}
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-cyan-300">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
                   Active Incidents ({report.sections.active_incidents.length})
                 </div>
                 {report.sections.active_incidents.length === 0 ? (
@@ -169,7 +169,7 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
 
               {/* Highest-Risk Locations & Population */}
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--status-warning-text)]">
                   Highest-Risk &amp; Population
                 </div>
                 <div className="rounded bg-[var(--bg-surface)] px-2 py-1.5 text-[11px]">
@@ -188,7 +188,7 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
                   >
                     <span className="truncate text-[var(--text-secondary)]">{loc.title}</span>
                     {loc.risk_score !== null && loc.risk_score !== undefined && (
-                      <span className="font-mono-data text-amber-700 dark:text-amber-300">{loc.risk_score}</span>
+                      <span className="font-mono-data text-[var(--status-warning-text)]">{loc.risk_score}</span>
                     )}
                   </div>
                 ))}
@@ -196,20 +196,20 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
 
               {/* Critical Alerts & Rescue Ops */}
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--status-resolved-text)]">
                   Rescue Ops &amp; Critical Alerts
                 </div>
                 <div className="grid grid-cols-2 gap-1 text-[10px]">
-                  <div className="rounded bg-[var(--bg-surface)] px-2 py-1">
+                  <div className="rounded bg-[var(--bg-muted)] px-2 py-1">
                     <span className="text-[var(--text-muted)]">Teams Deployed: </span>
-                    <strong className="font-mono-data text-sky-700 dark:text-cyan-300">
+                    <strong className="font-mono-data text-[var(--accent-text)]">
                       {report.sections.rescue_operations.teams_deployed}/
                       {report.sections.rescue_operations.teams_total}
                     </strong>
                   </div>
-                  <div className="rounded bg-[var(--bg-surface)] px-2 py-1">
+                  <div className="rounded bg-[var(--bg-muted)] px-2 py-1">
                     <span className="text-[var(--text-muted)]">Pending Req: </span>
-                    <strong className="font-mono-data text-amber-700 dark:text-amber-300">
+                    <strong className="font-mono-data text-[var(--status-warning-text)]">
                       {report.sections.rescue_operations.missions_pending}
                     </strong>
                   </div>
@@ -230,7 +230,7 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
 
               {/* Resource Gaps & Recommended Priorities */}
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-300">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--status-critical-text)]">
                   Resource Gaps &amp; Priorities
                 </div>
                 <ul className="space-y-1 text-[11px] text-[var(--text-secondary)]">
@@ -243,7 +243,7 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
                 {report.sections.recommended_priorities.slice(0, 2).map((pri, idx) => (
                   <div key={idx} className="rounded bg-[var(--bg-surface)] px-2 py-1 space-y-0.5 text-[10px]">
                     <div className="flex items-center justify-between gap-1">
-                      <span className="truncate font-medium text-sky-800 dark:text-cyan-200">{pri.title}</span>
+                      <span className="truncate font-medium text-[var(--accent-text)]">{pri.title}</span>
                       <EpistemicBadge epistemicClass={pri.epistemic_class} />
                     </div>
                     <div className="text-[var(--text-secondary)]">{pri.suggested_action}</div>
@@ -254,8 +254,8 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
 
             {/* Limitations & Human Review Workflow */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-2 text-[11px]">
-              <div className="flex items-start gap-1.5 text-amber-900 dark:text-amber-200/90 max-w-3xl">
-                <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <div className="flex items-start gap-1.5 text-[var(--text-secondary)] max-w-3xl">
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[var(--status-warning-text)]" />
                 <span>{report.limitations.join(' ')}</span>
               </div>
 
@@ -266,12 +266,12 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
                     value={reviewerName}
                     onChange={(e) => setReviewerName(e.target.value)}
                     aria-label="Reviewer name"
-                    className="w-32 rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2 py-1 text-[11px] text-[var(--text-primary)]"
+                    className="r360-input w-32 rounded px-2 py-1 text-[11px]"
                   />
                   <button
                     type="button"
                     onClick={() => onMarkReviewed(report.id!, reviewerName)}
-                    className="flex items-center gap-1 rounded border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-500/25"
+                    className="r360-btn-primary flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Approve SitRep
@@ -280,7 +280,7 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
               )}
 
               {report.report_status === 'REVIEWED' && (
-                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-medium">
+                <span className="r360-badge-resolved flex items-center gap-1 rounded px-2 py-0.5 font-medium">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Reviewed by {report.reviewed_by || 'Officer'}
                 </span>

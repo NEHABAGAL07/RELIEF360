@@ -23,7 +23,7 @@ export const IncidentDetailDrawer: React.FC<IncidentDetailDrawerProps> = ({
     >
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2.5">
         <div className="flex items-center gap-1.5 min-w-0">
-          <MapPin className="h-4 w-4 shrink-0 text-sky-600 dark:text-cyan-400" />
+          <MapPin className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
           <span className="truncate font-semibold uppercase tracking-wide text-[11px] text-[var(--text-primary)]">
             Incident Detail
           </span>
@@ -57,7 +57,7 @@ export const IncidentDetailDrawer: React.FC<IncidentDetailDrawerProps> = ({
         <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-2.5 space-y-1.5">
           <div className="flex justify-between gap-2 border-b border-[var(--border-subtle)] pb-1">
             <span className="text-[var(--text-muted)]">Current Status</span>
-            <span className="font-mono-data uppercase text-sky-700 dark:text-cyan-300">{incident.status}</span>
+            <span className="font-mono-data uppercase text-[var(--accent-text)]">{incident.status}</span>
           </div>
           <div className="flex justify-between gap-2 border-b border-[var(--border-subtle)] pb-1">
             <span className="text-[var(--text-muted)]">Coordinates</span>
@@ -77,7 +77,7 @@ export const IncidentDetailDrawer: React.FC<IncidentDetailDrawerProps> = ({
           </div>
           <div className="flex justify-between gap-2 border-b border-[var(--border-subtle)] pb-1">
             <span className="text-[var(--text-muted)]">Mapped Flood Extent</span>
-            <span className="font-mono-data text-blue-700 dark:text-blue-300">
+            <span className="font-mono-data text-[var(--status-info-text)]">
               {incident.flood_area_km2 !== null && incident.flood_area_km2 !== undefined
                 ? `${incident.flood_area_km2} km²`
                 : 'Not analyzed'}
@@ -95,7 +95,7 @@ export const IncidentDetailDrawer: React.FC<IncidentDetailDrawerProps> = ({
 
         <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1">
           <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            <Database className="h-3 w-3 text-sky-600 dark:text-cyan-400" />
+            <Database className="h-3 w-3 text-[var(--accent-text)]" />
             Source &amp; Verification
           </div>
           <div className="text-[var(--text-secondary)]">{incident.source_data}</div>
@@ -107,10 +107,10 @@ export const IncidentDetailDrawer: React.FC<IncidentDetailDrawerProps> = ({
         <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-2">
           <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             <span className="flex items-center gap-1.5">
-              <Shield className="h-3 w-3 text-sky-600 dark:text-cyan-400" />
+              <Shield className="h-3 w-3 text-[var(--accent-text)]" />
               Related Response Operations
             </span>
-            <span className="font-mono-data text-sky-700 dark:text-cyan-300">
+            <span className="font-mono-data text-[var(--status-info-text)]">
               {incident.active_missions_count} missions · {incident.rescue_teams_count} teams
             </span>
           </div>
@@ -123,7 +123,7 @@ export const IncidentDetailDrawer: React.FC<IncidentDetailDrawerProps> = ({
                   className="flex items-center justify-between rounded bg-[var(--bg-muted)] px-2 py-1 text-[11px]"
                 >
                   <span className="truncate text-[var(--text-secondary)]">{m.title}</span>
-                  <span className="ml-2 shrink-0 font-mono-data text-[10px] uppercase text-sky-700 dark:text-cyan-300">
+                  <span className="ml-2 shrink-0 font-mono-data text-[10px] uppercase text-[var(--accent-text)]">
                     {m.status}
                   </span>
                 </div>
@@ -139,7 +139,7 @@ export const IncidentDetailDrawer: React.FC<IncidentDetailDrawerProps> = ({
             <button
               type="button"
               onClick={() => navigate('/rescue')}
-              className="rounded border border-sky-300 dark:border-cyan-500/40 bg-sky-50 dark:bg-cyan-500/15 px-2 py-1 text-[11px] font-medium text-sky-800 dark:text-cyan-200 hover:bg-sky-100 dark:hover:bg-cyan-500/25"
+              className="r360-badge-forest rounded px-2 py-1 text-[11px] font-medium hover:opacity-85"
             >
               Rescue Ops
             </button>

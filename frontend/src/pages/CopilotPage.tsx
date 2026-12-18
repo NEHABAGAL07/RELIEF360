@@ -25,6 +25,7 @@ import {
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
 import { ProvenanceBadge } from '../components/StatusBadges';
+import { ConfirmDialog } from '../components/ui';
 import { CopilotAssistantPanel } from '../components/copilot/CopilotAssistantPanel';
 import { SidebarResizeHandle } from '../components/copilot/SidebarResizeHandle';
 import { getCopilotV2Status } from '../components/copilot/copilotApi';
@@ -122,6 +123,7 @@ export const CopilotPage: React.FC = () => {
   const [intakeReporter, setIntakeReporter] = useState('');
   const [intakeResult, setIntakeResult] = useState<FieldReportAnalyzeResponse | null>(null);
   const [intakeBusy, setIntakeBusy] = useState(false);
+  const [pendingDeleteConvId, setPendingDeleteConvId] = useState<string | null>(null);
 
   const loadKnowledge = useCallback(async (q?: string) => {
     setKbLoading(true);
@@ -332,11 +334,11 @@ export const CopilotPage: React.FC = () => {
       {!sarthiV2Available && (
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-2.5 text-xs">
         <div className="flex items-center gap-2">
-          <Bot className="h-4 w-4 text-[var(--accent-primary)]" />
+          <Bot className="h-4 w-4 text-[var(--accent-text)]" />
           <h1 className="text-sm font-semibold text-[var(--text-primary)]">
             RELIEF360 Operational Copilot
           </h1>
-          <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono-data text-[10px] text-[var(--accent-primary)]">
+          <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono-data text-[10px] text-[var(--accent-text)]">
             v{status?.version || '2.0'}
           </span>
           {activeIncident && (
@@ -373,7 +375,7 @@ export const CopilotPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setRightTab('actions')}
-              className="rounded-md border border-rose-400/50 bg-rose-500/15 px-2 py-1 font-semibold text-rose-600 dark:text-rose-300"
+              className="r360-badge-critical rounded-md px-2 py-1 font-semibold"
             >
               {pendingCount} Pending Approval
             </button>
@@ -397,7 +399,7 @@ export const CopilotPage: React.FC = () => {
             <button
               type="button"
               onClick={handleNewConversation}
-              className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--accent-primary)] hover:border-[var(--accent-primary)]"
+              className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--accent-text)] hover:border-[var(--accent-primary)]"
             >
               <MessageSquarePlus className="h-3.5 w-3.5" />
               New Session
@@ -431,8 +433,8 @@ export const CopilotPage: React.FC = () => {
                     <button
                       type="button"
                       title="Delete conversation"
-                      onClick={() => void handleDeleteConversation(c.id)}
-                      className="shrink-0 text-[var(--text-muted)] hover:text-rose-500"
+                      onClick={() => setPendingDeleteConvId(c.id)}
+                      className="shrink-0 text-[var(--text-muted)] hover:text-[var(--status-critical-text)]"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -445,7 +447,7 @@ export const CopilotPage: React.FC = () => {
           {/* Live Monitoring Feed */}
           <div className="border-t border-[var(--border-subtle)] pt-3 space-y-2">
             <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
-              <Radio className="h-3.5 w-3.5 text-amber-500" />
+              <Radio className="h-3.5 w-3.5 text-[#8F252D]" />
               <span>Monitoring Watch</span>
             </div>
             {!monitoring || monitoring.events.length === 0 ? (
@@ -460,7 +462,7 @@ export const CopilotPage: React.FC = () => {
                       <span className="font-semibold text-[var(--text-primary)] line-clamp-1">
                         {ev.what_changed}
                       </span>
-                      <span className="shrink-0 rounded bg-amber-500/15 px-1 text-[9px] uppercase text-amber-700 dark:text-amber-300">
+                      <span className="shrink-0 rounded r360-badge-warning border-transparent px-1 text-[9px] uppercase">
                         {ev.severity}
                       </span>
                     </div>
@@ -497,7 +499,7 @@ export const CopilotPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading || !question.trim()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="r360-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" />
                 {loading ? 'Analyzing...' : 'Ask Copilot'}
@@ -511,21 +513,21 @@ export const CopilotPage: React.FC = () => {
                   type="button"
                   disabled={loading}
                   onClick={() => void submitQuestion(q)}
-                  className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-text)] disabled:opacity-50"
                 >
-                  <Sparkles className="h-3 w-3 text-[var(--accent-primary)]" />
+                  <Sparkles className="h-3 w-3 text-[var(--accent-text)]" />
                   {q}
                 </button>
               ))}
             </div>
 
             {error && (
-              <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/40 dark:bg-red-950/30 dark:text-red-300">
+              <div className="r360-badge-critical rounded-lg px-3 py-2 text-xs">
                 {error}
               </div>
             )}
             {actionNotice && (
-              <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-950/30 dark:text-emerald-200">
+              <div className="r360-badge-resolved rounded-lg px-3 py-2 text-xs">
                 {actionNotice}
               </div>
             )}
@@ -541,7 +543,7 @@ export const CopilotPage: React.FC = () => {
 
             {entries.length === 0 && !loading ? (
               <div className="r360-panel rounded-lg p-5 text-center space-y-2">
-                <Bot className="mx-auto h-7 w-7 text-[var(--accent-primary)]" />
+                <Bot className="mx-auto h-7 w-7 text-[var(--accent-text)]" />
                 <div className="text-sm font-semibold text-[var(--text-primary)]">
                   Tool-Enabled Disaster Operations Intelligence
                 </div>
@@ -560,13 +562,13 @@ export const CopilotPage: React.FC = () => {
                     <span className="font-semibold text-[var(--text-primary)]">{item.question}</span>
                     <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                       {item.response.active_settlement && (
-                        <span className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-1.5 py-0.5 font-medium text-sky-700 dark:text-sky-300">
+                        <span className="r360-badge-forest inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium">
                           <MapPin className="h-3 w-3" />
                           {item.response.active_settlement.name}
                         </span>
                       )}
                       {item.response.is_demo && (
-                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-700 dark:text-amber-300">
+                        <span className="rounded r360-badge-warning border-transparent px-1.5 py-0.5">
                           DEMO DATA
                         </span>
                       )}
@@ -590,10 +592,10 @@ export const CopilotPage: React.FC = () => {
                         <span
                           key={tIdx}
                           title={`${tc.source}: ${tc.summary}`}
-                          className={`rounded border px-1.5 py-0.5 font-mono-data text-[10px] ${
+                          className={`rounded px-1.5 py-0.5 font-mono-data text-[10px] ${
                             tc.status === 'ok'
-                              ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                              : 'border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                              ? 'r360-badge-resolved'
+                              : 'r360-badge-warning'
                           }`}
                         >
                           {tc.tool_name}
@@ -615,7 +617,7 @@ export const CopilotPage: React.FC = () => {
                           key={aIdx}
                           type="button"
                           onClick={() => executeWorkspaceAction?.(act, (path) => navigate(path))}
-                          className="inline-flex items-center gap-1 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-2.5 py-1 text-[11px] font-medium text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)]/20"
+                          className="inline-flex items-center gap-1 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-2.5 py-1 text-[11px] font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-primary)]/20"
                         >
                           {act.action_type === 'open_report' ? (
                             <FileText className="h-3 w-3" />
@@ -634,13 +636,13 @@ export const CopilotPage: React.FC = () => {
                       {item.response.proposed_actions.map((prop) => (
                         <div
                           key={prop.id}
-                          className="rounded-md border border-rose-300 bg-rose-50/70 p-2.5 space-y-1.5 dark:border-rose-500/40 dark:bg-rose-950/25"
+                          className="r360-badge-critical rounded-md p-2.5 space-y-1.5"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-semibold text-rose-800 dark:text-rose-200">
+                            <span className="font-semibold text-[var(--text-primary)]">
                               Proposed Action: {prop.title}
                             </span>
-                            <span className="rounded bg-rose-600/15 px-1.5 py-0.5 font-mono-data text-[10px] uppercase text-rose-700 dark:text-rose-300">
+                            <span className="r360-badge-critical rounded px-1.5 py-0.5 font-mono-data text-[10px] uppercase">
                               {prop.status}
                             </span>
                           </div>
@@ -655,7 +657,7 @@ export const CopilotPage: React.FC = () => {
                               </div>
                             )}
                             {prop.warnings.map((w, wIdx) => (
-                              <div key={wIdx} className="text-amber-700 dark:text-amber-300">
+                              <div key={wIdx} className="text-[var(--status-warning-text)]">
                                 ⚠ {w}
                               </div>
                             ))}
@@ -666,7 +668,7 @@ export const CopilotPage: React.FC = () => {
                                 type="button"
                                 disabled={actionBusyId === prop.id}
                                 onClick={() => void handleActionDecision(prop.id, true)}
-                                className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                                className="r360-btn-primary inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
                               >
                                 <CheckCircle2 className="h-3 w-3" />
                                 Approve & Execute
@@ -675,7 +677,7 @@ export const CopilotPage: React.FC = () => {
                                 type="button"
                                 disabled={actionBusyId === prop.id}
                                 onClick={() => void handleActionDecision(prop.id, false)}
-                                className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-rose-600 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--status-critical-text)] disabled:opacity-50"
                               >
                                 <XCircle className="h-3 w-3" />
                                 Reject
@@ -689,11 +691,11 @@ export const CopilotPage: React.FC = () => {
 
                   {/* Grounded Epistemic Separation */}
                   {item.response.verified_facts.length > 0 && (
-                    <div className="rounded-md border border-emerald-300 bg-emerald-50/70 p-2.5 dark:border-emerald-500/35 dark:bg-emerald-950/20">
-                      <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                    <div className="r360-badge-resolved rounded-md p-2.5">
+                      <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider">
                         <CheckCircle2 className="h-3 w-3" /> Verified Facts
                       </div>
-                      <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-emerald-900 dark:text-emerald-200">
+                      <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-[var(--text-primary)]">
                         {item.response.verified_facts.map((f, idx) => (
                           <li key={idx}>{f}</li>
                         ))}
@@ -702,11 +704,11 @@ export const CopilotPage: React.FC = () => {
                   )}
 
                   {item.response.estimates.length > 0 && (
-                    <div className="rounded-md border border-sky-300 bg-sky-50/70 p-2.5 dark:border-sky-500/35 dark:bg-sky-950/20">
-                      <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                    <div className="r360-badge-info rounded-md p-2.5">
+                      <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider">
                         <Info className="h-3 w-3" /> Model / GIS Estimates
                       </div>
-                      <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-sky-900 dark:text-sky-200">
+                      <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-[var(--text-primary)]">
                         {item.response.estimates.map((e, idx) => (
                           <li key={idx}>{e}</li>
                         ))}
@@ -715,11 +717,11 @@ export const CopilotPage: React.FC = () => {
                   )}
 
                   {item.response.unavailable_information.length > 0 && (
-                    <div className="rounded-md border border-amber-300 bg-amber-50/70 p-2.5 dark:border-amber-500/35 dark:bg-amber-950/20">
-                      <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                    <div className="r360-badge-warning rounded-md p-2.5">
+                      <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider">
                         <ShieldAlert className="h-3 w-3" /> Unavailable / Not Analyzed
                       </div>
-                      <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-amber-900 dark:text-amber-200">
+                      <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-[var(--text-primary)]">
                         {item.response.unavailable_information.map((u, idx) => (
                           <li key={idx}>{u}</li>
                         ))}
@@ -760,7 +762,7 @@ export const CopilotPage: React.FC = () => {
               aria-label="Expand Sarthi sidebar"
               aria-expanded={false}
               title="Expand sidebar"
-              className="inline-flex items-center gap-1.5 rounded-md p-1.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--accent-primary)]"
+              className="inline-flex items-center gap-1.5 rounded-md p-1.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--accent-text)]"
             >
               <PanelRightOpen className="h-4 w-4 shrink-0" />
               <span className="text-[11px] font-medium lg:hidden">Expand Sidebar</span>
@@ -768,7 +770,7 @@ export const CopilotPage: React.FC = () => {
             {pendingCount > 0 && (
               <span
                 title={`${pendingCount} pending action(s)`}
-                className="rounded-full bg-rose-500/15 px-1.5 py-0.5 font-mono-data text-[10px] font-semibold text-rose-600 dark:text-rose-300"
+                className="r360-badge-critical rounded-full px-1.5 py-0.5 font-mono-data text-[10px] font-semibold"
               >
                 {pendingCount}
               </span>
@@ -808,7 +810,7 @@ export const CopilotPage: React.FC = () => {
                   onClick={() => setRightTab(tab.id as any)}
                   className={`border-b-2 px-1.5 py-2 text-center transition-colors ${
                     rightTab === tab.id
-                      ? 'border-[var(--accent-primary)] text-[var(--accent-primary)]'
+                      ? 'border-[var(--accent-primary)] text-[var(--accent-text)]'
                       : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -832,7 +834,7 @@ export const CopilotPage: React.FC = () => {
             {rightTab === 'knowledge' && (
               <>
                 <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
-                  <BookOpen className="h-4 w-4 text-[var(--accent-primary)]" />
+                  <BookOpen className="h-4 w-4 text-[var(--accent-text)]" />
                   <span>SOP & Guideline Knowledge</span>
                 </div>
 
@@ -897,7 +899,7 @@ export const CopilotPage: React.FC = () => {
             {rightTab === 'actions' && (
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
-                  <ShieldAlert className="h-4 w-4 text-rose-500" />
+                  <ShieldAlert className="h-4 w-4 text-[var(--accent-action)]" />
                   <span>Operator Action Queue</span>
                 </div>
                 {actionsQueue.length === 0 ? (
@@ -920,7 +922,7 @@ export const CopilotPage: React.FC = () => {
                             type="button"
                             disabled={actionBusyId === prop.id}
                             onClick={() => void handleActionDecision(prop.id, true)}
-                            className="rounded bg-emerald-600 px-2 py-1 text-[10px] font-medium text-white hover:bg-emerald-700"
+                            className="r360-btn-primary rounded px-2 py-1 text-[10px] font-medium"
                           >
                             Approve & Execute
                           </button>
@@ -943,7 +945,7 @@ export const CopilotPage: React.FC = () => {
             {rightTab === 'risk' && (
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
-                  <Activity className="h-4 w-4 text-sky-500" />
+                  <Activity className="h-4 w-4 text-[var(--accent-text)]" />
                   <span>Predictive Geospatial Risk</span>
                 </div>
                 {!riskData || riskData.settlement_risks.length === 0 ? (
@@ -958,7 +960,7 @@ export const CopilotPage: React.FC = () => {
                           <span className="font-semibold text-[var(--text-primary)]">
                             {sr.settlement_name}
                           </span>
-                          <span className="font-mono-data text-[10px] font-bold uppercase text-amber-600 dark:text-amber-300">
+                          <span className="font-mono-data text-[10px] font-bold uppercase text-[var(--status-warning-text)]">
                             {sr.risk_classification} ({sr.risk_score})
                           </span>
                         </div>
@@ -967,7 +969,7 @@ export const CopilotPage: React.FC = () => {
                         </div>
                       </div>
                     ))}
-                    <div className="rounded border border-amber-400/30 bg-amber-500/10 p-2 text-[10px] text-amber-800 dark:text-amber-200">
+                    <div className="r360-badge-warning rounded p-2 text-[10px]">
                       {riskData.limitations.join(' ')}
                     </div>
                   </div>
@@ -978,7 +980,7 @@ export const CopilotPage: React.FC = () => {
             {rightTab === 'intake' && (
               <div className="space-y-2.5">
                 <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
-                  <AlertTriangle className="h-4 w-4 text-amber-500" />
+                  <AlertTriangle className="h-4 w-4 text-[var(--accent-action)]" />
                   <span>Field Intelligence Intake</span>
                 </div>
                 <input
@@ -1008,7 +1010,7 @@ export const CopilotPage: React.FC = () => {
                     type="button"
                     disabled={intakeBusy || !activeIncident || intakeText.trim().length < 5}
                     onClick={() => void handleAnalyzeFieldReport(true)}
-                    className="flex-1 rounded-md bg-[var(--accent-primary)] px-2 py-1.5 text-[11px] font-medium text-white disabled:opacity-50"
+                    className="r360-btn-primary flex-1 rounded-md px-2 py-1.5 text-[11px] font-medium disabled:opacity-50"
                   >
                     Submit & Reroute
                   </button>
@@ -1023,22 +1025,22 @@ export const CopilotPage: React.FC = () => {
                       </span>
                     </div>
                     {intakeResult.missing_fields.length > 0 && (
-                      <div className="text-amber-700 dark:text-amber-300">
+                      <div className="text-[var(--status-warning-text)]">
                         Missing: {intakeResult.missing_fields.join(', ')}
                       </div>
                     )}
                     {intakeResult.potential_duplicates.length > 0 && (
-                      <div className="text-amber-700 dark:text-amber-300">
+                      <div className="text-[var(--status-warning-text)]">
                         Potential duplicate of: {intakeResult.potential_duplicates.join(', ')}
                       </div>
                     )}
                     {intakeResult.conflicts_detected.length > 0 && (
-                      <div className="text-rose-600 dark:text-rose-300">
+                      <div className="text-[var(--status-critical-text)]">
                         Conflicts: {intakeResult.conflicts_detected.join(' ')}
                       </div>
                     )}
                     {intakeResult.submitted && (
-                      <div className="font-semibold text-emerald-600 dark:text-emerald-300">
+                      <div className="font-semibold text-[var(--status-resolved-text)]">
                         Submitted to Field Operations (status: unverified until command verification).
                       </div>
                     )}
@@ -1051,6 +1053,21 @@ export const CopilotPage: React.FC = () => {
         </>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteConvId)}
+        title="Delete Conversation?"
+        description="This permanently removes the selected Copilot session history and tool trace."
+        confirmLabel="Delete Session"
+        onCancel={() => setPendingDeleteConvId(null)}
+        onConfirm={() => {
+          if (pendingDeleteConvId) {
+            const target = pendingDeleteConvId;
+            setPendingDeleteConvId(null);
+            void handleDeleteConversation(target);
+          }
+        }}
+      />
     </div>
   );
 };

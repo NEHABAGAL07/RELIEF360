@@ -34,7 +34,7 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
     >
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2">
         <div className="flex items-center gap-2">
-          <Shield className="h-4 w-4 text-sky-600 dark:text-cyan-400" />
+          <Shield className="h-4 w-4 text-[var(--accent-text)]" />
           <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
             Emergency Operations Status
           </h2>
@@ -69,7 +69,7 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {/* Rescue Teams */}
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-sky-700 dark:text-cyan-300">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--accent-text)]">
                   <span className="flex items-center gap-1.5">
                     <Shield className="h-3.5 w-3.5" /> RESCUE TEAMS
                   </span>
@@ -78,19 +78,19 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-1 text-center text-[10px]">
-                  <div className="rounded bg-[var(--bg-surface)] p-1">
+                  <div className="rounded bg-[var(--bg-muted)] p-1">
                     <div className="text-[var(--text-muted)]">Available</div>
-                    <div className="font-mono-data font-bold text-emerald-700 dark:text-emerald-300">
+                    <div className="font-mono-data font-bold text-[var(--status-resolved-text)]">
                       {operations.rescue_teams.available}
                     </div>
                   </div>
-                  <div className="rounded bg-[var(--bg-surface)] p-1">
+                  <div className="rounded bg-[var(--bg-muted)] p-1">
                     <div className="text-[var(--text-muted)]">Deployed</div>
-                    <div className="font-mono-data font-bold text-sky-700 dark:text-cyan-300">
+                    <div className="font-mono-data font-bold text-[var(--accent-text)]">
                       {operations.rescue_teams.deployed}
                     </div>
                   </div>
-                  <div className="rounded bg-[var(--bg-surface)] p-1">
+                  <div className="rounded bg-[var(--bg-muted)] p-1">
                     <div className="text-[var(--text-muted)]">Unavail.</div>
                     <div className="font-mono-data font-bold text-[var(--text-secondary)]">
                       {operations.rescue_teams.unavailable}
@@ -101,7 +101,7 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
 
               {/* Rescue Requests */}
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--status-warning-text)]">
                   <span className="flex items-center gap-1.5">
                     <ClipboardList className="h-3.5 w-3.5" /> RESCUE REQUESTS
                   </span>
@@ -110,27 +110,27 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-center text-[10px]">
-                  <div className="rounded bg-[var(--bg-surface)] p-1">
+                  <div className="rounded bg-[var(--bg-muted)] p-1">
                     <div className="text-[var(--text-muted)]">Pending</div>
-                    <div className="font-mono-data font-bold text-amber-700 dark:text-amber-300">
+                    <div className="font-mono-data font-bold text-[var(--status-warning-text)]">
                       {operations.rescue_requests.pending}
                     </div>
                   </div>
-                  <div className="rounded bg-[var(--bg-surface)] p-1">
+                  <div className="rounded bg-[var(--bg-muted)] p-1">
                     <div className="text-[var(--text-muted)]">High Pri</div>
-                    <div className="font-mono-data font-bold text-red-600 dark:text-red-400">
+                    <div className="font-mono-data font-bold text-[var(--status-critical-text)]">
                       {operations.rescue_requests.high_priority}
                     </div>
                   </div>
-                  <div className="rounded bg-[var(--bg-surface)] p-1">
+                  <div className="rounded bg-[var(--bg-muted)] p-1">
                     <div className="text-[var(--text-muted)]">Assigned</div>
-                    <div className="font-mono-data font-bold text-sky-700 dark:text-cyan-300">
+                    <div className="font-mono-data font-bold text-[var(--accent-text)]">
                       {operations.rescue_requests.assigned}
                     </div>
                   </div>
-                  <div className="rounded bg-[var(--bg-surface)] p-1">
+                  <div className="rounded bg-[var(--bg-muted)] p-1">
                     <div className="text-[var(--text-muted)]">Done</div>
-                    <div className="font-mono-data font-bold text-emerald-700 dark:text-emerald-300">
+                    <div className="font-mono-data font-bold text-[var(--status-resolved-text)]">
                       {operations.rescue_requests.completed}
                     </div>
                   </div>
@@ -139,26 +139,26 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
 
               {/* Hospitals */}
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--status-info-text)]">
                   <span className="flex items-center gap-1.5">
                     <Building2 className="h-3.5 w-3.5" /> HOSPITALS
                   </span>
                   <span className="font-mono-data text-[var(--text-primary)]">{operations.hospitals.total}</span>
                 </div>
                 <div className="grid grid-cols-3 gap-1 text-center text-[10px]">
-                  <div className="rounded bg-[var(--bg-surface)] p-1">
+                  <div className="rounded bg-[var(--bg-muted)] p-1">
                     <div className="text-[var(--text-muted)]">Operational</div>
-                    <div className="font-mono-data font-bold text-emerald-700 dark:text-emerald-300">
+                    <div className="font-mono-data font-bold text-[var(--status-resolved-text)]">
                       {operations.hospitals.operational}
                     </div>
                   </div>
-                  <div className="rounded bg-[var(--bg-surface)] p-1">
+                  <div className="rounded bg-[var(--bg-muted)] p-1">
                     <div className="text-[var(--text-muted)]">Unavail.</div>
-                    <div className="font-mono-data font-bold text-red-600 dark:text-red-400">
+                    <div className="font-mono-data font-bold text-[var(--status-critical-text)]">
                       {operations.hospitals.reported_unavailable}
                     </div>
                   </div>
-                  <div className="rounded bg-[var(--bg-surface)] p-1">
+                  <div className="rounded bg-[var(--bg-muted)] p-1">
                     <div className="text-[var(--text-muted)]">Capacity</div>
                     <div className="font-mono-data font-bold text-[var(--text-secondary)]">
                       {operations.hospitals.capacity_total ?? 'N/A'}
@@ -169,7 +169,7 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
 
               {/* Relief Shelters */}
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-teal-700 dark:text-teal-300">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--status-resolved-text)]">
                   <span className="flex items-center gap-1.5">
                     <Home className="h-3.5 w-3.5" /> RELIEF SHELTERS
                   </span>
@@ -178,21 +178,21 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-1 text-center text-[10px]">
-                  <div className="rounded bg-[var(--bg-surface)] p-1">
+                  <div className="rounded bg-[var(--bg-muted)] p-1">
                     <div className="text-[var(--text-muted)]">Capacity</div>
                     <div className="font-mono-data font-bold text-[var(--text-secondary)]">
                       {operations.relief_shelters.total_capacity ?? 'N/A'}
                     </div>
                   </div>
-                  <div className="rounded bg-[var(--bg-surface)] p-1">
+                  <div className="rounded bg-[var(--bg-muted)] p-1">
                     <div className="text-[var(--text-muted)]">Occupancy</div>
-                    <div className="font-mono-data font-bold text-amber-700 dark:text-amber-300">
+                    <div className="font-mono-data font-bold text-[var(--status-warning-text)]">
                       {operations.relief_shelters.occupancy ?? 'N/A'}
                     </div>
                   </div>
-                  <div className="rounded bg-[var(--bg-surface)] p-1">
+                  <div className="rounded bg-[var(--bg-muted)] p-1">
                     <div className="text-[var(--text-muted)]">Free Cap.</div>
-                    <div className="font-mono-data font-bold text-emerald-700 dark:text-emerald-300">
+                    <div className="font-mono-data font-bold text-[var(--status-resolved-text)]">
                       {operations.relief_shelters.available_capacity ?? 'N/A'}
                     </div>
                   </div>
@@ -204,10 +204,10 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
             <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-2">
               <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-secondary)]">
                 <span className="flex items-center gap-1.5">
-                  <Package className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
+                  <Package className="h-3.5 w-3.5 text-[var(--accent-text)]" />
                   RESOURCES INVENTORY
                 </span>
-                <span className="text-[10px] text-amber-700 dark:text-amber-300">Human review required</span>
+                <span className="text-[10px] text-[var(--status-warning-text)]">Human review required</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[10px]">
                 {[
@@ -241,7 +241,7 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
             <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
                 <span className="flex items-center gap-1 font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                  <Ambulance className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
+                  <Ambulance className="h-3.5 w-3.5 text-[var(--accent-text)]" />
                   Team Last Reported Locations
                 </span>
                 <span className="text-[var(--text-muted)]">{operations.rescue_teams.gps_notice}</span>
@@ -258,7 +258,7 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="truncate font-medium text-[var(--text-primary)]">{t.name}</span>
-                        <span className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono-data text-[9px] uppercase text-sky-700 dark:text-cyan-300">
+                        <span className="r360-badge-info rounded px-1.5 py-0.5 font-mono-data text-[9px] uppercase">
                           {t.status}
                         </span>
                       </div>
@@ -267,7 +267,7 @@ export const EmergencyOperationsPanel: React.FC<EmergencyOperationsPanelProps> =
                           <button
                             type="button"
                             onClick={() => onFocusCoords?.(t.last_reported_coords!)}
-                            className="flex items-center gap-1 text-sky-700 dark:text-cyan-300 hover:underline"
+                            className="flex items-center gap-1 text-[var(--accent-text)] hover:underline"
                           >
                             <MapPin className="h-3 w-3" />
                             {t.last_reported_coords[1].toFixed(3)}, {t.last_reported_coords[0].toFixed(3)}

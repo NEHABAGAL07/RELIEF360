@@ -3,6 +3,7 @@ import { MapPin, Search, X } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
 import { Relief360Map } from '../components/Relief360Map';
+import { CollapsibleSection } from '../components/ui';
 import type { Incident, PlaceSearchResult } from '../types/relief360';
 
 const field =
@@ -147,7 +148,12 @@ export function ExplorePage() {
   return (
     <div className="flex h-full flex-col md:flex-row overflow-hidden">
       <div className="w-full max-h-[50%] md:max-h-none md:w-80 lg:w-96 shrink-0 overflow-y-auto p-3 sm:p-4 space-y-3 text-xs border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-        <h1 className="text-xl font-semibold text-[var(--text-primary)]">Explore Disasters</h1>
+        <div>
+          <h1 className="text-base font-semibold text-[var(--text-primary)]">Explore Disasters</h1>
+          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            Search cities, districts, and rivers or browse archived incidents
+          </p>
+        </div>
 
         <form onSubmit={handleSubmit} className="flex gap-2">
           <div className="relative flex-1">
@@ -182,7 +188,7 @@ export function ExplorePage() {
           <button
             type="submit"
             disabled={placesLoading || q.trim().length < 2}
-            className="rounded-md bg-[var(--accent-primary)] px-3 font-medium text-white hover:opacity-90 disabled:opacity-50"
+            className="r360-btn-primary rounded-md px-3 font-medium disabled:opacity-50"
           >
             {placesLoading ? '...' : 'Search'}
           </button>
@@ -197,7 +203,7 @@ export function ExplorePage() {
         {placesError && !placesLoading && (
           <p
             role="status"
-            className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200"
+            className="r360-badge-warning rounded-md px-2.5 py-1.5 text-[11px]"
           >
             {placesError}
           </p>
@@ -236,12 +242,12 @@ export function ExplorePage() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" />
                       <span>{p.name}</span>
                     </span>
                     <div className="flex items-center gap-1 shrink-0">
                       {idx === 0 && places.length > 1 && (
-                        <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
+                        <span className="r360-badge-forest rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase">
                           Best Match
                         </span>
                       )}
@@ -263,7 +269,7 @@ export function ExplorePage() {
               <button
                 type="button"
                 onClick={() => setShowAllPlaces((v) => !v)}
-                className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1 text-[11px] font-medium text-[var(--accent-primary)] hover:border-[var(--accent-primary)]"
+                className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1 text-[11px] font-medium text-[var(--accent-text)] hover:border-[var(--accent-primary)]"
               >
                 {showAllPlaces
                   ? 'Show fewer results'
@@ -274,49 +280,57 @@ export function ExplorePage() {
         )}
 
         {note && (
-          <p role="status" className="text-amber-800 dark:text-amber-200">
+          <p role="status" className="text-[var(--status-warning-text)]">
             {note}
           </p>
         )}
 
-        <select
-          className={field}
-          value={hazard}
-          onChange={(e) => setHazard(e.target.value)}
-          aria-label="Hazard type"
+        <CollapsibleSection
+          title="Archive Filters &amp; Sync"
+          subtitle="Filter by hazard or import historical / USGS records"
+          defaultOpen={items.length === 0}
         >
-          <option value="">All hazards</option>
-          {['flood', 'cyclone', 'landslide', 'earthquake', 'wildfire'].map((h) => (
-            <option key={h}>{h}</option>
-          ))}
-        </select>
+          <div className="space-y-2">
+            <select
+              className={field}
+              value={hazard}
+              onChange={(e) => setHazard(e.target.value)}
+              aria-label="Hazard type"
+            >
+              <option value="">All hazards</option>
+              {['flood', 'cyclone', 'landslide', 'earthquake', 'wildfire'].map((h) => (
+                <option key={h}>{h}</option>
+              ))}
+            </select>
 
-        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
-          <button
-            type="button"
-            className={field}
-            onClick={() => run(apiClient.seedHistoricalArchive())}
-          >
-            Load historical records
-          </button>
-          <button
-            type="button"
-            className={field}
-            onClick={() =>
-              run(
-                apiClient.ingestUsgsArchive(4.5).then((res) => {
-                  setNote(
-                    res.status === 'ok'
-                      ? `USGS sync: ${res.ingested_count ?? 0} ingested.`
-                      : String(res.error || res.message || 'USGS feed unavailable.')
-                  );
-                })
-              )
-            }
-          >
-            Ingest Live USGS
-          </button>
-        </div>
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
+              <button
+                type="button"
+                className={field}
+                onClick={() => run(apiClient.seedHistoricalArchive())}
+              >
+                Load historical records
+              </button>
+              <button
+                type="button"
+                className={field}
+                onClick={() =>
+                  run(
+                    apiClient.ingestUsgsArchive(4.5).then((res) => {
+                      setNote(
+                        res.status === 'ok'
+                          ? `USGS sync: ${res.ingested_count ?? 0} ingested.`
+                          : String(res.error || res.message || 'USGS feed unavailable.')
+                      );
+                    })
+                  )
+                }
+              >
+                Ingest Live USGS
+              </button>
+            </div>
+          </div>
+        </CollapsibleSection>
 
         {items.map((i) => (
           <div key={i.id} className="r360-panel rounded-md p-3">
@@ -343,7 +357,7 @@ export function ExplorePage() {
               </span>
               <button
                 type="button"
-                className="text-[var(--accent-primary)] hover:underline"
+                className="text-[var(--accent-text)] hover:underline"
                 aria-pressed={saved.includes(i.id)}
                 onClick={() => run(apiClient.toggleSavedIncident(i.id))}
               >

@@ -24,7 +24,7 @@ export const AreaStatusPage: React.FC<AreaStatusPageProps> = ({
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-2.5 text-xs">
         <div className="flex items-center gap-2.5">
           <h1 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h1>
-          <span className="rounded border border-sky-300 bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] text-sky-700 dark:border-cyan-500/40 dark:bg-cyan-500/10 dark:text-cyan-300">
+          <span className="r360-badge-forest rounded px-1.5 py-0.5 font-mono text-[10px]">
             {phaseLabel}
           </span>
           {activeIncident && (

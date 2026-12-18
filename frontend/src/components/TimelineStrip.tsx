@@ -39,15 +39,15 @@ export const TimelineStrip: React.FC<TimelineStripProps> = ({ incidentId }) => {
   const iconFor = (kind: TimelineEvent['kind']) => {
     switch (kind) {
       case 'scene':
-        return <Satellite className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />;
+        return <Satellite className="h-3.5 w-3.5 text-[var(--accent-text)]" />;
       case 'job':
-        return <Cpu className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />;
+        return <Cpu className="h-3.5 w-3.5 text-[var(--status-info-text)]" />;
       case 'field_report':
-        return <Radio className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />;
+        return <Radio className="h-3.5 w-3.5 text-[var(--status-warning-text)]" />;
       case 'alert':
-        return <Bell className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />;
+        return <Bell className="h-3.5 w-3.5 text-[var(--status-critical-text)]" />;
       case 'audit':
-        return <Flag className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />;
+        return <Flag className="h-3.5 w-3.5 text-[var(--status-resolved-text)]" />;
       default:
         return <Clock className="h-3.5 w-3.5 text-[var(--text-muted)]" />;
     }
@@ -60,7 +60,7 @@ export const TimelineStrip: React.FC<TimelineStripProps> = ({ incidentId }) => {
           onClick={() => setExpanded((v) => !v)}
           className="flex items-center gap-2 text-left text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
         >
-          <Clock className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+          <Clock className="h-3.5 w-3.5 text-[var(--accent-text)]" />
           <span className="font-semibold uppercase tracking-wider text-[11px]">
             Incident Timeline &amp; Satellite Passes
           </span>

@@ -56,7 +56,7 @@ export const SidebarResizeHandle: React.FC<SidebarResizeHandleProps> = ({
         aria-hidden="true"
         className={`h-3.5 w-3.5 transition-opacity ${
           isDragging
-            ? 'text-[var(--accent-primary)] opacity-100'
+            ? 'text-[var(--accent-text)] opacity-100'
             : 'text-[var(--text-muted)] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
         }`}
       />

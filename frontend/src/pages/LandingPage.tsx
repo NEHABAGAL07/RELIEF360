@@ -13,11 +13,11 @@ p+=q*.03*sin(d*40.-t*4.)*exp(-d*7.);
 float z=fb(p*1.8+fb(p*1.3+t*.02))*.75+abs(p.y+.05-.22*sin(p.x*2.2))*.55;
 float lv=.36+l*.42,w=smoothstep(.012,-.012,z-lv);
 float c=z*24.,line=1.-smoothstep(0.,1.5,abs(fract(c-.5)-.5)/fwidth(c));
-vec3 land=vec3(.008,.024,.06)+line*vec3(.08,.2,.36)*(1.2-z*.6);
+vec3 land=vec3(.031,.035,.035)+line*vec3(.094,.239,.169)*(1.3-z*.5);
 float f=fb(p*4.+vec2(t*.15,-t*.1)+fb(p*6.-t*.2));
-vec3 sea=mix(vec3(.01,.08,.3),vec3(.08,.38,1.),smoothstep(.3,.75,f));
-sea+=vec3(.3,.95,.85)*pow(max(0.,1.-abs(f-.5)*9.),3.)*.35;
-vec3 col=mix(land,sea,w)+vec3(.24,.94,.82)*exp(-abs(z-lv)*70.)*.8+vec3(.1,.2,.5)*exp(-d*4.)*.5;
+vec3 sea=mix(vec3(.094,.239,.169),vec3(.141,.337,.231),smoothstep(.25,.75,f));
+sea+=vec3(.96,.96,.95)*pow(max(0.,1.-abs(f-.5)*9.),3.)*.22;
+vec3 col=mix(land,sea,w)+vec3(.561,.145,.176)*exp(-abs(z-lv)*75.)*.75+vec3(.141,.337,.231)*exp(-d*4.)*.35;
 o=vec4(col*(1.-.35*dot(p,p)*.6),1.);}`;
 
 const PANELS = [
@@ -131,7 +131,6 @@ export function LandingPage() {
 
   return (
     <div className="land" ref={root}>
-      <div className="loader" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} style={{ animationDelay: `${1.3 + i * 0.07}s` }} />)}<em /></div>
       <header className="hero"><div className="pin">
         <canvas aria-hidden="true" />
         <h1 aria-label="Before the water rises"><span aria-hidden="true">{split('Before the', 1.6)}</span><span aria-hidden="true">{split('water rises', 1.85)}</span></h1>

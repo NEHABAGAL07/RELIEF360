@@ -1,6 +1,7 @@
 import React from 'react';
 import { Info, ShieldAlert, X } from 'lucide-react';
 import type { FeatureDetail } from '../types/relief360';
+import { BrandLoadingScreen } from './brand';
 import { ProvenanceBadge } from './StatusBadges';
 
 interface FeatureDetailPanelProps {
@@ -23,7 +24,7 @@ export const FeatureDetailPanel: React.FC<FeatureDetailPanelProps> = ({
     >
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <Info className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+          <Info className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
           <span className="truncate text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)]">
             {loading ? 'Loading feature...' : feature?.name || 'Feature Detail'}
           </span>
@@ -38,10 +39,12 @@ export const FeatureDetailPanel: React.FC<FeatureDetailPanelProps> = ({
       </div>
 
       {loading ? (
-        <div className="space-y-2.5 p-3.5">
-          <div className="r360-skeleton h-5 w-2/3 rounded" />
-          <div className="r360-skeleton h-20 rounded" />
-          <div className="r360-skeleton h-24 rounded" />
+        <div className="p-3.5">
+          <BrandLoadingScreen
+            variant="panel"
+            label="Inspecting feature geometry"
+            sublabel="Fetching PostGIS & provenance record"
+          />
         </div>
       ) : feature ? (
         <div className="flex-1 space-y-3.5 overflow-y-auto p-3.5">
@@ -106,11 +109,11 @@ export const FeatureDetailPanel: React.FC<FeatureDetailPanelProps> = ({
           </section>
 
           {feature.limitations && (
-            <section className="rounded-lg border border-amber-300 bg-amber-50/80 p-3 dark:border-amber-500/35 dark:bg-amber-950/25">
-              <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+            <section className="r360-badge-warning rounded-lg p-3">
+              <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider">
                 <ShieldAlert className="h-3.5 w-3.5" /> Limitations &amp; Caveats
               </div>
-              <p className="text-[11px] leading-relaxed text-amber-900 dark:text-amber-200/90">
+              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
                 {feature.limitations}
               </p>
             </section>

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { IncidentProvider } from './context/IncidentContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AppShell } from './components/AppShell';
+import { BrandLoadingScreen } from './components/brand';
 import { CommandCenterPage } from './pages/CommandCenterPage';
 import { Curtain } from './motion/Curtain';
 
@@ -17,6 +18,9 @@ const ImpactAssessmentPage = lazy(() =>
 );
 const RescueOperationsPage = lazy(() =>
   import('./pages/RescueOperationsPage').then((m) => ({ default: m.RescueOperationsPage }))
+);
+const ResourceManagementPage = lazy(() =>
+  import('./pages/ResourceManagementPage').then((m) => ({ default: m.ResourceManagementPage }))
 );
 const CopilotPage = lazy(() =>
   import('./pages/CopilotPage').then((m) => ({ default: m.CopilotPage }))
@@ -36,9 +40,11 @@ const ExplorePage = lazy(() =>
 
 function RouteLoadingFallback() {
   return (
-    <div className="flex h-full w-full items-center justify-center bg-[var(--bg-canvas)] p-6">
-      <div className="r360-skeleton h-8 w-48 rounded-md" />
-    </div>
+    <BrandLoadingScreen
+      variant="fullscreen"
+      label="Loading workspace"
+      sublabel="Preparing geospatial layers & operational context"
+    />
   );
 }
 
@@ -62,6 +68,7 @@ export function App() {
               <Route path="/mapping" element={<DisasterMappingPage />} />
               <Route path="/impact" element={<ImpactAssessmentPage />} />
               <Route path="/rescue" element={<RescueOperationsPage />} />
+              <Route path="/resources" element={<ResourceManagementPage />} />
               <Route path="/copilot" element={<CopilotPage />} />
               <Route path="/watch" element={<WatchPage />} />
               <Route path="/reports" element={<ReportsPage />} />

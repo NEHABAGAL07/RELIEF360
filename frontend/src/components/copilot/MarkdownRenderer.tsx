@@ -25,7 +25,7 @@ function renderInline(text: string): React.ReactNode[] {
       parts.push(
         <code
           key={match.index}
-          className="rounded bg-[var(--bg-muted)] px-1 py-0.5 font-mono-data text-[11px] text-[var(--accent-primary)]"
+          className="rounded bg-[var(--bg-muted)] px-1 py-0.5 font-mono-data text-[11px] text-[var(--accent-text)]"
         >
           {token.slice(1, -1)}
         </code>

@@ -1,10 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Brain, Crosshair, RefreshCw } from 'lucide-react';
+import { Bell, Crosshair, RefreshCw } from 'lucide-react';
 import type { CriticalIntelligenceResponse, IntelligenceItem } from '../../types/relief360';
 import {
   EmptyOrUnavailableState,
   EpistemicBadge,
-  HazardBadge,
   ProvenanceBadge,
   SeverityBadge,
 } from '../StatusBadges';
@@ -17,13 +16,13 @@ interface CriticalIntelligencePanelProps {
   onRefresh: () => void;
 }
 
-const CATEGORY_TABS = [
-  { id: 'all', label: 'All' },
-  { id: 'highest_priority', label: 'Priority' },
-  { id: 'critical_district', label: 'Districts' },
-  { id: 'high_risk_area', label: 'High Risk' },
-  { id: 'escalating_severity', label: 'Escalating' },
-  { id: 'attention_required', label: 'Alerts/Reports' },
+const CATEGORY_OPTIONS = [
+  { id: 'all', label: 'All Signals' },
+  { id: 'highest_priority', label: 'Settlement Priorities' },
+  { id: 'critical_district', label: 'Critical Districts' },
+  { id: 'high_risk_area', label: 'High Risk Areas' },
+  { id: 'escalating_severity', label: 'Escalating Severity' },
+  { id: 'attention_required', label: 'Alerts & Reports' },
 ];
 
 export const CriticalIntelligencePanel: React.FC<CriticalIntelligencePanelProps> = ({
@@ -44,88 +43,71 @@ export const CriticalIntelligencePanel: React.FC<CriticalIntelligencePanelProps>
   return (
     <section
       aria-label="Critical Intelligence Panel"
-      className="flex h-full flex-col rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] backdrop-blur-sm overflow-hidden"
+      className="r360-panel flex h-full flex-col overflow-hidden rounded-xl"
     >
-      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
         <div className="flex items-center gap-2 min-w-0">
-          <Brain className="h-4 w-4 shrink-0 text-sky-600 dark:text-cyan-400" />
+          <Bell className="h-4 w-4 shrink-0 text-[var(--accent-action)]" />
           <div className="min-w-0">
-            <h2 className="truncate text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
-              Critical Intelligence
+            <h2 className="truncate text-sm font-semibold text-[var(--text-primary)]">
+              Immediate Attention
             </h2>
-            <p className="truncate text-[10px] text-[var(--text-muted)]">
-              Deterministic risk scoring · click item to focus map
+            <p className="truncate text-[11px] text-[var(--text-muted)]">
+              Critical alerts &amp; priority locations · click to focus
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onRefresh}
-          title="Refresh intelligence panel"
-          aria-label="Refresh critical intelligence"
-          className="rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-        </button>
-      </div>
-
-      {/* Epistemic Differentiation Summary Bar */}
-      {intelligence && (
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-[10px] text-[var(--text-secondary)]">
-          <span className="text-emerald-700 dark:text-emerald-300">
-            Verified: {intelligence.epistemic_counts.verified_observation ?? 0}
-          </span>
-          <span className="text-[var(--text-muted)]">·</span>
-          <span className="text-blue-700 dark:text-blue-300">
-            Model Est: {intelligence.epistemic_counts.model_prediction ?? 0}
-          </span>
-          <span className="text-[var(--text-muted)]">·</span>
-          <span className="text-sky-700 dark:text-cyan-300">
-            Rule Priority: {intelligence.epistemic_counts.rule_based_recommendation ?? 0}
-          </span>
-          <span className="text-[var(--text-muted)]">·</span>
-          <span className="text-amber-700 dark:text-amber-300">
-            Unverified: {intelligence.epistemic_counts.unverified_report ?? 0}
-          </span>
-        </div>
-      )}
-
-      {/* Category Filter Pills */}
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-[var(--border-subtle)] px-2.5 py-1.5">
-        {CATEGORY_TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setCategoryFilter(tab.id)}
-            className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-medium transition-colors ${
-              categoryFilter === tab.id
-                ? 'bg-sky-100 dark:bg-cyan-500/20 text-sky-800 dark:text-cyan-200 border border-sky-300 dark:border-cyan-500/40'
-                : 'text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'
-            }`}
+        <div className="flex items-center gap-1.5">
+          <select
+            aria-label="Filter signals by type"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="r360-input rounded-md px-2 py-1 text-[11px]"
           >
-            {tab.label}
+            {CATEGORY_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={onRefresh}
+            title="Refresh intelligence panel"
+            aria-label="Refresh critical intelligence"
+            className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
-        ))}
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-2.5 space-y-2 text-xs">
+      <div className="flex-1 divide-y divide-[var(--border-subtle)] overflow-y-auto text-xs">
         {error && (
-          <EmptyOrUnavailableState
-            title="Intelligence Feed Error"
-            description={error}
-            tone="error"
-          />
+          <div className="p-4">
+            <EmptyOrUnavailableState
+              title="Intelligence Feed Error"
+              description={error}
+              tone="error"
+            />
+          </div>
         )}
 
         {!error && loading && !intelligence && (
-          <div className="text-[var(--text-muted)] p-2">Computing deterministic risk priorities...</div>
+          <div className="space-y-3 p-4">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div key={idx} className="r360-skeleton h-16 rounded-lg" />
+            ))}
+          </div>
         )}
 
         {!error && !loading && items.length === 0 && (
-          <EmptyOrUnavailableState
-            title="No Intelligence Signals"
-            description="No active priority alerts or risk items match the selected category."
-          />
+          <div className="p-4">
+            <EmptyOrUnavailableState
+              title="No Critical Signals"
+              description="No active priority alerts or risk items match the current filter."
+            />
+          </div>
         )}
 
         {items.map((item) => (
@@ -133,38 +115,35 @@ export const CriticalIntelligencePanel: React.FC<CriticalIntelligencePanelProps>
             key={item.id}
             type="button"
             onClick={() => onFocusItem(item)}
-            className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-left transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--bg-hover)] space-y-1.5"
+            className="group flex w-full flex-col gap-1.5 px-4 py-3 text-left transition-colors hover:bg-[var(--bg-hover)]"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <SeverityBadge severity={item.severity} />
-                <HazardBadge hazard={item.disaster_type} />
                 <EpistemicBadge epistemicClass={item.epistemic_class} />
                 {item.is_demo && <ProvenanceBadge isDemo />}
               </div>
               {item.risk_score !== null && item.risk_score !== undefined && (
-                <span className="shrink-0 rounded bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono-data text-[11px] font-bold text-amber-700 dark:text-amber-300">
-                  {item.risk_score}
+                <span className="font-mono-data text-[11px] font-semibold text-[var(--accent-action)]">
+                  Score {item.risk_score}
                 </span>
               )}
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <div className="font-semibold text-[var(--text-primary)] leading-snug">{item.title}</div>
-              <Crosshair className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-cyan-400" />
-            </div>
-
-            <div className="text-[11px] text-[var(--text-secondary)]">{item.reason}</div>
-
-            <div className="rounded bg-[var(--bg-surface)] px-2 py-1 text-[10px] text-sky-800 dark:text-cyan-200">
-              <strong className="text-sky-600 dark:text-cyan-400">Action:</strong> {item.suggested_action}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-[var(--text-muted)]">
-              <span className="truncate">{item.location} · {item.data_source}</span>
-              <span className="font-mono-data">
-                {item.last_updated ? new Date(item.last_updated).toLocaleTimeString() : 'N/A'}
+              <span className="font-semibold text-[var(--text-primary)] leading-snug">
+                {item.title}
               </span>
+              <Crosshair className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)] group-hover:text-[var(--accent-text)]" />
+            </div>
+
+            <p className="line-clamp-2 text-[11px] text-[var(--text-secondary)]">{item.reason}</p>
+
+            <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--text-muted)]">
+              <span className="truncate">
+                Next: <strong className="font-medium text-[var(--text-secondary)]">{item.suggested_action}</strong>
+              </span>
+              <span className="shrink-0 truncate">{item.location}</span>
             </div>
           </button>
         ))}

@@ -1,11 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Download, RefreshCw, Server } from 'lucide-react';
+import {
+  AlertTriangle,
+  Download,
+  Map as MapIcon,
+  RefreshCw,
+  Server,
+  X,
+} from 'lucide-react';
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
 import { DataTable, type ColumnDef } from '../components/DataTable';
 import { FeatureDetailPanel } from '../components/FeatureDetailPanel';
 import { Relief360Map } from '../components/Relief360Map';
 import { EmptyOrUnavailableState, ProvenanceBadge } from '../components/StatusBadges';
+import { BrandLoadingScreen } from '../components/brand';
+import { CollapsibleSection, ModuleHeader } from '../components/ui';
 
 interface ImpactAssetRow {
   id: string;
@@ -29,6 +38,7 @@ export const ImpactAssessmentPage: React.FC = () => {
   const [exposureFilter, setExposureFilter] = useState('');
   const [loading, setLoading] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [mapDrawerOpen, setMapDrawerOpen] = useState(false);
 
   const loadImpact = useCallback(async () => {
     if (!activeIncident) return;
@@ -93,25 +103,23 @@ export const ImpactAssessmentPage: React.FC = () => {
   const columns: ColumnDef<ImpactAssetRow>[] = [
     {
       key: 'name',
-      header: 'Asset',
+      header: 'Asset & Classification',
       render: (r) => (
         <div>
           <div className="font-medium text-[var(--text-primary)]">{r.name}</div>
-          <div className="text-[10px] text-[var(--text-muted)] uppercase">{r.asset_type}</div>
+          <div className="text-[10px] uppercase text-[var(--text-muted)]">{r.asset_type}</div>
         </div>
       ),
     },
     {
       key: 'exposure',
-      header: 'Satellite Exposure',
+      header: 'Satellite Intersection',
       render: (r) => (
         <span
-          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+          className={`rounded px-2 py-0.5 text-[10px] font-medium ${
             r.exposure_status === 'potentially_exposed'
-              ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
-              : r.exposure_status === 'unexposed'
-              ? 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'
-              : 'bg-[var(--bg-muted)] text-[var(--text-muted)]'
+              ? 'r360-badge-warning'
+              : 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'
           }`}
         >
           {r.exposure_status.replace(/_/g, ' ')}
@@ -123,15 +131,24 @@ export const ImpactAssessmentPage: React.FC = () => {
       header: 'Field Confirmation',
       render: (r) => (
         <span
-          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+          className={`rounded px-2 py-0.5 text-[10px] font-medium ${
             r.field_damage_status === 'damaged' || r.field_damage_status === 'destroyed'
-              ? 'bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-300'
+              ? 'r360-badge-critical'
               : r.field_damage_status === 'intact'
-              ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+              ? 'r360-badge-resolved'
               : 'bg-[var(--bg-muted)] text-[var(--text-muted)]'
           }`}
         >
           {r.field_damage_status}
+        </span>
+      ),
+    },
+    {
+      key: 'operational',
+      header: 'Operational Status',
+      render: (r) => (
+        <span className="font-mono-data text-[11px] text-[var(--text-secondary)]">
+          {r.operational_status.replace(/_/g, ' ')}
         </span>
       ),
     },
@@ -141,57 +158,79 @@ export const ImpactAssessmentPage: React.FC = () => {
   const infra = impactSummary?.infrastructure;
   const roads = impactSummary?.roads;
 
+  const buildingExposed = Number(infra?.buildings?.potentially_exposed || 0);
+  const buildingTotal = Number(infra?.buildings?.total || 0);
+  const buildingPct = buildingTotal > 0 ? Math.min(100, Math.round((buildingExposed / buildingTotal) * 100)) : 0;
+
+  const bridgeExposed = Number(infra?.bridges?.potentially_exposed || 0);
+  const bridgeDamaged = Number(infra?.bridges?.field_damaged_or_destroyed || 0);
+  const bridgeTotal = Number(infra?.bridges?.total || 0);
+
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-2 text-xs">
-        <div className="flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-          <h1 className="text-sm font-semibold text-[var(--text-primary)]">Impact Assessment</h1>
-          {activeIncident && (
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)]">
+      <ModuleHeader
+        title="Impact Assessment"
+        description="Structured exposure totals, asset vulnerability breakdown, and spatial verification"
+        icon={<AlertTriangle className="h-4 w-4" />}
+        badge={
+          activeIncident ? (
             <ProvenanceBadge
               isDemo={activeIncident.is_demo}
               mode={activeIncident.mode}
               dataRole={activeIncident.data_role}
             />
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleIngestOsm}
-            disabled={!activeIncident}
-            className="flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] disabled:opacity-50"
-          >
-            <Server className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
-            Fetch OSM Infrastructure
-          </button>
-          <button
-            type="button"
-            onClick={handleRecompute}
-            disabled={!activeIncident}
-            className="flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] disabled:opacity-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
-            Recompute Exposure
-          </button>
-          {activeIncident && (
-            <a
-              href={apiClient.getImpactExportUrl(activeIncident.id)}
-              className="flex items-center gap-1 rounded border border-sky-300 dark:border-cyan-500/40 bg-sky-50 dark:bg-cyan-500/15 px-2.5 py-1 text-[11px] text-sky-800 dark:text-cyan-200 hover:bg-sky-100 dark:hover:bg-cyan-500/25"
+          ) : undefined
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => setMapDrawerOpen((v) => !v)}
+              className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+                mapDrawerOpen
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-surface)] text-[var(--accent-text)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]'
+              }`}
             >
-              <Download className="h-3.5 w-3.5" />
-              Export CSV
-            </a>
-          )}
-        </div>
-      </div>
+              <MapIcon className="h-3.5 w-3.5" />
+              {mapDrawerOpen ? 'Hide Map Drawer' : 'Inspect on Map'}
+            </button>
+            <button
+              type="button"
+              onClick={handleIngestOsm}
+              disabled={!activeIncident}
+              className="flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] disabled:opacity-50"
+            >
+              <Server className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+              Fetch OSM
+            </button>
+            {activeIncident && (
+              <a
+                href={apiClient.getImpactExportUrl(activeIncident.id)}
+                className="flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)]"
+              >
+                <Download className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+                Export CSV
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={handleRecompute}
+              disabled={!activeIncident}
+              className="r360-btn-primary flex items-center gap-1 rounded-md px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Recompute Exposure
+            </button>
+          </>
+        }
+      />
 
-      <div className="relative flex flex-1 flex-col md:flex-row overflow-hidden">
-        {/* Left Analytical Panel */}
-        <div className="w-full md:w-[360px] lg:w-[440px] xl:w-[480px] max-h-[48%] md:max-h-none shrink-0 overflow-y-auto border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs space-y-3">
+      {/* Spacious Document-First Assessment Workspace */}
+      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-6xl space-y-6 text-xs">
           {actionNotice && (
-            <div className="rounded border border-sky-300 dark:border-cyan-500/40 bg-sky-50 dark:bg-cyan-950/30 p-2 text-[11px] text-sky-900 dark:text-cyan-100">
+            <div className="r360-badge-info rounded-lg px-3.5 py-2.5 text-[11px]">
               {actionNotice}
             </div>
           )}
@@ -199,109 +238,224 @@ export const ImpactAssessmentPage: React.FC = () => {
           {!activeIncident ? (
             <EmptyOrUnavailableState
               title="No Incident Selected"
-              description="Select or create an incident to inspect infrastructure exposure."
+              description="Select or create an incident from the top bar to evaluate infrastructure exposure."
             />
           ) : (
             <>
-              <div className="rounded border border-amber-300 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/20 p-2 text-[11px] text-amber-800 dark:text-amber-200">
-                <strong>Exposure vs. Confirmed Damage:</strong> Satellite intersection identifies{' '}
-                <em>potentially exposed</em> assets only. Structural damage requires field confirmation.
-              </div>
+              {/* Top Visual Exposure Summary (Proportional Bars + Honest Population Readout) */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                <div className="r360-panel rounded-xl p-5 space-y-4 lg:col-span-2">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                      Infrastructure Exposure Summary
+                    </h2>
+                    <span className="font-mono-data text-[11px] text-[var(--text-muted)]">
+                      Satellite intersection vs. baseline inventory
+                    </span>
+                  </div>
 
-              {/* Compact Metrics */}
-              <div className="grid grid-cols-2 gap-2">
-                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
-                  <div className="text-[10px] uppercase text-[var(--text-muted)]">Buildings Exposed</div>
-                  <div className="mt-0.5 font-mono-data text-sm font-semibold text-amber-700 dark:text-amber-300">
-                    {infra?.buildings?.potentially_exposed ?? 'Not analyzed'} /{' '}
-                    {infra?.buildings?.total ?? 0}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-[11px] text-[var(--text-muted)]">Buildings Exposed</span>
+                        <span className="font-mono-data font-semibold text-[var(--status-warning-text)]">
+                          {infra?.buildings?.potentially_exposed ?? 'N/A'} / {buildingTotal}
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                        <div
+                          className="h-full rounded-full bg-[var(--accent-action)] transition-all duration-300"
+                          style={{ width: `${buildingPct}%` }}
+                        />
+                      </div>
+                      <div className="text-[10px] text-[var(--text-muted)]">
+                        {buildingTotal > 0 ? `${buildingPct}% in flood extent` : 'Awaiting asset inventory'}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-[11px] text-[var(--text-muted)]">Exposed Roads</span>
+                        <span className="font-mono-data font-semibold text-[var(--accent-text)]">
+                          {roads?.exposed_length_km !== null && roads?.exposed_length_km !== undefined
+                            ? `${roads.exposed_length_km} km`
+                            : 'Not analyzed'}
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                        <div
+                          className="h-full rounded-full bg-[#24563B] transition-all duration-300"
+                          style={{ width: roads?.exposed_length_km ? '65%' : '0%' }}
+                        />
+                      </div>
+                      <div className="text-[10px] text-[var(--text-muted)]">
+                        Segment intersection length
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-[11px] text-[var(--text-muted)]">Bridges (Exp / Dmg)</span>
+                        <span className="font-mono-data font-semibold text-[var(--status-info-text)]">
+                          {infra?.bridges?.potentially_exposed ?? 'N/A'} / {bridgeDamaged}
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                        <div
+                          className="h-full rounded-full bg-[#080909] dark:bg-[#FFFFFF] transition-all duration-300"
+                          style={{
+                            width:
+                              bridgeTotal > 0
+                                ? `${Math.min(100, Math.round((bridgeExposed / bridgeTotal) * 100))}%`
+                                : '0%',
+                          }}
+                        />
+                      </div>
+                      <div className="text-[10px] text-[var(--text-muted)]">
+                        {bridgeDamaged} field-confirmed damaged
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
-                  <div className="text-[10px] uppercase text-[var(--text-muted)]">Exposed Road Length</div>
-                  <div className="mt-0.5 font-mono-data text-sm font-semibold text-blue-700 dark:text-blue-300">
-                    {roads?.exposed_length_km !== null && roads?.exposed_length_km !== undefined
-                      ? `${roads.exposed_length_km} km`
-                      : 'Not analyzed'}
+
+                {/* Population Exposure Forest Callout */}
+                <div className="r360-forest flex flex-col justify-between rounded-xl p-5 space-y-2 shadow-sm">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#FFFFFF]/75">
+                    Population Exposure
                   </div>
-                </div>
-                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
-                  <div className="text-[10px] uppercase text-[var(--text-muted)]">Bridges (Exposed / Damaged)</div>
-                  <div className="mt-0.5 font-mono-data text-sm font-semibold text-sky-700 dark:text-cyan-300">
-                    {infra?.bridges?.potentially_exposed ?? 'N/A'} /{' '}
-                    {infra?.bridges?.field_damaged_or_destroyed ?? 0}
-                  </div>
-                </div>
-                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
-                  <div className="text-[10px] uppercase text-[var(--text-muted)]">Population Exposure</div>
-                  <div className="mt-0.5 font-mono-data text-sm font-semibold text-[var(--text-secondary)]">
+                  <div className="font-mono-data text-3xl font-semibold text-[#FFFFFF]">
                     {pop?.status === 'completed' && pop.total_exposed !== null
                       ? pop.total_exposed.toLocaleString()
                       : 'Unavailable'}
                   </div>
-                  <div className="mt-0.5 text-[10px] text-[var(--text-muted)] truncate" title={pop?.methodology || ''}>
-                    {pop?.methodology || 'Requires WorldPop/GPW raster'}
-                  </div>
+                  <p className="text-[11px] leading-relaxed text-[#F5F5F2]/85">
+                    {pop?.methodology || 'Requires permitted WorldPop or GPW GeoTIFF population raster.'}
+                  </p>
                 </div>
               </div>
 
-              {/* Filters */}
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <select
-                  aria-label="Filter by asset type"
-                  value={assetTypeFilter}
-                  onChange={(e) => setAssetTypeFilter(e.target.value)}
-                  className="flex-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-xs text-[var(--text-primary)]"
-                >
-                  <option value="">All Asset Types</option>
-                  <option value="building">Buildings</option>
-                  <option value="bridge">Bridges</option>
-                  <option value="hospital">Hospitals</option>
-                  <option value="shelter">Shelters</option>
-                </select>
-                <select
-                  aria-label="Filter by exposure status"
-                  value={exposureFilter}
-                  onChange={(e) => setExposureFilter(e.target.value)}
-                  className="flex-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-xs text-[var(--text-primary)]"
-                >
-                  <option value="">All Exposure States</option>
-                  <option value="potentially_exposed">Potentially Exposed</option>
-                  <option value="unexposed">Unexposed</option>
-                  <option value="not_analyzed">Not Analyzed</option>
-                </select>
-              </div>
+              <CollapsibleSection
+                title="Data Integrity &amp; Epistemic Note"
+                subtitle="How satellite exposure differs from structural field confirmation"
+                defaultOpen={false}
+              >
+                <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                  Spatial intersection identifies <em>potentially exposed</em> assets only. Structural damage requires verified on-ground field confirmation; RELIEF360 never estimates population by multiplying building counts.
+                </p>
+              </CollapsibleSection>
 
-              {loading ? (
-                <div className="text-[var(--text-muted)]">Loading infrastructure records...</div>
-              ) : (
-                <DataTable
-                  columns={columns}
-                  rows={assets}
-                  rowKey={(r) => r.id}
-                  emptyMessage="No infrastructure assets match the active filters."
-                  onRowClick={(r) => void inspectFeature(r.asset_type, r.id)}
-                />
-              )}
+              {/* Main Scannable Asset Inventory Table */}
+              <section className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                      Assessed Infrastructure Assets ({assets.length})
+                    </h2>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Click any asset row to open its geometry &amp; field record in the slide-over inspector
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-0.5 text-[11px]">
+                      {(
+                        [
+                          ['', 'All'],
+                          ['potentially_exposed', 'Potentially Exposed'],
+                          ['unexposed', 'Unexposed'],
+                        ] as const
+                      ).map(([val, label]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => setExposureFilter(val)}
+                          className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                            exposureFilter === val
+                              ? 'bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-sm'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <select
+                      aria-label="Filter by asset type"
+                      value={assetTypeFilter}
+                      onChange={(e) => setAssetTypeFilter(e.target.value)}
+                      className="r360-input rounded-lg px-2.5 py-1.5 text-[11px]"
+                    >
+                      <option value="">All Asset Types</option>
+                      <option value="building">Buildings</option>
+                      <option value="bridge">Bridges</option>
+                      <option value="hospital">Hospitals</option>
+                      <option value="shelter">Shelters</option>
+                    </select>
+                  </div>
+                </div>
+
+                {loading ? (
+                  <BrandLoadingScreen
+                    variant="panel"
+                    label="Evaluating infrastructure exposure"
+                    sublabel="Cross-checking OSM corridors against mapped flood polygons"
+                  />
+                ) : (
+                  <DataTable
+                    columns={columns}
+                    rows={assets}
+                    rowKey={(r) => r.id}
+                    emptyMessage="No infrastructure assets match the selected filters."
+                    onRowClick={(r) => {
+                      setMapDrawerOpen(true);
+                      void inspectFeature(r.asset_type, r.id);
+                    }}
+                  />
+                )}
+              </section>
             </>
           )}
         </div>
-
-        {/* Map View */}
-        <div className="relative min-h-[240px] flex-1 overflow-hidden md:h-full">
-          <Relief360Map heightClass="h-full" />
-        </div>
-
-        {(selectedFeature || featureLoading) && (
-          <div className="absolute inset-y-0 right-0 z-30 h-full w-full shrink-0 sm:w-80 md:static">
-            <FeatureDetailPanel
-              feature={selectedFeature}
-              loading={featureLoading}
-              onClose={clearFeature}
-            />
-          </div>
-        )}
       </div>
+
+      {/* Contextual Map & Asset Inspector Slide-Over Drawer */}
+      {(mapDrawerOpen || selectedFeature || featureLoading) && (
+        <aside
+          aria-label="Impact Map and Feature Inspector"
+          className="r360-panel fixed inset-y-0 right-0 z-40 flex w-full max-w-2xl flex-col border-l shadow-2xl"
+        >
+          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3 text-xs">
+            <span className="font-semibold text-[var(--text-primary)]">
+              Spatial Verification &amp; Asset Inspector
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setMapDrawerOpen(false);
+                clearFeature();
+              }}
+              className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="flex flex-1 flex-col overflow-hidden sm:flex-row">
+            <div className="relative min-h-[260px] flex-1">
+              <Relief360Map heightClass="h-full" />
+            </div>
+            {(selectedFeature || featureLoading) && (
+              <div className="h-64 w-full shrink-0 border-t border-[var(--border-subtle)] sm:h-full sm:w-72 sm:border-l sm:border-t-0">
+                <FeatureDetailPanel
+                  feature={selectedFeature}
+                  loading={featureLoading}
+                  onClose={clearFeature}
+                />
+              </div>
+            )}
+          </div>
+        </aside>
+      )}
     </div>
   );
 };

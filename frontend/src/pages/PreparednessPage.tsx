@@ -3,6 +3,7 @@ import { Play, ShieldAlert } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
 import { EmptyOrUnavailableState, ProvenanceBadge } from '../components/StatusBadges';
+import { CollapsibleSection, ModuleHeader } from '../components/ui';
 import type { VulnerabilityZone } from '../types/relief360';
 
 export const PreparednessPage: React.FC = () => {
@@ -49,39 +50,46 @@ export const PreparednessPage: React.FC = () => {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-2.5 text-xs">
-        <div className="flex items-center gap-2">
-          <ShieldAlert className="h-4 w-4 text-[var(--accent-primary)]" />
-          <h1 className="text-sm font-semibold text-[var(--text-primary)]">
-            Pre-Disaster Susceptibility &amp; Preparedness
-          </h1>
-          {activeIncident && (
+      <ModuleHeader
+        title="Pre-Disaster Susceptibility & Preparedness"
+        description="Assess terrain slope and low-lying elevation risk prior to flood events"
+        icon={<ShieldAlert className="h-4 w-4" />}
+        badge={
+          activeIncident ? (
             <ProvenanceBadge
               isDemo={activeIncident.is_demo}
               mode={activeIncident.mode}
               dataRole={activeIncident.data_role}
             />
-          )}
-        </div>
+          ) : undefined
+        }
+        actions={
+          <button
+            type="button"
+            disabled={!activeIncident || loading}
+            onClick={() => void handleCompute()}
+            className="r360-btn-primary inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+          >
+            <Play className="h-3.5 w-3.5" />
+            {loading ? 'Running DEM Check...' : 'Compute DEM Susceptibility'}
+          </button>
+        }
+      />
 
-        <button
-          type="button"
-          disabled={!activeIncident || loading}
-          onClick={() => void handleCompute()}
-          className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8 text-xs">
+        <div className="mx-auto max-w-6xl space-y-5">
+        <CollapsibleSection
+          title="Methodology Boundary"
+          subtitle="Pre-disaster terrain susceptibility vs. live flood extent"
+          defaultOpen={zones.length === 0}
         >
-          <Play className="h-3.5 w-3.5" />
-          {loading ? 'Running DEM Check...' : 'Compute DEM Susceptibility'}
-        </button>
-      </div>
-
-      <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
-        <div className="rounded-lg border border-amber-300 bg-amber-50/75 p-3 text-[11px] text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/25 dark:text-amber-200">
-          <strong>Methodology Boundary:</strong> Terrain susceptibility zones reflect pre-disaster DEM slope &amp; low-lying elevation risk only. They are never presented as real-time flood extent. When no local GeoTIFF DEM raster is configured, the service reports unavailable status honestly.
-        </div>
+          <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            Terrain susceptibility zones reflect pre-disaster DEM slope &amp; low-lying elevation risk only. They are never presented as real-time flood extent. When no local GeoTIFF DEM raster is configured, the service reports unavailable status honestly.
+          </p>
+        </CollapsibleSection>
 
         {notice && (
-          <div className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-[var(--text-primary)] dark:border-cyan-500/40 dark:bg-cyan-950/30">
+          <div className="r360-badge-info rounded-lg px-3 py-2 text-[var(--text-primary)]">
             {notice}
           </div>
         )}
@@ -110,7 +118,7 @@ export const PreparednessPage: React.FC = () => {
                 <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                   <div className="r360-surface rounded-md px-2 py-1">
                     <div className="text-[10px] text-[var(--text-muted)]">Susceptibility</div>
-                    <div className="font-semibold uppercase text-[var(--accent-primary)]">
+                    <div className="font-semibold uppercase text-[var(--accent-text)]">
                       {z.susceptibility_level || 'Not scored'}
                     </div>
                   </div>
@@ -133,6 +141,7 @@ export const PreparednessPage: React.FC = () => {
             ))}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

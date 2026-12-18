@@ -13,63 +13,156 @@
   color-scheme: light;
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-sharp: cubic-bezier(0.2, 0, 0, 1);
-  --duration-fast: 150ms;
-  --duration-base: 200ms;
+  --duration-fast: 140ms;
+  --duration-base: 220ms;
 
-  /* Light Theme Tokens (derived from RESQ-X cobalt-navy & sky-cyan brand palette) */
-  --bg-canvas: #e6eef8;
-  --bg-shell: #dae5f4;
-  --bg-panel: #f2f7fd;
-  --bg-surface: #e9f1fb;
-  --bg-elevated: #f6faff;
-  --bg-muted: #dce7f6;
-  --bg-hover: rgba(14, 165, 233, 0.08);
+  /* Exact 8-Color Reference Tokens */
+  --r360-black: #080909;
+  --r360-charcoal: #202321;
+  --r360-forest: #183D2B;
+  --r360-emerald: #24563B;
+  --r360-crimson: #8F252D;
+  --r360-white: #FFFFFF;
+  --r360-offwhite: #F5F5F2;
+  --r360-grey: #A5AAA6;
 
-  --border-subtle: #c2d3ea;
-  --border-strong: #9ab3d6;
+  /*
+   * LIGHT MODE — Pure White (#FFFFFF) + Off White (#F5F5F2) + Forest Green (#183D2B) + Deep Crimson (#8F252D)
+   * - Canvas & Structural Shell: Pure White (#FFFFFF)
+   * - Secondary Surfaces & Cards: Off White (#F5F5F2)
+   * - Brand Identity & Selected States: Forest Green (#183D2B) / Deep Emerald (#24563B)
+   * - Critical Highlights & Focal Actions: Deep Crimson (#8F252D)
+   * - Typography: Near-Black (#080909) & Charcoal (#202321)
+   */
+  --bg-canvas: #FFFFFF;
+  --bg-shell: #FFFFFF;
+  --shell-text: #080909;
+  --shell-text-muted: #5A605C;
+  --shell-border: #DCDFD9;
 
-  --text-primary: #0b162c;
-  --text-secondary: #243656;
-  --text-muted: #4a6085;
+  --bg-panel: #F5F5F2;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #FAFAF8;
+  --bg-muted: #ECEEE9;
+  --bg-forest: #183D2B;
+  --text-on-forest: #FFFFFF;
+  --bg-hover: rgba(24, 61, 43, 0.06);
 
-  --accent-primary: #0284c7;
-  --accent-primary-hover: #0369a1;
-  --accent-surface: rgba(2, 132, 199, 0.14);
+  --border-subtle: #DCDFD9;
+  --border-strong: #A5AAA6;
 
-  --shadow-card: 0 1px 2px rgba(11, 22, 44, 0.06), 0 4px 12px rgba(28, 44, 92, 0.06);
-  --shadow-popover: 0 10px 25px -5px rgba(11, 22, 44, 0.14), 0 4px 10px -4px rgba(28, 44, 92, 0.08);
+  --text-primary: #080909;
+  --text-secondary: #202321;
+  --text-muted: #5C625E;
 
-  --scrollbar-track: #d4e0f0;
-  --scrollbar-thumb: #8ca4c8;
+  --accent-primary: #183D2B;
+  --accent-primary-hover: #24563B;
+  --accent-secondary: #24563B;
+  --accent-text: #183D2B;
+  --accent-fill: #8F252D;
+  --accent-fill-hover: #731C23;
+  --accent-action: #8F252D;
+  --accent-action-hover: #731C23;
+  --accent-surface: rgba(24, 61, 43, 0.09);
+  --accent-ink: #FFFFFF;
+
+  /* Operational Status Tokens */
+  --status-critical: #8F252D;
+  --status-critical-bg: rgba(143, 37, 45, 0.09);
+  --status-critical-border: rgba(143, 37, 45, 0.36);
+  --status-critical-text: #8F252D;
+
+  --status-warning: #202321;
+  --status-warning-bg: #ECEEE9;
+  --status-warning-border: #A5AAA6;
+  --status-warning-text: #202321;
+
+  --status-resolved: #183D2B;
+  --status-resolved-bg: rgba(24, 61, 43, 0.09);
+  --status-resolved-border: rgba(36, 86, 59, 0.35);
+  --status-resolved-text: #183D2B;
+
+  --status-info: #24563B;
+  --status-info-bg: #F5F5F2;
+  --status-info-border: #DCDFD9;
+  --status-info-text: #202321;
+
+  --shadow-card: 0 1px 2px rgba(8, 9, 9, 0.04);
+  --shadow-popover: 0 16px 36px -10px rgba(8, 9, 9, 0.16), 0 2px 8px -2px rgba(8, 9, 9, 0.08);
+
+  --scrollbar-track: #F5F5F2;
+  --scrollbar-thumb: #A5AAA6;
 }
 
 :root.dark {
   color-scheme: dark;
-  /* Dark Theme Tokens */
-  --bg-canvas: #070d17;
-  --bg-shell: #0b1322;
-  --bg-panel: #0e1729;
-  --bg-surface: #121d33;
-  --bg-elevated: #16233b;
-  --bg-muted: #182742;
-  --bg-hover: rgba(148, 163, 184, 0.08);
 
-  --border-subtle: #1e2d47;
-  --border-strong: #2d4164;
+  /*
+   * DARK MODE — Pure Black (#080909) + Charcoal (#202321) + Forest Green (#183D2B) + Deep Crimson (#8F252D)
+   * - Canvas & Structural Shell: Pure Black (#080909)
+   * - Secondary Surfaces & Cards: Charcoal (#202321)
+   * - Selected States & Green Identity: Forest Green (#183D2B) / Deep Emerald (#24563B)
+   * - Critical Highlights & Focal Actions: Deep Crimson (#8F252D)
+   * - Primary Text: Pure White (#FFFFFF) | Secondary Text & Borders: Soft Grey (#A5AAA6)
+   */
+  --bg-canvas: #080909;
+  --bg-shell: #080909;
+  --shell-text: #FFFFFF;
+  --shell-text-muted: #A5AAA6;
+  --shell-border: #202321;
 
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
+  --bg-panel: #202321;
+  --bg-surface: #131514;
+  --bg-elevated: #282C2A;
+  --bg-muted: #161917;
+  --bg-forest: #183D2B;
+  --text-on-forest: #FFFFFF;
+  --bg-hover: rgba(36, 86, 59, 0.18);
 
-  --accent-primary: #38bdf8;
-  --accent-primary-hover: #0ea5e9;
-  --accent-surface: rgba(56, 189, 248, 0.12);
+  --border-subtle: #2D312E;
+  --border-strong: #A5AAA6;
 
-  --shadow-card: 0 1px 3px rgba(2, 6, 23, 0.35), 0 8px 20px rgba(2, 6, 23, 0.25);
-  --shadow-popover: 0 16px 32px -8px rgba(2, 6, 23, 0.65);
+  --text-primary: #FFFFFF;
+  --text-secondary: #E8EAE8;
+  --text-muted: #A5AAA6;
 
-  --scrollbar-track: #0b1322;
-  --scrollbar-thumb: #2d4164;
+  --accent-primary: #24563B;
+  --accent-primary-hover: #183D2B;
+  --accent-secondary: #A5AAA6;
+  --accent-text: #FFFFFF;
+  --accent-fill: #8F252D;
+  --accent-fill-hover: #A62D36;
+  --accent-action: #8F252D;
+  --accent-action-hover: #A62D36;
+  --accent-surface: rgba(24, 61, 43, 0.45);
+  --accent-ink: #FFFFFF;
+
+  /* Crisp WCAG AA+ Badges on Dark Background */
+  --status-critical: #8F252D;
+  --status-critical-bg: #8F252D;
+  --status-critical-border: rgba(255, 255, 255, 0.20);
+  --status-critical-text: #FFFFFF;
+
+  --status-warning: #202321;
+  --status-warning-bg: #202321;
+  --status-warning-border: #A5AAA6;
+  --status-warning-text: #F5F5F2;
+
+  --status-resolved: #183D2B;
+  --status-resolved-bg: #183D2B;
+  --status-resolved-border: #24563B;
+  --status-resolved-text: #FFFFFF;
+
+  --status-info: #24563B;
+  --status-info-bg: #141715;
+  --status-info-border: #2D312E;
+  --status-info-text: #F5F5F2;
+
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-popover: 0 22px 48px -12px rgba(0, 0, 0, 0.85);
+
+  --scrollbar-track: #080909;
+  --scrollbar-thumb: #2D312E;
 }
 
 html,
@@ -85,8 +178,17 @@ body,
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   transition: background-color var(--duration-base) var(--ease-standard),
-    color var(--duration-base) var(--ease-standard);
+    color var(--duration-base) var(--ease-standard),
+    border-color var(--duration-base) var(--ease-standard);
+}
+
+input[type="range"],
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent-primary);
 }
 
 button:focus-visible,
@@ -94,7 +196,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--accent-primary);
+  outline: 2px solid var(--border-strong);
   outline-offset: 1px;
 }
 
@@ -107,27 +209,29 @@ textarea:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Design-system semantic surface utilities */
+/* Structural Navigation Chrome (Pure White in Light Mode, Pure Black in Dark Mode) */
 .r360-shell {
   background-color: var(--bg-shell);
+  border-color: var(--shell-border);
+  color: var(--shell-text);
+  transition: background-color var(--duration-base) var(--ease-standard),
+    border-color var(--duration-base) var(--ease-standard),
+    color var(--duration-base) var(--ease-standard);
+}
+
+.r360-shell .r360-input,
+.r360-shell select {
+  background-color: var(--bg-panel);
   border-color: var(--border-subtle);
+  color: var(--text-primary);
 }
 
-:root:not(.dark) header.r360-shell {
-  background: linear-gradient(90deg, #dce6f5 0%, #d4e0f2 100%);
-  border-color: #b4c8e4;
+.r360-shell select option {
+  background-color: var(--bg-panel);
+  color: var(--text-primary);
 }
 
-:root:not(.dark) aside.r360-shell {
-  background: linear-gradient(180deg, #dce6f5 0%, #d5e1f2 100%);
-  border-color: #b4c8e4;
-}
-
-:root:not(.dark) header.r360-shell .r360-input {
-  background-color: #eef4fc;
-  border-color: #aec3e0;
-}
-
+/* Distinct Surface Hierarchy: Charcoal (#202321) in Dark, Off-White (#F5F5F2) in Light */
 .r360-panel {
   background-color: var(--bg-panel);
   border: 1px solid var(--border-subtle);
@@ -144,11 +248,22 @@ textarea:focus-visible {
     background-color var(--duration-base) var(--ease-standard);
 }
 
+/* Forest Green (#183D2B) selective callout container */
+.r360-forest {
+  background-color: #183D2B;
+  color: #FFFFFF;
+  border: 1px solid #24563B;
+}
+
+.r360-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
 .r360-card-interactive {
   transition: border-color var(--duration-fast) var(--ease-standard),
     background-color var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard);
+    transform var(--duration-fast) var(--ease-standard);
 }
 
 .r360-card-interactive:hover {
@@ -171,7 +286,7 @@ textarea:focus-visible {
 
 .r360-input:focus {
   outline: none;
-  border-color: var(--accent-primary);
+  border-color: #24563B;
   box-shadow: 0 0 0 2px var(--accent-surface);
 }
 
@@ -180,13 +295,71 @@ select option {
   color: var(--text-primary);
 }
 
-/* Preserve readable white ink on solid accent CTA buttons across Dark & Light themes */
-.dark .bg-\[var\(--accent-primary\)\].text-white {
-  background-color: #0284c7;
+/* Semantic Status Pills & Callouts */
+.r360-badge-critical {
+  border: 1px solid var(--status-critical-border);
+  background-color: var(--status-critical-bg);
+  color: var(--status-critical-text);
 }
 
-.dark .bg-\[var\(--accent-primary\)\].text-white:hover:not(:disabled) {
-  background-color: #0ea5e9;
+.r360-badge-warning {
+  border: 1px solid var(--status-warning-border);
+  background-color: var(--status-warning-bg);
+  color: var(--status-warning-text);
+}
+
+.r360-badge-resolved {
+  border: 1px solid var(--status-resolved-border);
+  background-color: var(--status-resolved-bg);
+  color: var(--status-resolved-text);
+}
+
+.r360-badge-info {
+  border: 1px solid var(--status-info-border);
+  background-color: var(--status-info-bg);
+  color: var(--status-info-text);
+}
+
+.r360-badge-forest {
+  border: 1px solid #24563B;
+  background-color: #183D2B;
+  color: #FFFFFF;
+}
+
+/* Primary Operational Action (Forest Green #183D2B -> Deep Emerald #24563B) */
+.r360-btn-primary {
+  background-color: #183D2B;
+  color: #FFFFFF;
+  border: 1px solid #24563B;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+
+.r360-btn-primary:hover:not(:disabled) {
+  background-color: #24563B;
+}
+
+.r360-btn-primary:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+/* Important / Critical Trigger Action (Restrained Deep Crimson #8F252D) */
+.r360-btn-action {
+  background-color: var(--accent-action);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+
+.r360-btn-action:hover:not(:disabled) {
+  background-color: var(--accent-action-hover);
+}
+
+.r360-btn-action:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
 /* Subtle route & panel entrance animations */
@@ -247,12 +420,62 @@ select option {
 .r360-skeleton {
   background: linear-gradient(
     90deg,
-    var(--bg-surface) 25%,
-    var(--bg-muted) 50%,
-    var(--bg-surface) 75%
+    var(--bg-panel) 25%,
+    var(--bg-elevated) 50%,
+    var(--bg-panel) 75%
   );
   background-size: 200% 100%;
   animation: r360-shimmer 1.5s infinite linear;
+}
+
+/* Brand Logo Orbital Loading Animations */
+@keyframes r360-logo-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes r360-logo-breathe {
+  0%,
+  100% {
+    opacity: 0.92;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes r360-loader-fade {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.r360-loader-fade {
+  animation: r360-loader-fade 180ms var(--ease-standard) both;
+}
+
+.r360-logo-orbit {
+  transform-box: view-box;
+  animation: r360-logo-orbit 1.9s linear infinite;
+  will-change: transform;
+}
+
+.r360-logo-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: r360-logo-breathe 2.2s var(--ease-standard) infinite;
+  will-change: transform, opacity;
 }
 
 /* Smooth collapsible navigation rail */
@@ -282,7 +505,7 @@ select option {
 
 /* MapLibre basemap & controls theming */
 .resqx-dark-tile-layer .maplibregl-canvas {
-  filter: invert(100%) hue-rotate(190deg) brightness(92%) contrast(94%) saturate(75%);
+  filter: grayscale(85%) invert(92%) brightness(88%) contrast(105%);
 }
 
 .maplibregl-ctrl-attrib {
@@ -291,13 +514,17 @@ select option {
 }
 
 .dark .maplibregl-ctrl-attrib {
-  background: rgba(11, 19, 34, 0.85) !important;
-  color: #94a3b8 !important;
+  background: rgba(8, 9, 9, 0.88) !important;
+  color: #A5AAA6 !important;
+  border-top: 1px solid #202321 !important;
+  border-left: 1px solid #202321 !important;
 }
 
 :root:not(.dark) .maplibregl-ctrl-attrib {
-  background: rgba(233, 241, 251, 0.9) !important;
-  color: #243656 !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #202321 !important;
+  border-top: 1px solid #DCDFD9 !important;
+  border-left: 1px solid #DCDFD9 !important;
 }
 
 .maplibregl-ctrl-attrib a {
@@ -309,50 +536,49 @@ select option {
   z-index: 1;
 }
 
-/* Ensure overlay MapLibre container stays transparent over basemap canvas */
 [data-testid="resqx-map-canvas"],
 [data-testid="resqx-map-canvas"] .maplibregl-canvas {
   background: transparent;
 }
 
 .dark .maplibregl-ctrl-group {
-  background: #0e1729 !important;
-  border: 1px solid #1e2d47 !important;
+  background: #202321 !important;
+  border: 1px solid #2D312E !important;
   box-shadow: var(--shadow-card) !important;
 }
 
 .dark .maplibregl-ctrl-group button {
-  color: #e2e8f0 !important;
+  color: #FFFFFF !important;
 }
 
 .dark .maplibregl-ctrl-group button + button {
-  border-top-color: #1e2d47 !important;
+  border-top-color: #2D312E !important;
 }
 
 .dark .maplibregl-ctrl-group button:hover {
-  background-color: #182742 !important;
+  background-color: #183D2B !important;
 }
 
 .dark .maplibregl-ctrl-icon {
-  filter: invert(88%) brightness(95%);
+  filter: invert(100%);
 }
 
 :root:not(.dark) .maplibregl-ctrl-group {
-  background: #f2f7fd !important;
-  border: 1px solid #9ab3d6 !important;
+  background: #FFFFFF !important;
+  border: 1px solid #DCDFD9 !important;
   box-shadow: var(--shadow-card) !important;
 }
 
 :root:not(.dark) .maplibregl-ctrl-group button {
-  color: #0b162c !important;
+  color: #080909 !important;
 }
 
 :root:not(.dark) .maplibregl-ctrl-group button + button {
-  border-top-color: #c2d3ea !important;
+  border-top-color: #DCDFD9 !important;
 }
 
 :root:not(.dark) .maplibregl-ctrl-group button:hover {
-  background-color: #dce7f6 !important;
+  background-color: #F5F5F2 !important;
 }
 
 :root:not(.dark) .maplibregl-ctrl-icon {
@@ -365,7 +591,7 @@ select option {
   padding: 0 !important;
   font-family: var(--font-sans) !important;
   box-shadow: var(--shadow-popover) !important;
-  background: var(--bg-elevated) !important;
+  background: var(--bg-panel) !important;
   color: var(--text-primary) !important;
   border: 1px solid var(--border-subtle) !important;
 }
@@ -377,21 +603,21 @@ select option {
 }
 
 .maplibregl-popup-close-button:hover {
-  color: var(--text-primary) !important;
   background-color: var(--bg-hover) !important;
+  color: var(--text-primary) !important;
 }
 
 .maplibregl-popup-tip {
-  border-top-color: var(--bg-elevated) !important;
-  border-bottom-color: var(--bg-elevated) !important;
+  border-top-color: var(--bg-panel) !important;
+  border-bottom-color: var(--bg-panel) !important;
 }
 
 .maplibregl-popup-anchor-left .maplibregl-popup-tip {
-  border-right-color: var(--bg-elevated) !important;
+  border-right-color: var(--bg-panel) !important;
 }
 
 .maplibregl-popup-anchor-right .maplibregl-popup-tip {
-  border-left-color: var(--bg-elevated) !important;
+  border-left-color: var(--bg-panel) !important;
 }
 
 /* Scrollbar styling */
@@ -407,7 +633,7 @@ select option {
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  filter: brightness(1.1);
+  background: #24563B;
 }
 
 @media (max-width: 767px) {

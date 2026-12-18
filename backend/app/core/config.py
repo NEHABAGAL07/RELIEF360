@@ -7,6 +7,19 @@ _BACKEND_DIR = Path(__file__).resolve().parents[2]
 _ROOT_DIR = _BACKEND_DIR.parent
 
 
+def normalize_database_url(url: str) -> str:
+    """Normalize a PostgreSQL URL to the synchronous psycopg2 SQLAlchemy dialect."""
+    if url.startswith("postgres://"):
+        return url.replace("postgres://", "postgresql+psycopg2://", 1)
+    if url.startswith("postgresql://"):
+        return url.replace("postgresql://", "postgresql+psycopg2://", 1)
+    if url.startswith("postgresql+psycopg://"):
+        return url.replace("postgresql+psycopg://", "postgresql+psycopg2://", 1)
+    if url.startswith("postgresql+asyncpg://"):
+        return url.replace("postgresql+asyncpg://", "postgresql+psycopg2://", 1)
+    return url
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=(str(_ROOT_DIR / ".env"), str(_BACKEND_DIR / ".env")),
@@ -29,6 +42,17 @@ class Settings(BaseSettings):
     db_connect_timeout: int = 5
     db_statement_timeout_ms: int = 30000
     db_echo: bool = False
+    db_ssl_mode: str = ""
+    db_ssl_root_cert: str = ""
+
+    # AWS Cloud Integration (RDS Secrets Manager & S3 object storage)
+    aws_region: str = "ap-south-1"
+    aws_secrets_manager_secret_id: str = ""
+    s3_enabled: bool = False
+    s3_bucket_name: str = ""
+    s3_prefix: str = "resqx"
+    s3_presigned_url_expiry_seconds: int = 900
+    max_s3_upload_bytes: int = 5 * 1024 * 1024 * 1024
 
     # Lightweight configurable role auth
     auth_required: bool = False
@@ -95,16 +119,7 @@ class Settings(BaseSettings):
         Normalize SQLAlchemy URL to synchronous psycopg2 driver used by the
         current SQLAlchemy 2 + GeoAlchemy2 + Alembic stack.
         """
-        url = self.database_url
-        if url.startswith("postgres://"):
-            url = url.replace("postgres://", "postgresql+psycopg2://", 1)
-        elif url.startswith("postgresql://"):
-            url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
-        elif url.startswith("postgresql+psycopg://"):
-            url = url.replace("postgresql+psycopg://", "postgresql+psycopg2://", 1)
-        elif url.startswith("postgresql+asyncpg://"):
-            url = url.replace("postgresql+asyncpg://", "postgresql+psycopg2://", 1)
-        return url
+        return normalize_database_url(self.database_url)
 
     def validate_production_security(self) -> List[str]:
         """Return list of security warnings/violations when running in production mode."""
@@ -115,6 +130,14 @@ class Settings(BaseSettings):
             issues.append("SECRET_KEY must be set to a strong unique secret (>=24 chars) in production.")
         if "relief360_dev_password" in self.database_url:
             issues.append("DATABASE_URL uses the default development password in production.")
+        if (
+            "rds.amazonaws.com" in self.database_url.lower()
+            and not self.db_ssl_mode.strip()
+            and "sslmode=" not in self.database_url.lower()
+        ):
+            issues.append(
+                "AWS RDS connection in production should enforce TLS via DB_SSL_MODE=require (or verify-full) or ?sslmode=require."
+            )
         if not self.auth_required:
             issues.append("AUTH_REQUIRED=false in production; enable token auth before exposing APIs.")
         elif not self.operator_api_token:

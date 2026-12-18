@@ -1,10 +1,10 @@
 from logging.config import fileConfig
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import create_engine, pool
 from alembic import context
 import geoalchemy2  # noqa: F401
 
 from app.core.config import get_settings
-from app.core.database import Base
+from app.core.database import Base, build_engine_connect_args, resolve_database_url
 import app.models  # noqa: F401
 
 config = context.config
@@ -12,7 +12,8 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 settings = get_settings()
-config.set_main_option("sqlalchemy.url", settings.normalized_database_url)
+_resolved_url = resolve_database_url(settings)
+config.set_main_option("sqlalchemy.url", _resolved_url)
 
 target_metadata = Base.metadata
 
@@ -50,10 +51,11 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
+    connectable = create_engine(
+        _resolved_url,
         poolclass=pool.NullPool,
+        connect_args=build_engine_connect_args(settings, _resolved_url),
+        future=True,
     )
     with connectable.connect() as connection:
         context.configure(

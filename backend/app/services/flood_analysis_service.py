@@ -3,7 +3,7 @@ import os
 from typing import Any, Dict, List, Optional
 from geoalchemy2.shape import from_shape, to_shape
 from shapely.ops import unary_union
-from sqlalchemy import select
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -11,6 +11,7 @@ from app.models.geospatial import (
     FloodPolygon,
     FloodResult,
     InfrastructureAsset,
+    PopulationExposure,
     ProcessingJob,
     RoadSegment,
     Settlement,

@@ -54,8 +54,15 @@ class S3StorageService:
     def _get_client(self):
         if self._client is None:
             import boto3
+            from botocore.config import Config
 
-            self._client = boto3.client("s3", region_name=self.settings.aws_region or "ap-south-1")
+            region = self.settings.aws_region or "ap-south-1"
+            self._client = boto3.client(
+                "s3",
+                region_name=region,
+                endpoint_url=f"https://s3.{region}.amazonaws.com",
+                config=Config(signature_version="s3v4"),
+            )
         return self._client
 
     def validate_local_asset(self, local_path: str | Path) -> Path:
@@ -145,3 +152,4 @@ class S3StorageService:
             Params={"Bucket": target_bucket, "Key": key},
             ExpiresIn=ttl,
         )
+

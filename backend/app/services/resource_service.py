@@ -159,7 +159,7 @@ def allocate_resource(
             incident_id=incident_id,
             actor_role=actor_role,
             details={
-                "allocation_id": alloc.id,
+                "allocation_id": str(alloc.id),
                 "resource_type": rec.resource_type,
                 "quantity": quantity,
                 "target_settlement_id": target_settlement_id,
@@ -169,7 +169,7 @@ def allocate_resource(
         )
     db.refresh(rec)
     out = _serialize_resource(rec)
-    out["allocation_id"] = alloc.id
+    out["allocation_id"] = str(alloc.id)
     return out
 
 

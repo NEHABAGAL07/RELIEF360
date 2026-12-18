@@ -284,11 +284,14 @@ def approve_and_execute_proposal(
         db.refresh(proposal)
         return serialize_proposal(proposal)
     except Exception as exc:
-        proposal.status = "failed"
-        proposal.execution_result_json = {"error": str(exc)}
-        proposal.decided_by = actor_role
-        proposal.decided_at = datetime.now(timezone.utc)
-        db.commit()
+        db.rollback()
+        failed_row = db.get(CopilotActionProposal, proposal_id)
+        if failed_row is not None:
+            failed_row.status = "failed"
+            failed_row.execution_result_json = {"error": str(exc)}
+            failed_row.decided_by = actor_role
+            failed_row.decided_at = datetime.now(timezone.utc)
+            db.commit()
         raise
 
 

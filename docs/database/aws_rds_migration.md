@@ -52,8 +52,8 @@ flowchart LR
 3. Run the **existing** linear migration chain (`0001` through `0005_production_schema`) against RDS:
    ```powershell
    Push-Location backend
-   ..\venv\Scripts\alembic.exe upgrade head
-   ..\venv\Scripts\alembic.exe current
+   ..\venv\Scripts\python.exe -m alembic upgrade head
+   ..\venv\Scripts\python.exe -m alembic current
    ..\venv\Scripts\python.exe -m app.seeds.seed_runner
    Pop-Location
    ```
@@ -78,7 +78,7 @@ flowchart LR
 
 ## 5. Backup, Recovery & Cost Control
 
-- **RDS Automated Backups:** `7`-day retention + point-in-time recovery (PITR) enabled on `resqx-db`.
+- **RDS Automated Backups:** `1`-day retention + point-in-time recovery (PITR) enabled on `resqx-db` (matching AWS Free Tier Plan limits; increase to `7`+ days when upgrading to a paid plan).
 - **Portable Logical Backup & Restore:**
   ```bash
   export DATABASE_URL="postgresql+psycopg2://resqx_admin:<PASSWORD>@<RDS_ENDPOINT>:5432/resqx?sslmode=require"
@@ -86,3 +86,17 @@ flowchart LR
   ```
   Restore via `./scripts/db_restore.sh <dump_file>`.
 - **Hackathon Cost Control:** Stop `resqx-db` between dev sessions (`aws rds stop-db-instance --db-instance-identifier resqx-db`) to pause compute billing (up to 7 days per stop), and delete unused test snapshots/buckets when finished.
+
+---
+
+## 6. Verified Live AWS Deployment Results (`ap-south-1`)
+
+- **RDS Instance:** `resqx-db` (`db.t4g.micro`, Single-AZ, `20 GiB` `gp3`, KMS `StorageEncrypted=true`, `BackupRetentionPeriod=1`, CloudWatch log group `/aws/rds/instance/resqx-db/postgresql`).
+- **PostgreSQL & PostGIS:** PostgreSQL `16.16`, `TLSv1.3` (`TLS_AES_256_GCM_SHA384` with `verify-full`), `postgis 3.4.6`, `pgcrypto 1.3`, `vector 0.8.6`.
+- **Schema & Migrations:** Linear Alembic upgrade `0001_initial_schema` -> `0005_production_schema` (`45` domain tables, `0` missing tables); idempotent `app.seeds.seed_runner` verified repeatable (`demo_incident_created=False` on re-run).
+- **Amazon S3:** Private bucket with Block Public Access enabled and `AES256` SSE verified via `S3StorageService` (`SigV4` regional endpoint) upload + HTTP `200` presigned GET download.
+- **Query & Test Validation:**
+  - `scripts/aws_rds_verify.py --concurrency 8 --iterations 16`: GiST spatial `Index Scan` (`0.074 ms`), SRID `4326` distance/bbox CRUD verified, pool `p50=0.32 ms` / `p95=1755.38 ms` over WAN.
+  - `scripts/db_benchmark.py --concurrency 8 --iterations 16`: `postgis_bbox_incidents_gist` `0.177 ms` (`Index Scan(idx_disaster_incidents_centroid_geom)`), `active_incidents_partial_idx` `0.057 ms`, `copilot_fts_gin` `0.051 ms`, `postgis_nearby_shelters_knn` `10.121 ms`.
+  - Full backend test suite (`pytest backend\tests -v`): **`104 passed`** against live AWS RDS.
+

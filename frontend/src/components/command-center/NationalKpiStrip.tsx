@@ -23,12 +23,12 @@ interface NationalKpiStripProps {
 }
 
 const KPI_ICONS: Record<string, React.ReactNode> = {
-  active_disasters: <AlertTriangle className="h-4 w-4 text-[#8F252D]" />,
-  people_affected: <Users className="h-4 w-4 text-[#183D2B] dark:text-[#A5AAA6]" />,
-  critical_alerts: <Bell className="h-4 w-4 text-[#8F252D]" />,
-  active_rescue_teams: <Shield className="h-4 w-4 text-[#24563B] dark:text-[#FFFFFF]" />,
-  operational_hospitals: <Building2 className="h-4 w-4 text-[#24563B] dark:text-[#FFFFFF]" />,
-  active_relief_shelters: <Home className="h-4 w-4 text-[#183D2B] dark:text-[#A5AAA6]" />,
+  active_disasters: <AlertTriangle className="h-4 w-4 text-[#8F252D] dark:text-[#FF7A85]" />,
+  people_affected: <Users className="h-4 w-4 text-[#183D2B] dark:text-[#B8B8FF]" />,
+  critical_alerts: <Bell className="h-4 w-4 text-[#8F252D] dark:text-[#FF7A85]" />,
+  active_rescue_teams: <Shield className="h-4 w-4 text-[#24563B] dark:text-[#B9F0D7]" />,
+  operational_hospitals: <Building2 className="h-4 w-4 text-[#24563B] dark:text-[#C9E8FF]" />,
+  active_relief_shelters: <Home className="h-4 w-4 text-[#183D2B] dark:text-[#B9F0D7]" />,
 };
 
 const PRIORITY_IDS = [
@@ -145,13 +145,13 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
               type="button"
               disabled={!clickable}
               onClick={() => clickable && onCardClick?.(card)}
-              className={`group flex flex-col justify-between rounded-xl border border-t-2 p-4 text-left shadow-sm transition-all duration-150 bg-[#F5F5F2] border-[#DCDFD9] dark:bg-[#202321] dark:border-[#2D312E] ${
+              className={`group flex flex-col justify-between rounded-xl border border-t-2 p-4 text-left shadow-sm transition-all duration-150 bg-[#F5F5F2] border-[#DCDFD9] dark:bg-[#19182D] dark:border-[#2A2948] ${
                 card.severity === 'critical'
-                  ? 'border-t-[#8F252D] dark:border-t-[#8F252D]'
-                  : 'border-t-[#183D2B] dark:border-t-[#24563B]'
+                  ? 'border-t-[#8F252D] dark:border-t-[#FF7A85]'
+                  : 'border-t-[#183D2B] dark:border-t-[#6866FF]'
               } ${
                 clickable
-                  ? 'cursor-pointer hover:border-[#24563B] dark:hover:border-[#A5AAA6]'
+                  ? 'cursor-pointer hover:border-[#24563B] dark:hover:border-[#B8B8FF]'
                   : 'cursor-default'
               }`}
             >
@@ -162,7 +162,7 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
                 </span>
                 <div className="flex items-center gap-1.5">
                   {card.severity === 'critical' && (
-                    <span className="h-2 w-2 rounded-full bg-[#8F252D]" />
+                    <span className="h-2 w-2 rounded-full bg-[#8F252D] dark:bg-[#FF7A85]" />
                   )}
                   {card.is_demo && (
                     <span className="r360-badge-warning rounded px-1.5 py-0.5 text-[9px] font-semibold">

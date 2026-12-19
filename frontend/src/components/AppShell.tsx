@@ -138,7 +138,7 @@ export const AppShell: React.FC = () => {
   const dbWarning = dbConnected && !dbHealthy;
 
   return (
-    <div className="flex h-screen supports-[height:100dvh]:h-dvh w-full max-w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="r360-app-root flex h-screen supports-[height:100dvh]:h-dvh w-full max-w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Top Global Incident Bar */}
       <header className="r360-shell z-30 flex min-h-12 shrink-0 items-center justify-between gap-1.5 border-b px-2 py-1 sm:gap-2.5 sm:px-3">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
@@ -204,9 +204,9 @@ export const AppShell: React.FC = () => {
             type="button"
             onClick={() => setPaletteOpen(true)}
             aria-label="Open quick command palette"
-            className="hidden items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[#24563B] hover:text-[var(--text-primary)] md:inline-flex"
+            className="hidden items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[#24563B] dark:hover:border-[#B8B8FF] hover:text-[var(--text-primary)] md:inline-flex"
           >
-            <Search className="h-3 w-3 text-[#24563B] dark:text-[#A5AAA6]" />
+            <Search className="h-3 w-3 text-[#24563B] dark:text-[#B8B8FF]" />
             <span>Quick Jump</span>
             <kbd className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 font-mono-data text-[9px] text-[var(--text-muted)]">
               ⌘K
@@ -219,7 +219,7 @@ export const AppShell: React.FC = () => {
                 ? 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)]'
                 : dbWarning
                 ? 'border-[var(--border-strong)] bg-[var(--bg-panel)] text-[var(--text-secondary)]'
-                : 'border-[#8F252D] bg-[#8F252D] text-[#FFFFFF]'
+                : 'border-[#8F252D] bg-[#8F252D] text-[#FFFFFF] dark:border-[#FF7A85]/60 dark:bg-[#5E1A26] dark:text-[#FFD6DA]'
             }`}
             title={
               health?.database.error ||
@@ -231,9 +231,9 @@ export const AppShell: React.FC = () => {
             <span
               className={`h-1.5 w-1.5 rounded-full ${
                 dbHealthy
-                  ? 'bg-[#24563B]'
+                  ? 'bg-[#24563B] dark:bg-[#B9F0D7]'
                   : dbWarning
-                  ? 'bg-[#A5AAA6]'
+                  ? 'bg-[#A5AAA6] dark:bg-[#F2C97D]'
                   : 'bg-[#FFFFFF]'
               }`}
             />
@@ -246,14 +246,14 @@ export const AppShell: React.FC = () => {
             onClick={cycleTheme}
             aria-label={`Switch color theme (current: ${theme})`}
             title={`Theme: ${theme} (resolved: ${resolvedTheme}). Click to cycle Light / Dark / System`}
-            className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:border-[#24563B] sm:h-auto sm:w-auto"
+            className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:border-[#24563B] dark:hover:border-[#B8B8FF] sm:h-auto sm:w-auto"
           >
             {theme === 'light' ? (
               <Sun className="h-3.5 w-3.5 text-[#183D2B]" />
             ) : theme === 'dark' ? (
-              <Moon className="h-3.5 w-3.5 text-[#FFFFFF]" />
+              <Moon className="h-3.5 w-3.5 text-[#C9E8FF]" />
             ) : (
-              <Monitor className="h-3.5 w-3.5 text-[#A5AAA6]" />
+              <Monitor className="h-3.5 w-3.5 text-[#A5AAA6] dark:text-[#B8B8FF]" />
             )}
             <span className="hidden capitalize xl:inline">{theme}</span>
           </button>
@@ -265,8 +265,8 @@ export const AppShell: React.FC = () => {
             aria-expanded={copilotOpen}
             className={`flex h-9 min-w-[36px] items-center justify-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors sm:h-auto sm:min-w-0 ${
               copilotOpen
-                ? 'border-[#24563B] bg-[#183D2B] text-[#FFFFFF]'
-                : 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:border-[#24563B]'
+                ? 'border-[#24563B] bg-[#183D2B] text-[#FFFFFF] dark:border-[#B8B8FF] dark:bg-[#6866FF] dark:text-[#FFFFFF]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:border-[#24563B] dark:hover:border-[#B8B8FF]'
             }`}
           >
             <Bot className="h-3.5 w-3.5" />
@@ -336,7 +336,7 @@ export const AppShell: React.FC = () => {
                       className={({ isActive }) =>
                         `group flex items-center gap-3 rounded-md px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
                           isActive
-                            ? 'border-l-[3px] border-[#8F252D] bg-[#183D2B] text-[#FFFFFF] shadow-sm'
+                            ? 'border-l-[3px] border-[#8F252D] bg-[#183D2B] text-[#FFFFFF] shadow-sm dark:border-[#B8B8FF] dark:bg-[#6866FF] dark:text-[#FFFFFF]'
                             : 'text-[var(--shell-text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--shell-text)]'
                         }`
                       }

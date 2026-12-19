@@ -176,9 +176,8 @@ def resolve_database_url(cfg: Settings) -> str:
     """
     Resolve the SQLAlchemy database URL from environment configuration or, when
     explicitly configured, AWS Secrets Manager without logging credentials.
-    Enforces DB_PRIMARY_TARGET='rds' by rejecting accidental localhost URLs.
+    Enforces AWS RDS / remote PostgreSQL by rejecting local PostgreSQL hosts.
     """
-    primary_target = (getattr(cfg, "db_primary_target", "rds") or "rds").strip().lower()
     secret_id = (getattr(cfg, "aws_secrets_manager_secret_id", "") or "").strip()
     resolved: str | None = None
     if secret_id:
@@ -208,13 +207,12 @@ def resolve_database_url(cfg: Settings) -> str:
     else:
         resolved = cfg.normalized_database_url
 
-    if primary_target == "rds":
-        info = describe_database_target(resolved)
-        if info["target_backend"] == "local":
-            raise RuntimeError(
-                f"Refusing local PostgreSQL host '{info['database_host']}' while DB_PRIMARY_TARGET='rds'. "
-                "Set an AWS RDS DATABASE_URL (or AWS_SECRETS_MANAGER_SECRET_ID), or explicitly set DB_PRIMARY_TARGET=local for Docker dev."
-            )
+    info = describe_database_target(resolved)
+    if info["target_backend"] == "local":
+        raise RuntimeError(
+            f"Refusing local PostgreSQL host '{info['database_host']}'. "
+            "AWS RDS is the sole primary database; set an AWS RDS DATABASE_URL (or AWS_SECRETS_MANAGER_SECRET_ID)."
+        )
     return resolved
 
 
@@ -307,8 +305,7 @@ def check_database_status() -> dict:
     if target_info["target_backend"] == "unconfigured":
         status["error_code"] = "rds_not_configured"
         status["error"] = (
-            "AWS RDS DATABASE_URL is not configured. Set DATABASE_URL (or AWS_SECRETS_MANAGER_SECRET_ID) in .env, "
-            "or set DB_PRIMARY_TARGET=local for optional Docker development."
+            "AWS RDS DATABASE_URL is not configured. Set DATABASE_URL (or AWS_SECRETS_MANAGER_SECRET_ID) in .env."
         )
         return status
     try:

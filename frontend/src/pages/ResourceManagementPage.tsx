@@ -174,22 +174,22 @@ export const ResourceManagementPage: React.FC = () => {
                 </div>
 
                 <div className="r360-forest rounded-xl p-4 space-y-1.5 shadow-sm">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#F5F5F2]/80">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#F5F5F2]/80 dark:text-[#B8B8FF]">
                     Supply Shortages
                   </div>
                   <div className="flex items-baseline justify-between">
                     <span
                       className={`font-mono-data text-3xl font-semibold ${
                         shortageItems.length > 0
-                          ? 'text-[#FFFFFF] underline decoration-[#8F252D] decoration-2 underline-offset-4'
-                          : 'text-[#FFFFFF]'
+                          ? 'text-[#FFFFFF] dark:text-[#C9E8FF] underline decoration-[#8F252D] dark:decoration-[#FF7A85] decoration-2 underline-offset-4'
+                          : 'text-[#FFFFFF] dark:text-[#C9E8FF]'
                       }`}
                     >
                       {shortageItems.length}
                     </span>
-                    <span className="text-[11px] text-[#F5F5F2]/80">depleted pools</span>
+                    <span className="text-[11px] text-[#F5F5F2]/80 dark:text-[#B8B8FF]">depleted pools</span>
                   </div>
-                  <p className="text-[11px] text-[#F5F5F2]/90">
+                  <p className="text-[11px] text-[#F5F5F2]/90 dark:text-[#B0CFEA]">
                     {shortageItems.length > 0
                       ? `Depleted: ${shortageItems.map((s) => s.resource_type).join(', ')}`
                       : 'No fully depleted stock lines'}

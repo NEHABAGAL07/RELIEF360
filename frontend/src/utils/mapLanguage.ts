@@ -42,28 +42,28 @@ function applyDarkOperationalPalette(style: maplibregl.StyleSpecification): void
     const lid = layer.id || '';
     const rawPaint = ((layer as unknown as { paint?: Record<string, unknown> }).paint ??= {});
     if (lid === 'background') {
-      rawPaint['background-color'] = '#080909';
+      rawPaint['background-color'] = '#0D0C16';
     } else if (lid === 'water') {
-      rawPaint['fill-color'] = '#0E2419';
+      rawPaint['fill-color'] = '#121833';
     } else if (lid === 'waterway') {
-      rawPaint['line-color'] = '#183D2B';
+      rawPaint['line-color'] = '#2E3061';
     } else if (lid === 'water_name' || lid === 'waterway_line_label') {
-      rawPaint['text-color'] = '#FFFFFF';
-      rawPaint['text-halo-color'] = '#0E2419';
+      rawPaint['text-color'] = '#C9E8FF';
+      rawPaint['text-halo-color'] = '#121833';
       rawPaint['text-halo-width'] = 1.2;
     } else if (lid === 'boundary_country_z0-4' || lid === 'boundary_country_z5-') {
-      rawPaint['line-color'] = '#A5AAA6';
+      rawPaint['line-color'] = '#B8B8FF';
     } else if (lid === 'boundary_state') {
-      rawPaint['line-color'] = '#24563B';
+      rawPaint['line-color'] = '#6866FF';
     } else if (lid.startsWith('place_country_')) {
-      rawPaint['text-color'] = '#FFFFFF';
-      rawPaint['text-halo-color'] = '#080909';
+      rawPaint['text-color'] = '#C9E8FF';
+      rawPaint['text-halo-color'] = '#0D0C16';
     } else if (lid === 'place_state') {
-      rawPaint['text-color'] = '#F5F5F2';
-      rawPaint['text-halo-color'] = '#080909';
+      rawPaint['text-color'] = '#B8B8FF';
+      rawPaint['text-halo-color'] = '#0D0C16';
     } else if (lid === 'place_city_large' || lid === 'place_city') {
-      rawPaint['text-color'] = '#FFFFFF';
-      rawPaint['text-halo-color'] = '#080909';
+      rawPaint['text-color'] = '#C9E8FF';
+      rawPaint['text-halo-color'] = '#0D0C16';
     } else if (
       lid === 'place_town' ||
       lid === 'place_village' ||
@@ -71,10 +71,10 @@ function applyDarkOperationalPalette(style: maplibregl.StyleSpecification): void
       lid === 'place_other' ||
       lid === 'highway_name_other'
     ) {
-      rawPaint['text-color'] = '#A5AAA6';
-      rawPaint['text-halo-color'] = '#080909';
+      rawPaint['text-color'] = '#9699C2';
+      rawPaint['text-halo-color'] = '#0D0C16';
     } else if (lid === 'highway_name_motorway') {
-      rawPaint['text-color'] = '#F5F5F2';
+      rawPaint['text-color'] = '#B8B8FF';
     }
   }
 }

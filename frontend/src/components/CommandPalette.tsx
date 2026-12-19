@@ -182,7 +182,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
                   onClick={() => executeItem(item)}
                   className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors ${
                     active
-                      ? 'bg-[#183D2B] text-[#FFFFFF]'
+                      ? 'bg-[#183D2B] text-[#FFFFFF] dark:bg-[#6866FF] dark:text-[#FFFFFF]'
                       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
@@ -192,7 +192,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
                     </span>
                     <span className="truncate font-medium">{item.label}</span>
                   </span>
-                  <span className={`flex shrink-0 items-center gap-2 text-[10px] ${active ? 'text-[#F5F5F2]/80' : 'text-[var(--text-muted)]'}`}>
+                  <span className={`flex shrink-0 items-center gap-2 text-[10px] ${active ? 'text-[#F5F5F2]/80 dark:text-[#C9E8FF]/90' : 'text-[var(--text-muted)]'}`}>
                     <span>{item.hint || item.section}</span>
                     {active && <CornerDownLeft className="h-3 w-3 text-[#FFFFFF]" />}
                   </span>

@@ -33,14 +33,8 @@ class Settings(BaseSettings):
     secret_key: str = "dev-only-change-me"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
-    # Primary database target: 'rds' (default, blocks accidental localhost fallback) or 'local' (Docker dev)
-    db_primary_target: str = "rds"
     # Authoritative AWS RDS PostgreSQL 16 + PostGIS URL (loaded from .env / environment / Secrets Manager)
     database_url: str = ""
-    postgres_user: str = "relief360"
-    postgres_password: str = "relief360_dev_password"
-    postgres_db: str = "relief360"
-    postgres_port: int = 5432
     db_pool_size: int = 10
     db_max_overflow: int = 20
     db_pool_timeout: int = 30
@@ -124,16 +118,11 @@ class Settings(BaseSettings):
         """
         Normalize SQLAlchemy URL to synchronous psycopg2 driver used by the
         current SQLAlchemy 2 + GeoAlchemy2 + Alembic stack.
-        Never silently defaults to localhost when DB_PRIMARY_TARGET='rds'.
+        Never defaults to localhost; requires AWS RDS DATABASE_URL or Secrets Manager.
         """
         raw = (self.database_url or "").strip()
         if raw:
             return normalize_database_url(raw)
-        if (self.db_primary_target or "rds").strip().lower() == "local":
-            return (
-                f"postgresql+psycopg2://{self.postgres_user}:{self.postgres_password}"
-                f"@localhost:{self.postgres_port}/{self.postgres_db}"
-            )
         return "postgresql+psycopg2://unconfigured@rds-not-configured.invalid:5432/resqx"
 
     def validate_production_security(self) -> List[str]:

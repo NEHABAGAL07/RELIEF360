@@ -65,33 +65,33 @@ export const ReliefLogo: React.FC<ReliefLogoProps> = ({
           <radialGradient id={globeGradId} cx="45%" cy="35%" r="65%">
             <stop
               offset="0%"
-              stopColor={isDark ? '#183D2B' : '#F5F5F2'}
-              stopOpacity={isDark ? 0.92 : 0.95}
+              stopColor={isDark ? '#6866FF' : '#F5F5F2'}
+              stopOpacity={isDark ? 0.55 : 0.95}
             />
             <stop
               offset="75%"
-              stopColor={isDark ? '#202321' : '#FFFFFF'}
-              stopOpacity={isDark ? 0.72 : 0.50}
+              stopColor={isDark ? '#19182D' : '#FFFFFF'}
+              stopOpacity={isDark ? 0.78 : 0.50}
             />
-            <stop offset="100%" stopColor={isDark ? '#080909' : '#FFFFFF'} stopOpacity="0" />
+            <stop offset="100%" stopColor={isDark ? '#0D0C16' : '#FFFFFF'} stopOpacity="0" />
           </radialGradient>
 
           <linearGradient id={rGradId} x1="8" y1="10" x2="30" y2="30" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={isDark ? '#FFFFFF' : '#080909'} />
-            <stop offset="60%" stopColor={isDark ? '#F5F5F2' : '#202321'} />
-            <stop offset="100%" stopColor={isDark ? '#A5AAA6' : '#183D2B'} />
+            <stop offset="0%" stopColor={isDark ? '#C9E8FF' : '#080909'} />
+            <stop offset="60%" stopColor={isDark ? '#B8B8FF' : '#202321'} />
+            <stop offset="100%" stopColor={isDark ? '#6866FF' : '#183D2B'} />
           </linearGradient>
 
           <linearGradient id={orbitGradId} x1="8" y1="30" x2="34" y2="8" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={isDark ? '#24563B' : '#183D2B'} stopOpacity="0.30" />
-            <stop offset="55%" stopColor={isDark ? '#FFFFFF' : '#183D2B'} stopOpacity="0.92" />
-            <stop offset="100%" stopColor="#8F252D" stopOpacity="0.75" />
+            <stop offset="0%" stopColor={isDark ? '#6866FF' : '#183D2B'} stopOpacity="0.35" />
+            <stop offset="55%" stopColor={isDark ? '#C9E8FF' : '#183D2B'} stopOpacity="0.92" />
+            <stop offset="100%" stopColor={isDark ? '#B9F0D7' : '#8F252D'} stopOpacity="0.80" />
           </linearGradient>
 
           <radialGradient id={satGradId} cx="35%" cy="35%" r="65%">
             <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="55%" stopColor="#8F252D" />
-            <stop offset="100%" stopColor="#183D2B" />
+            <stop offset="55%" stopColor={isDark ? '#6866FF' : '#8F252D'} />
+            <stop offset="100%" stopColor={isDark ? '#B9F0D7' : '#183D2B'} />
           </radialGradient>
         </defs>
 
@@ -101,7 +101,7 @@ export const ReliefLogo: React.FC<ReliefLogoProps> = ({
           cy="19.5"
           r="13.5"
           fill={`url(#${globeGradId})`}
-          stroke={isDark ? '#24563B' : '#A5AAA6'}
+          stroke={isDark ? '#B8B8FF' : '#A5AAA6'}
           strokeOpacity="0.75"
           strokeWidth="0.75"
         />
@@ -111,7 +111,7 @@ export const ReliefLogo: React.FC<ReliefLogoProps> = ({
         <path d={R_LEFT_PILLAR} fill={`url(#${rGradId})`} />
 
         {/* Central 4-Point Beacon Star */}
-        <path d={BEACON_STAR} fill={isDark ? '#FFFFFF' : '#8F252D'} />
+        <path d={BEACON_STAR} fill={isDark ? '#B9F0D7' : '#8F252D'} />
 
         {/* Elliptical Orbit & Satellite Node */}
         <g
@@ -134,7 +134,7 @@ export const ReliefLogo: React.FC<ReliefLogoProps> = ({
             cy="11.2"
             r="2.2"
             fill={`url(#${satGradId})`}
-            stroke={isDark ? '#FFFFFF' : '#F5F5F2'}
+            stroke={isDark ? '#C9E8FF' : '#F5F5F2'}
             strokeWidth="0.45"
           />
         </g>

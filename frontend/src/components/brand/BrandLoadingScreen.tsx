@@ -55,14 +55,14 @@ export const BrandLoadingScreen: React.FC<BrandLoadingScreenProps> = ({
 
       <div className="space-y-1">
         <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--text-primary)]">
-          RELIEF<span className="text-[#183D2B] dark:text-[#A5AAA6]">360</span>
+          RELIEF<span className="text-[#183D2B] dark:text-[var(--accent-secondary)]">360</span>
         </div>
         <div className="text-xs font-medium text-[var(--text-secondary)]">{label}</div>
         {sublabel && <div className="text-[11px] text-[var(--text-muted)]">{sublabel}</div>}
       </div>
 
       <div className="h-[2px] w-36 overflow-hidden rounded-full bg-[var(--bg-muted)]">
-        <div className="h-full w-1/2 rounded-full bg-[#183D2B] animate-pulse" />
+        <div className="h-full w-1/2 rounded-full bg-[#183D2B] dark:bg-[var(--accent-primary)] animate-pulse" />
       </div>
     </div>
   );

@@ -447,7 +447,7 @@ export const CopilotPage: React.FC = () => {
           {/* Live Monitoring Feed */}
           <div className="border-t border-[var(--border-subtle)] pt-3 space-y-2">
             <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
-              <Radio className="h-3.5 w-3.5 text-[#8F252D]" />
+              <Radio className="h-3.5 w-3.5 text-[#8F252D] dark:text-[#FF7A85]" />
               <span>Monitoring Watch</span>
             </div>
             {!monitoring || monitoring.events.length === 0 ? (

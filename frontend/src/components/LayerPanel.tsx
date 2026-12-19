@@ -1,5 +1,37 @@
 import React from 'react';
 import { Eye, EyeOff, Layers, Sliders } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
+
+const DARK_LAYER_SWATCHES: Record<string, string> = {
+  flood: '#6866FF',
+  buildings: '#9699C2',
+  affected_buildings: '#FF7A85',
+  roads: '#9699C2',
+  blocked_roads: '#FF7A85',
+  bridges: '#B8B8FF',
+  settlements: '#C9E8FF',
+  isolated_settlements: '#FF7A85',
+  hospitals: '#C9E8FF',
+  schools: '#B8B8FF',
+  shelters: '#B9F0D7',
+  government: '#B8B8FF',
+  critical_infra: '#FF7A85',
+  rescue_teams: '#B9F0D7',
+  rescue_routes: '#6866FF',
+  alternate_routes: '#B8B8FF',
+  vulnerability: '#6866FF',
+  active_disasters: '#FF7A85',
+  flood_risk: '#6866FF',
+  cyclone_alerts: '#FF7A85',
+  earthquake_activity: '#FF7A85',
+  landslide_risk: '#F2C97D',
+  fire_incidents: '#FF7A85',
+  rescue_locations: '#B9F0D7',
+  relief_shelters: '#B9F0D7',
+  population_exposure: '#9699C2',
+  admin_boundaries: '#B8B8FF',
+  satellite_footprints: '#9699C2',
+};
 
 export interface LayerDef {
   id: string;
@@ -72,6 +104,8 @@ export const LayerPanel: React.FC<LayerPanelProps> = ({
   onFloodOpacityChange,
   layers = MAP_LAYERS,
 }) => {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
   return (
     <div className="r360-panel flex flex-col gap-2.5 rounded-lg p-3 text-xs backdrop-blur-md">
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
@@ -118,7 +152,10 @@ export const LayerPanel: React.FC<LayerPanelProps> = ({
               <div className="flex min-w-0 items-center gap-2">
                 <span
                   className="h-2.5 w-2.5 shrink-0 rounded-sm ring-1 ring-black/10 dark:ring-white/15"
-                  style={{ backgroundColor: layer.color, opacity: on ? 1 : 0.35 }}
+                  style={{
+                    backgroundColor: isDark ? DARK_LAYER_SWATCHES[layer.id] || layer.color : layer.color,
+                    opacity: on ? 1 : 0.35,
+                  }}
                 />
                 <span className="truncate text-[11px] font-medium">{layer.label}</span>
               </div>

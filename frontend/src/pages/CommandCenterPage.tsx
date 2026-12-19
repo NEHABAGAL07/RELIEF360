@@ -484,8 +484,8 @@ export const CommandCenterPage: React.FC = () => {
                       onClick={() => selectIncident(inc.id)}
                       className={`max-w-[190px] truncate rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
                         activeIncident?.id === inc.id
-                          ? 'bg-[#183D2B] text-[#FFFFFF] ring-1 ring-inset ring-[#24563B]'
-                          : 'border border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-secondary)] hover:border-[#24563B] hover:text-[var(--text-primary)]'
+                          ? 'bg-[#183D2B] text-[#FFFFFF] ring-1 ring-inset ring-[#24563B] dark:bg-[#6866FF] dark:text-[#FFFFFF] dark:ring-[#B8B8FF]/60'
+                          : 'border border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-secondary)] hover:border-[#24563B] dark:hover:border-[#B8B8FF] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {inc.name}

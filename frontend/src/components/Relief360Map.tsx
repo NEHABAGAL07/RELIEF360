@@ -245,7 +245,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
                 id: 'basemap-background',
                 type: 'background',
                 paint: {
-                  'background-color': activeBasemap.id === 'osm_dark' ? '#080909' : '#FFFFFF',
+                  'background-color': activeBasemap.id === 'osm_dark' ? '#0D0C16' : '#FFFFFF',
                 },
               },
             ],
@@ -631,13 +631,17 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
         id: 'relief360-aoi-draft-fill',
         type: 'fill',
         source: srcId,
-        paint: { 'fill-color': '#183D2B', 'fill-opacity': 0.24 },
+        paint: { 'fill-color': resolvedTheme === 'dark' ? '#6866FF' : '#183D2B', 'fill-opacity': 0.24 },
       });
       map.addLayer({
         id: 'relief360-aoi-draft-line',
         type: 'line',
         source: srcId,
-        paint: { 'line-color': '#24563B', 'line-width': 2, 'line-dasharray': [2, 2] },
+        paint: {
+          'line-color': resolvedTheme === 'dark' ? '#B8B8FF' : '#24563B',
+          'line-width': 2,
+          'line-dasharray': [2, 2],
+        },
       });
     }
   }, [draftPoints, mapReady]);
@@ -726,11 +730,16 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
             clusterMaxZoom: 9,
             clusterRadius: 42,
           });
-          addClusteredDisastersLayer(map, sourceId, (detail) => {
-            setPopupIncident(detail);
-            onSelectDetailRef.current?.(detail);
-            onSelectIncidentRef.current?.(detail.id);
-          });
+          addClusteredDisastersLayer(
+            map,
+            sourceId,
+            (detail) => {
+              setPopupIncident(detail);
+              onSelectDetailRef.current?.(detail);
+              onSelectIncidentRef.current?.(detail.id);
+            },
+            resolvedTheme === 'dark'
+          );
         } else {
           map.addSource(sourceId, { type: 'geojson', data: geojsonData });
           addCommandCenterSecondaryLayer(
@@ -743,7 +752,8 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
                 onSelectIncidentRef.current(incidentId);
               }
               void inspectFeature(featureType, featureId);
-            }
+            },
+            resolvedTheme === 'dark'
           );
         }
       }
@@ -787,9 +797,16 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
             });
           } else {
             map.addSource(sourceId, { type: 'geojson', data: geojsonData });
-            addStyledMapLayer(map, lid, sourceId, floodOpacity, (featureType, featureId) => {
-              void inspectFeature(featureType, featureId);
-            });
+            addStyledMapLayer(
+              map,
+              lid,
+              sourceId,
+              floodOpacity,
+              (featureType, featureId) => {
+                void inspectFeature(featureType, featureId);
+              },
+              resolvedTheme === 'dark'
+            );
           }
         } catch {
           if (!cancelled) {
@@ -905,7 +922,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
         <div className="pointer-events-none absolute inset-0 z-10 flex">
           <div
             style={{ width: `${splitPct}%` }}
-            className="relative h-full border-r-2 border-[#24563B] bg-[#080909]/25 backdrop-grayscale-[0.4] dark:bg-[#080909]/45"
+            className="relative h-full border-r-2 border-[#24563B] bg-[#080909]/25 backdrop-grayscale-[0.4] dark:border-[#6866FF] dark:bg-[#0D0C16]/45"
           >
             <span className="r360-panel absolute top-24 left-2.5 max-w-[44vw] truncate rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] sm:top-16 sm:left-4 sm:max-w-none">
               Pre-Event Baseline (No Flood Mask)
@@ -1337,41 +1354,41 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#8F252D] ring-1 ring-[#FFFFFF]/40" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#8F252D] dark:bg-[#FF7A85] ring-1 ring-[#FFFFFF]/40" />
                     Critical
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#183D2B] ring-1 ring-[#FFFFFF]/35" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#183D2B] dark:bg-[#6866FF] ring-1 ring-[#FFFFFF]/35" />
                     High
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#24563B]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#24563B] dark:bg-[#B8B8FF]" />
                     Moderate
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#A5AAA6]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#A5AAA6] dark:bg-[#B9F0D7]" />
                     Low
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5 text-[var(--text-secondary)]">
                   <span className="flex items-center gap-1">
-                    <Waves className="h-3 w-3 text-[#24563B] dark:text-[#FFFFFF]" />
+                    <Waves className="h-3 w-3 text-[#24563B] dark:text-[#C9E8FF]" />
                     Flood
                   </span>
                   <span className="flex items-center gap-1">
-                    <Wind className="h-3 w-3 text-[#183D2B] dark:text-[#A5AAA6]" />
+                    <Wind className="h-3 w-3 text-[#183D2B] dark:text-[#B8B8FF]" />
                     Cyclone
                   </span>
                   <span className="flex items-center gap-1">
-                    <Zap className="h-3 w-3 text-[#8F252D]" />
+                    <Zap className="h-3 w-3 text-[#8F252D] dark:text-[#FF7A85]" />
                     Quake
                   </span>
                   <span className="flex items-center gap-1">
-                    <Mountain className="h-3 w-3 text-[#A5AAA6]" />
+                    <Mountain className="h-3 w-3 text-[#A5AAA6] dark:text-[#B9F0D7]" />
                     Landslide
                   </span>
                   <span className="flex items-center gap-1">
-                    <Flame className="h-3 w-3 text-[#8F252D]" />
+                    <Flame className="h-3 w-3 text-[#8F252D] dark:text-[#FF7A85]" />
                     Fire
                   </span>
                 </div>
@@ -1480,7 +1497,8 @@ function addStyledMapLayer(
   lid: string,
   sourceId: string,
   floodOpacity: number,
-  onClickFeature: (featureType: string, featureId: string) => void
+  onClickFeature: (featureType: string, featureId: string) => void,
+  isDark = false
 ) {
   const bindClick = (layerName: string) => {
     map.on('click', layerName, (e) => {
@@ -1508,7 +1526,11 @@ function addStyledMapLayer(
       paint: {
         'fill-color':
           lid === 'flood'
-            ? ['match', ['get', 'severity_class'], 'critical', '#8F252D', 'moderate', '#183D2B', '#24563B']
+            ? isDark
+              ? ['match', ['get', 'severity_class'], 'critical', '#FF7A85', 'moderate', '#B8B8FF', '#6866FF']
+              : ['match', ['get', 'severity_class'], 'critical', '#8F252D', 'moderate', '#183D2B', '#24563B']
+            : isDark
+            ? '#6866FF'
             : '#24563B',
         'fill-opacity': lid === 'flood' ? floodOpacity : 0.28,
       },
@@ -1518,7 +1540,7 @@ function addStyledMapLayer(
       type: 'line',
       source: sourceId,
       paint: {
-        'line-color': lid === 'flood' ? '#FFFFFF' : '#183D2B',
+        'line-color': lid === 'flood' ? (isDark ? '#C9E8FF' : '#FFFFFF') : isDark ? '#B8B8FF' : '#183D2B',
         'line-width': 1.5,
       },
     });
@@ -1528,12 +1550,19 @@ function addStyledMapLayer(
 
   if (lid === 'roads' || lid === 'blocked_roads' || lid === 'rescue_routes' || lid === 'alternate_routes') {
     const lineLayer = `relief360-${lid}-line`;
-    const colorMap: Record<string, unknown> = {
-      roads: ['case', ['get', 'flood_exposed'], '#8F252D', '#A5AAA6'],
-      blocked_roads: '#8F252D',
-      rescue_routes: '#24563B',
-      alternate_routes: '#183D2B',
-    };
+    const colorMap: Record<string, unknown> = isDark
+      ? {
+          roads: ['case', ['get', 'flood_exposed'], '#FF7A85', '#9699C2'],
+          blocked_roads: '#FF7A85',
+          rescue_routes: '#6866FF',
+          alternate_routes: '#B8B8FF',
+        }
+      : {
+          roads: ['case', ['get', 'flood_exposed'], '#8F252D', '#A5AAA6'],
+          blocked_roads: '#8F252D',
+          rescue_routes: '#24563B',
+          alternate_routes: '#183D2B',
+        };
     map.addLayer({
       id: lineLayer,
       type: 'line',
@@ -1549,28 +1578,42 @@ function addStyledMapLayer(
   }
 
   const circleLayer = `relief360-${lid}-circle`;
-  const circleColors: Record<string, string> = {
-    buildings: '#A5AAA6',
-    affected_buildings: '#8F252D',
-    bridges: '#202321',
-    settlements: '#F5F5F2',
-    isolated_settlements: '#8F252D',
-    hospitals: '#FFFFFF',
-    schools: '#A5AAA6',
-    shelters: '#24563B',
-    government: '#202321',
-    critical_infra: '#8F252D',
-    rescue_teams: '#183D2B',
-  };
+  const circleColors: Record<string, string> = isDark
+    ? {
+        buildings: '#9699C2',
+        affected_buildings: '#FF7A85',
+        bridges: '#B8B8FF',
+        settlements: '#C9E8FF',
+        isolated_settlements: '#FF7A85',
+        hospitals: '#C9E8FF',
+        schools: '#B8B8FF',
+        shelters: '#B9F0D7',
+        government: '#B8B8FF',
+        critical_infra: '#FF7A85',
+        rescue_teams: '#B9F0D7',
+      }
+    : {
+        buildings: '#A5AAA6',
+        affected_buildings: '#8F252D',
+        bridges: '#202321',
+        settlements: '#F5F5F2',
+        isolated_settlements: '#8F252D',
+        hospitals: '#FFFFFF',
+        schools: '#A5AAA6',
+        shelters: '#24563B',
+        government: '#202321',
+        critical_infra: '#8F252D',
+        rescue_teams: '#183D2B',
+      };
   map.addLayer({
     id: circleLayer,
     type: 'circle',
     source: sourceId,
     paint: {
       'circle-radius': lid === 'isolated_settlements' || lid === 'hospitals' ? 7 : 5.5,
-      'circle-color': circleColors[lid] || '#FFFFFF',
+      'circle-color': circleColors[lid] || (isDark ? '#C9E8FF' : '#FFFFFF'),
       'circle-stroke-width': 1.5,
-      'circle-stroke-color': '#FFFFFF',
+      'circle-stroke-color': isDark ? '#0D0C16' : '#FFFFFF',
     },
   });
   bindClick(circleLayer);
@@ -1680,7 +1723,8 @@ function registerHazardIcons(map: maplibregl.Map) {
 function addClusteredDisastersLayer(
   map: maplibregl.Map,
   sourceId: string,
-  onSelectIncident: (detail: NationalIncidentMarkerDetail) => void
+  onSelectIncident: (detail: NationalIncidentMarkerDetail) => void,
+  isDark = false
 ) {
   map.addLayer({
     id: 'cc-active_disasters-clusters',
@@ -1688,10 +1732,12 @@ function addClusteredDisastersLayer(
     source: sourceId,
     filter: ['has', 'point_count'],
     paint: {
-      'circle-color': ['step', ['get', 'point_count'], '#183D2B', 5, '#24563B', 15, '#8F252D'],
+      'circle-color': isDark
+        ? ['step', ['get', 'point_count'], '#6866FF', 5, '#5250D6', 15, '#D94854']
+        : ['step', ['get', 'point_count'], '#183D2B', 5, '#24563B', 15, '#8F252D'],
       'circle-radius': ['step', ['get', 'point_count'], 16, 5, 21, 15, 26],
       'circle-stroke-width': 2,
-      'circle-stroke-color': '#FFFFFF',
+      'circle-stroke-color': isDark ? '#C9E8FF' : '#FFFFFF',
     },
   });
 
@@ -1734,21 +1780,35 @@ function addClusteredDisastersLayer(
     filter: ['!', ['has', 'point_count']],
     paint: {
       'circle-radius': 11,
-      'circle-color': [
-        'match',
-        ['get', 'severity'],
-        'critical',
-        '#8F252D',
-        'high',
-        '#183D2B',
-        'moderate',
-        '#24563B',
-        'low',
-        '#A5AAA6',
-        '#202321',
-      ],
+      'circle-color': isDark
+        ? [
+            'match',
+            ['get', 'severity'],
+            'critical',
+            '#FF7A85',
+            'high',
+            '#6866FF',
+            'moderate',
+            '#B8B8FF',
+            'low',
+            '#B9F0D7',
+            '#9699C2',
+          ]
+        : [
+            'match',
+            ['get', 'severity'],
+            'critical',
+            '#8F252D',
+            'high',
+            '#183D2B',
+            'moderate',
+            '#24563B',
+            'low',
+            '#A5AAA6',
+            '#202321',
+          ],
       'circle-stroke-width': 2,
-      'circle-stroke-color': '#FFFFFF',
+      'circle-stroke-color': isDark ? '#C9E8FF' : '#FFFFFF',
     },
   });
 
@@ -1822,7 +1882,8 @@ function addCommandCenterSecondaryLayer(
   lid: string,
   sourceId: string,
   floodOpacity: number,
-  onClickAsset: (featureType: string, featureId: string, incidentId?: string) => void
+  onClickAsset: (featureType: string, featureId: string, incidentId?: string) => void,
+  isDark = false
 ) {
   const bindClick = (layerName: string) => {
     map.on('click', layerName, (e) => {
@@ -1852,7 +1913,14 @@ function addCommandCenterSecondaryLayer(
         type: 'fill',
         source: sourceId,
         paint: {
-          'fill-color': lid === 'flood_risk' ? '#24563B' : '#A5AAA6',
+          'fill-color':
+            lid === 'flood_risk'
+              ? isDark
+                ? '#6866FF'
+                : '#24563B'
+              : isDark
+              ? '#9699C2'
+              : '#A5AAA6',
           'fill-opacity': lid === 'flood_risk' ? floodOpacity : 0.06,
         },
       });
@@ -1863,7 +1931,17 @@ function addCommandCenterSecondaryLayer(
       source: sourceId,
       paint: {
         'line-color':
-          lid === 'flood_risk' ? '#FFFFFF' : lid === 'admin_boundaries' ? '#24563B' : '#A5AAA6',
+          lid === 'flood_risk'
+            ? isDark
+              ? '#C9E8FF'
+              : '#FFFFFF'
+            : lid === 'admin_boundaries'
+            ? isDark
+              ? '#B8B8FF'
+              : '#24563B'
+            : isDark
+            ? '#9699C2'
+            : '#A5AAA6',
         'line-width': lid === 'admin_boundaries' ? 1.5 : 1.2,
         'line-dasharray': lid === 'flood_risk' ? [1, 0] : [3, 2],
       },
@@ -1872,16 +1950,27 @@ function addCommandCenterSecondaryLayer(
     return;
   }
 
-  const circleColors: Record<string, string> = {
-    cyclone_alerts: '#8F252D',
-    earthquake_activity: '#8F252D',
-    landslide_risk: '#202321',
-    fire_incidents: '#8F252D',
-    rescue_locations: '#183D2B',
-    relief_shelters: '#F5F5F2',
-    hospitals: '#FFFFFF',
-    population_exposure: '#A5AAA6',
-  };
+  const circleColors: Record<string, string> = isDark
+    ? {
+        cyclone_alerts: '#FF7A85',
+        earthquake_activity: '#FF7A85',
+        landslide_risk: '#F2C97D',
+        fire_incidents: '#FF7A85',
+        rescue_locations: '#B9F0D7',
+        relief_shelters: '#B9F0D7',
+        hospitals: '#C9E8FF',
+        population_exposure: '#9699C2',
+      }
+    : {
+        cyclone_alerts: '#8F252D',
+        earthquake_activity: '#8F252D',
+        landslide_risk: '#202321',
+        fire_incidents: '#8F252D',
+        rescue_locations: '#183D2B',
+        relief_shelters: '#F5F5F2',
+        hospitals: '#FFFFFF',
+        population_exposure: '#A5AAA6',
+      };
   const circleId = `cc-${lid}-circle`;
   map.addLayer({
     id: circleId,
@@ -1889,9 +1978,9 @@ function addCommandCenterSecondaryLayer(
     source: sourceId,
     paint: {
       'circle-radius': lid === 'hospitals' || lid === 'relief_shelters' ? 6 : 7,
-      'circle-color': circleColors[lid] || '#FFFFFF',
+      'circle-color': circleColors[lid] || (isDark ? '#C9E8FF' : '#FFFFFF'),
       'circle-stroke-width': 1.5,
-      'circle-stroke-color': '#080909',
+      'circle-stroke-color': isDark ? '#0D0C16' : '#080909',
       'circle-opacity': 0.9,
     },
   });

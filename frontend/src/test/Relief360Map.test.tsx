@@ -1,23 +1,21 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import maplibregl from 'maplibre-gl';
 import { Relief360Map } from '../components/Relief360Map';
 import { useIncident } from '../context/IncidentContext';
-import type { CommandCenterMapLayersResponse, MapConfig } from '../types/relief360';
+import type { CommandCenterMapLayersResponse } from '../types/relief360';
 import {
-  ENGLISH_NAME_TEXT_FIELD,
-  enforceEnglishVectorStyle,
-  formatCoordinatePair,
-} from '../utils/mapLanguage';
+  BASEMAP_DEFINITIONS,
+  normalizeBasemapId,
+} from '../services/basemapConfig';
 
 vi.mock('../context/IncidentContext', () => ({
   useIncident: vi.fn(),
 }));
 
-function mockIncidentContext(mapConfig: MapConfig | null) {
+function mockIncidentContext() {
   vi.mocked(useIncident).mockReturnValue({
     health: null,
-    mapConfig,
+    mapConfig: null,
     incidents: [],
     activeIncident: null,
     summary: null,
@@ -35,207 +33,126 @@ function mockIncidentContext(mapConfig: MapConfig | null) {
   });
 }
 
-describe('English vector basemap rendering & label enforcement', () => {
+describe('RESQ-X-1 Leaflet InteractiveMap Port', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    (globalThis as Record<string, unknown>).__lastPendingTileHandlers = undefined;
+    (globalThis as Record<string, unknown>).__tileHandlersByUrl = undefined;
+    (globalThis as Record<string, unknown>).__lastMapEventHandlers = undefined;
   });
 
-  it('loads OpenFreeMap vector style with English-only symbol expressions and no CSS invert on dark vector', async () => {
-    const OriginalMap = maplibregl.Map;
-    const basemapInstances: maplibregl.Map[] = [];
-    const mapSpy = vi
-      .spyOn(maplibregl, 'Map')
-      .mockImplementation(function (this: maplibregl.Map, opts: maplibregl.MapOptions): maplibregl.Map {
-        const inst = new OriginalMap(opts);
-        if (opts.interactive === false) {
-          basemapInstances.push(inst);
-        }
-        return inst;
-      });
-
-    const sampleUpstreamStyle = {
-      version: 8,
-      sources: {
-        openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
-      },
-      layers: [
-        { id: 'background', type: 'background', paint: { 'background-color': 'rgb(12,12,12)' } },
-        {
-          id: 'place_country_major',
-          type: 'symbol',
-          source: 'openmaptiles',
-          'source-layer': 'place',
-          layout: {
-            'text-field': [
-              'case',
-              ['has', 'name:nonlatin'],
-              ['concat', ['get', 'name:latin'], '\n', ['get', 'name:nonlatin']],
-              ['coalesce', ['get', 'name_en'], ['get', 'name']],
-            ],
-          },
-        },
-        {
-          id: 'highway_name_motorway',
-          type: 'symbol',
-          source: 'openmaptiles',
-          'source-layer': 'transportation_name',
-          layout: { 'text-field': ['to-string', ['get', 'ref']] },
-        },
-      ],
-    };
-
-    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes('/api/map/styles/dark')) {
-        return new Response(JSON.stringify(sampleUpstreamStyle), { status: 200 });
-      }
-      return new Response('{}', { status: 404 });
-    }) as typeof fetch;
-
-    mockIncidentContext(null);
+  it('renders Google Satellite Hybrid cleanly without watermark, attribution, state pills, or overview polygons', () => {
+    mockIncidentContext();
 
     render(<Relief360Map />);
 
-    expect(screen.queryByText('Interactive Map Fallback')).not.toBeInTheDocument();
-    expect(mapSpy).toHaveBeenCalledTimes(2);
+    const mapEl = screen.getByTestId('leaflet-map-container');
+    expect(mapEl).toBeInTheDocument();
+    expect(mapEl).toHaveAttribute('data-attribution-control', 'false');
+    expect(screen.getByTestId('map-top-toolbar')).toBeInTheDocument();
 
-    const basemapOptions = mapSpy.mock.calls[0]?.[0];
-    expect(basemapOptions?.interactive).toBe(false);
+    const tileLayers = screen.getAllByTestId('leaflet-tile-layer');
+    expect(tileLayers[0]).toHaveAttribute(
+      'data-url',
+      BASEMAP_DEFINITIONS.satellite.layers[0].url
+    );
+    expect(tileLayers[0]).toHaveAttribute('data-classname', 'google-satellite-tiles');
 
-    const overlayStyle = mapSpy.mock.calls[1]?.[0]?.style as maplibregl.StyleSpecification;
-    expect(overlayStyle.sources).toEqual({});
-    expect(overlayStyle.layers).toEqual([]);
+    expect(screen.getByText('MAP LAYERS')).toBeInTheDocument();
+    expect(screen.getByLabelText('Basemap provider')).toHaveTextContent('Satellite');
+    expect(screen.getByLabelText('Theater quick jump')).toBeInTheDocument();
+    expect(screen.queryByTestId('basemap-watermark')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('leaflet-geojson')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('leaflet-polygon')).not.toBeInTheDocument();
+    expect(screen.queryAllByTestId('leaflet-marker')).toHaveLength(0);
+    expect(screen.queryByTestId('map-legend-panel')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('Toggle map legend'));
+    expect(screen.getByTestId('map-legend-panel')).toBeInTheDocument();
+    expect(screen.getByText('Flood SAR')).toBeInTheDocument();
+    expect(screen.getByText('State Border')).toBeInTheDocument();
+    expect(screen.getByLabelText('Zoom in')).toBeInTheDocument();
+    expect(screen.getByLabelText('Zoom out')).toBeInTheDocument();
+    expect(screen.getByLabelText('National overview')).toBeInTheDocument();
+  });
+
+  it('opens SatelliteBasemapPopover and promotes Dark Mode ESRI dual tiles on tile load', async () => {
+    mockIncidentContext();
+    render(<Relief360Map />);
+
+    fireEvent.click(screen.getByLabelText('Basemap provider'));
+
+    expect(screen.getByText('Map Style Selector')).toBeInTheDocument();
+    expect(screen.getByText('GOOGLE SATELLITE')).toBeInTheDocument();
+    expect(screen.getByText('TOPOGRAPHIC 3D')).toBeInTheDocument();
+    expect(screen.getByText('DARK CANVAS')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Dark Mode'));
+
+    const layersWhileLoading = screen.getAllByTestId('leaflet-tile-layer');
+    const pendingDark = layersWhileLoading.find(
+      (el) => el.getAttribute('data-url') === BASEMAP_DEFINITIONS.dark.layers[0].url
+    );
+    expect(pendingDark).toBeDefined();
+
+    const byUrl = (globalThis as Record<string, unknown>).__tileHandlersByUrl as
+      | Record<string, { tileload?: () => void; load?: () => void }>
+      | undefined;
+    const handlers = byUrl?.[BASEMAP_DEFINITIONS.dark.layers[0].url];
+
+    act(() => {
+      handlers?.tileload?.();
+      handlers?.load?.();
+    });
 
     await waitFor(() => {
-      expect(basemapInstances[0]?.setStyle).toHaveBeenCalledTimes(1);
+      const activeLayers = screen.getAllByTestId('leaflet-tile-layer');
+      expect(
+        activeLayers.some(
+          (el) => el.getAttribute('data-url') === BASEMAP_DEFINITIONS.dark.layers[0].url
+        )
+      ).toBe(true);
+      expect(
+        activeLayers.some(
+          (el) => el.getAttribute('data-url') === BASEMAP_DEFINITIONS.dark.layers[1].url
+        )
+      ).toBe(true);
     });
 
-    const appliedStyle = (
-      basemapInstances[0].setStyle as unknown as ReturnType<typeof vi.fn>
-    ).mock.calls[0][0] as maplibregl.StyleSpecification;
-    const countryLayer = appliedStyle.layers.find((l) => l.id === 'place_country_major') as
-      | { layout?: Record<string, unknown> }
-      | undefined;
-    const shieldLayer = appliedStyle.layers.find((l) => l.id === 'highway_name_motorway') as
-      | { layout?: Record<string, unknown> }
-      | undefined;
-
-    expect(countryLayer?.layout?.['text-field']).toEqual(ENGLISH_NAME_TEXT_FIELD);
-    expect(JSON.stringify(countryLayer?.layout?.['text-field'])).not.toContain('name:nonlatin');
-    expect(shieldLayer?.layout?.['text-field']).toEqual(['to-string', ['get', 'ref']]);
-
-    const tileWrapper = screen.getByTestId('resqx-basemap-tiles');
-    expect(tileWrapper).not.toHaveClass('resqx-dark-tile-layer');
-    expect(screen.getByText(/© OpenFreeMap/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Basemap provider')).toHaveTextContent('Dark Mode');
   });
 
-  it('isolates dark raster filter strictly to raster osm_dark basemaps and removes it on satellite switch', () => {
-    mockIncidentContext({
-      default_basemap: 'osm_dark',
-      basemaps: [
-        {
-          id: 'osm_dark',
-          label: 'Legacy Raster Dark Mode',
-          kind: 'raster',
-          tiles: ['https://tiles.example.org/{z}/{x}/{y}.png'],
-          attribution: '© OpenStreetMap contributors',
-          max_zoom: 19,
-          is_satellite: false,
-          notice: 'Raster fallback.',
-        },
-        {
-          id: 'esri_world_imagery',
-          label: 'Esri World Imagery',
-          kind: 'satellite',
-          tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-          attribution: 'Tiles © Esri',
-          max_zoom: 18,
-          is_satellite: true,
-          notice: 'Reference satellite.',
-        },
-      ],
-      terrain: { enabled: false, tile_url: null, notice: 'Terrain not configured' },
-      default_center: [78.9629, 22.5937],
-      default_zoom: 4.3,
-    });
-
+  it('opens Tactical Map Layers control and full categorized drawer', () => {
+    mockIncidentContext();
     render(<Relief360Map />);
 
-    const tileWrapper = screen.getByTestId('resqx-basemap-tiles');
-    expect(tileWrapper).toHaveClass('resqx-dark-tile-layer');
+    fireEvent.click(screen.getByText('MAP LAYERS'));
+    expect(screen.getByText('Tactical Map Layers')).toBeInTheDocument();
+    expect(screen.getByText('India State Borders & Labels')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Basemap provider'), {
-      target: { value: 'esri_world_imagery' },
-    });
-
-    expect(tileWrapper).not.toHaveClass('resqx-dark-tile-layer');
+    fireEvent.click(screen.getByText('Full Categorized Drawer'));
+    expect(screen.getByText('Flood analysis')).toBeInTheDocument();
+    expect(screen.getByText('Survey of India state boundaries')).toBeInTheDocument();
   });
 
-  it('rewrites all non-shield style layers to English-first and formats global hemisphere coordinates', () => {
-    const rewritten = enforceEnglishVectorStyle(
-      {
-        version: 8,
-        sources: {},
-        layers: [
-          {
-            id: 'water_name',
-            type: 'symbol',
-            source: 'openmaptiles',
-            layout: { 'text-field': ['concat', ['get', 'name:latin'], '\n', ['get', 'name:nonlatin']] },
-          },
-          {
-            id: 'highway-shield-non-us',
-            type: 'symbol',
-            source: 'openmaptiles',
-            layout: { 'text-field': ['to-string', ['get', 'ref']] },
-          },
-        ],
-      } as maplibregl.StyleSpecification,
-      'osm_standard'
-    );
-    const waterLayer = rewritten.layers[0] as { layout?: Record<string, unknown> };
-    const shieldLayer = rewritten.layers[1] as { layout?: Record<string, unknown> };
-    expect(waterLayer.layout?.['text-field']).toEqual(ENGLISH_NAME_TEXT_FIELD);
-    expect(shieldLayer.layout?.['text-field']).toEqual(['to-string', ['get', 'ref']]);
-
-    expect(formatCoordinatePair(18.5204, 73.8567)).toBe('18.5204° N, 73.8567° E');
-    expect(formatCoordinatePair(-23.5505, -46.6333)).toBe('23.5505° S, 46.6333° W');
-  });
-
-  it('registers clustered Command Center layers without text-field glyph dependency', async () => {
-    const OriginalMap = maplibregl.Map;
-    const instances: maplibregl.Map[] = [];
-    vi.spyOn(maplibregl, 'Map').mockImplementation(function (
-      this: maplibregl.Map,
-      opts: maplibregl.MapOptions
-    ): maplibregl.Map {
-      const inst = new OriginalMap(opts);
-      const originalOn = inst.on.bind(inst);
-      inst.on = vi.fn((event: string, ...args: unknown[]) => {
-        if (event === 'load' && typeof args[0] === 'function') {
-          (args[0] as () => void)();
-        }
-        return originalOn(event as never, ...(args as [never]));
-      }) as unknown as typeof inst.on;
-      instances.push(inst);
-      return inst;
-    });
-
-    mockIncidentContext(null);
+  it('adapts RELIEF360 Command Center GeoJSON incidents into Leaflet markers with selection callbacks', () => {
+    mockIncidentContext();
+    const onSelectNationalIncident = vi.fn();
+    const onSelectIncidentDetail = vi.fn();
 
     const nationalMapData: CommandCenterMapLayersResponse = {
       generated_at: '2026-12-17T06:00:00Z',
       default_center: [78.9629, 22.5937],
       default_zoom: 4.3,
       boundaries_available: false,
-      boundaries_notice: 'No boundaries loaded.',
+      boundaries_notice: 'Survey of India boundaries active.',
       observation_summary: {
         available: true,
         last_observation_time: '2026-12-17T05:00:00Z',
         sensor: 'Sentinel-1',
         provider: 'demo_sample',
         is_demo: true,
-        notice: 'DEMO sample satellite observation (not live feed).',
+        notice: 'DEMO sample satellite observation.',
       },
       layers: {
         active_disasters: {
@@ -248,7 +165,13 @@ describe('English vector basemap rendering & label enforcement', () => {
               type: 'Feature',
               id: 'inc_1',
               geometry: { type: 'Point', coordinates: [92.12, 26.2] },
-              properties: { id: 'inc_1', name: 'Assam Floods', hazard_type: 'flood', severity: 'high' },
+              properties: {
+                id: 'inc_1',
+                name: 'Assam Floods',
+                hazard_type: 'flood',
+                severity: 'high',
+                coordinates: [92.12, 26.2],
+              },
             },
           ],
         },
@@ -260,69 +183,210 @@ describe('English vector basemap rendering & label enforcement', () => {
         commandCenterMode
         nationalMapData={nationalMapData}
         onRefreshMap={vi.fn()}
+        onSelectNationalIncident={onSelectNationalIncident}
+        onSelectIncidentDetail={onSelectIncidentDetail}
       />
     );
 
-    const overlayInstance = instances[1];
-    expect(overlayInstance).toBeDefined();
-
-    await waitFor(() => {
-      expect(overlayInstance.addSource).toHaveBeenCalledWith(
-        'src-cc-active_disasters',
-        expect.objectContaining({ cluster: true, clusterMaxZoom: 9 })
-      );
-    });
-
-    const addedLayers = (overlayInstance.addLayer as unknown as ReturnType<typeof vi.fn>).mock.calls.map(
-      (c) => c[0] as { id: string; layout?: Record<string, unknown> }
+    const markers = screen.getAllByTestId('leaflet-marker');
+    const incMarker = markers.find(
+      (m) => m.getAttribute('data-position') === JSON.stringify([26.2, 92.12])
     );
-    const clusterCountLayer = addedLayers.find((l) => l.id === 'cc-active_disasters-cluster-count');
-    expect(clusterCountLayer).toBeDefined();
-    expect(clusterCountLayer?.layout?.['text-field']).toBeUndefined();
-    expect(clusterCountLayer?.layout?.['icon-image']).toBeDefined();
+    expect(incMarker).toBeDefined();
 
+    fireEvent.click(incMarker!);
+    expect(onSelectNationalIncident).toHaveBeenCalledWith('inc_1');
+    expect(onSelectIncidentDetail).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'inc_1', name: 'Assam Floods' })
+    );
     expect(screen.getByLabelText('Search state, district, or location')).toBeInTheDocument();
-    expect(screen.getByText('Map Legend')).toBeInTheDocument();
-    expect(screen.getByText(/Last Satellite Observation/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Refresh map')).toBeInTheDocument();
   });
 
-  it('surfaces a non-blocking basemap warning on tile error and clears once loaded', async () => {
-    const OriginalMap = maplibregl.Map;
-    const listeners: Record<string, Array<(ev?: unknown) => void>> = {};
-    vi.spyOn(maplibregl, 'Map').mockImplementation(function (
-      this: maplibregl.Map,
-      opts: maplibregl.MapOptions
-    ): maplibregl.Map {
-      const inst = new OriginalMap(opts);
-      const isBasemap = opts.interactive === false;
-      if (isBasemap) {
-        inst.on = vi.fn((event: string, cb: (ev?: unknown) => void) => {
-          listeners[event] = listeners[event] || [];
-          listeners[event].push(cb);
-          return inst;
-        }) as unknown as typeof inst.on;
-      }
-      return inst;
+  it('centers on India in commandCenterMode even with an active incident and toggles Theater quick jumps', () => {
+    vi.mocked(useIncident).mockReturnValue({
+      health: null,
+      mapConfig: null,
+      incidents: [],
+      activeIncident: {
+        id: 'inc_1',
+        name: 'Assam Floods',
+        hazard_type: 'flood',
+        severity: 'high',
+        status: 'active',
+        state: 'Assam',
+        district: 'Cachar',
+        centroid: [92.7789, 24.8333],
+      } as never,
+      summary: null,
+      availability: null,
+      selectedFeature: null,
+      featureLoading: false,
+      loading: false,
+      error: null,
+      selectIncident: vi.fn(),
+      refreshIncidents: vi.fn(),
+      inspectFeature: vi.fn(),
+      clearFeature: vi.fn(),
+      copilotOpen: false,
+      setCopilotOpen: vi.fn(),
     });
-    mockIncidentContext(null);
 
+    render(<Relief360Map commandCenterMode onRefreshMap={vi.fn()} />);
+
+    const mapEl = screen.getByTestId('leaflet-map-container');
+    expect(mapEl).toHaveAttribute('data-center', JSON.stringify([22.5937, 78.9629]));
+    expect(mapEl).toHaveAttribute('data-zoom', '5');
+
+    fireEvent.click(screen.getByLabelText('Theater quick jump'));
+    expect(screen.getByText('THEATER')).toBeInTheDocument();
+    expect(screen.getByText('⚡ Silchar')).toBeInTheDocument();
+    expect(screen.getByText('Guwahati')).toBeInTheDocument();
+    expect(screen.getByText('Chamoli')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('⚡ Silchar'));
+    expect(screen.getByTestId('leaflet-map-container')).toHaveAttribute(
+      'data-center',
+      JSON.stringify([24.8333, 92.7789])
+    );
+    expect(screen.getByTestId('leaflet-map-container')).toHaveAttribute('data-zoom', '12');
+  });
+
+  it('hides flood polygons and region highlights in India Overview and shows them only when an incident is selected', () => {
+    vi.mocked(useIncident).mockReturnValue({
+      health: null,
+      mapConfig: null,
+      incidents: [],
+      activeIncident: {
+        id: 'inc_1',
+        name: 'Assam Floods',
+        hazard_type: 'flood',
+        severity: 'high',
+        status: 'active',
+        state: 'Assam',
+        district: 'Cachar',
+        centroid: [92.7789, 24.8333],
+      } as never,
+      summary: null,
+      availability: null,
+      selectedFeature: null,
+      featureLoading: false,
+      loading: false,
+      error: null,
+      selectIncident: vi.fn(),
+      refreshIncidents: vi.fn(),
+      inspectFeature: vi.fn(),
+      clearFeature: vi.fn(),
+      copilotOpen: false,
+      setCopilotOpen: vi.fn(),
+    });
+
+    const nationalMapData: CommandCenterMapLayersResponse = {
+      generated_at: '2026-12-17T06:00:00Z',
+      default_center: [78.9629, 22.5937],
+      default_zoom: 4.3,
+      boundaries_available: false,
+      boundaries_notice: 'Clean overview',
+      observation_summary: {
+        available: false,
+        is_demo: false,
+        notice: 'None',
+      },
+      layers: {
+        active_disasters: {
+          type: 'FeatureCollection',
+          layer: 'active_disasters',
+          status: 'available',
+          source_attribution: 'RELIEF360',
+          features: [
+            {
+              type: 'Feature',
+              id: 'inc_1',
+              geometry: { type: 'Point', coordinates: [92.7789, 24.8333] },
+              properties: {
+                id: 'inc_1',
+                name: 'Assam Floods',
+                hazard_type: 'flood',
+                severity: 'high',
+                coordinates: [92.7789, 24.8333],
+              },
+            },
+          ],
+        },
+        flood_risk: {
+          type: 'FeatureCollection',
+          layer: 'flood_risk',
+          status: 'available',
+          source_attribution: 'RELIEF360',
+          features: [
+            {
+              type: 'Feature',
+              id: 'fp_1',
+              geometry: {
+                type: 'Polygon',
+                coordinates: [
+                  [
+                    [92.7, 24.8],
+                    [92.8, 24.8],
+                    [92.8, 24.9],
+                    [92.7, 24.8],
+                  ],
+                ],
+              },
+              properties: { id: 'fp_1', incident_id: 'inc_1', severity: 'high', depth_estimate_m: 1.8 },
+            },
+          ],
+        },
+      },
+    };
+
+    const { rerender } = render(
+      <Relief360Map
+        commandCenterMode
+        hasSelectedIncident={false}
+        nationalMapData={nationalMapData}
+      />
+    );
+
+    // Overview hides polygons and shaded state/district overlays; only clickable incident marker shows
+    expect(screen.queryByTestId('leaflet-polygon')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('leaflet-geojson')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('leaflet-marker')).toHaveLength(1);
+
+    // Selecting an incident reveals its flood polygon and selected-state overlay (without state label pills)
+    rerender(
+      <Relief360Map
+        commandCenterMode
+        hasSelectedIncident
+        nationalMapData={nationalMapData}
+      />
+    );
+    expect(screen.getAllByTestId('leaflet-polygon').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByTestId('leaflet-geojson')).toBeInTheDocument();
+    expect(screen.getAllByTestId('leaflet-marker')).toHaveLength(1);
+  });
+
+  it('drops tactical Inspect Pin on double-click and normalizes basemap aliases', () => {
+    mockIncidentContext();
     render(<Relief360Map />);
 
-    expect(listeners.error?.length).toBeGreaterThan(0);
-    act(() => {
-      listeners.error.forEach((cb) => cb());
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText(/Basemap tiles failed to load/i)).toBeInTheDocument();
-    });
+    const mapHandlers = (globalThis as Record<string, unknown>).__lastMapEventHandlers as
+      | { dblclick?: (e: { latlng: { lat: number; lng: number }; originalEvent: unknown }) => void }
+      | undefined;
+    expect(mapHandlers?.dblclick).toBeDefined();
 
     act(() => {
-      listeners.sourcedata.forEach((cb) => cb({ isSourceLoaded: true }));
+      mapHandlers?.dblclick?.({
+        latlng: { lat: 24.8333, lng: 92.7789 },
+        originalEvent: {},
+      });
     });
 
-    await waitFor(() => {
-      expect(screen.queryByText(/Basemap tiles failed to load/i)).not.toBeInTheDocument();
-    });
+    expect(screen.getByTestId('leaflet-popup')).toBeInTheDocument();
+    expect(screen.getByText(/Pinned Point \[24\.8333, 92\.7789\]/)).toBeInTheDocument();
+
+    expect(normalizeBasemapId('topo')).toBe('terrain');
+    expect(normalizeBasemapId('tactical-dark')).toBe('dark');
+    expect(normalizeBasemapId('unknown')).toBe('satellite');
   });
 });

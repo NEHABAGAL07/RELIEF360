@@ -1,9 +1,9 @@
 @import "tailwindcss";
-@import "maplibre-gl/dist/maplibre-gl.css";
+@import "leaflet/dist/leaflet.css";
 @import "./motion/motion.css";
 @import "./styles/theme-tokens.css";
 @import "./styles/components.css";
-@import "./styles/maplibre-and-motion.css";
+@import "./styles/leaflet-map.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

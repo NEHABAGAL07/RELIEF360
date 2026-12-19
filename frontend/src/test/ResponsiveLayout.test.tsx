@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import maplibregl from 'maplibre-gl';
 import { AppShell } from '../components/AppShell';
 import { Relief360Map } from '../components/Relief360Map';
+import { mockLeafletMapInstance } from './setup';
 import { useIncident } from '../context/IncidentContext';
 import { ThemeProvider } from '../context/ThemeContext';
 import { useResizableSidebar } from '../components/copilot/useResizableSidebar';
@@ -138,16 +138,7 @@ describe('Responsive UI, Map ResizeObserver & Adaptive Navigation', () => {
         return 1;
       });
 
-    const instances: maplibregl.Map[] = [];
-    const OriginalMap = maplibregl.Map;
-    vi.spyOn(maplibregl, 'Map').mockImplementation(function (
-      this: maplibregl.Map,
-      opts: maplibregl.MapOptions
-    ): maplibregl.Map {
-      const inst = new OriginalMap(opts);
-      instances.push(inst);
-      return inst;
-    });
+    mockLeafletMapInstance.invalidateSize.mockClear();
 
     mockContext();
     const { unmount } = render(<Relief360Map />);
@@ -157,8 +148,7 @@ describe('Responsive UI, Map ResizeObserver & Adaptive Navigation', () => {
       callbacks.forEach((cb) => cb([], {} as ResizeObserver));
     });
 
-    expect(instances[0]?.resize).toHaveBeenCalled();
-    expect(instances[1]?.resize).toHaveBeenCalled();
+    expect(mockLeafletMapInstance.invalidateSize).toHaveBeenCalled();
 
     unmount();
     expect(disconnectSpy).toHaveBeenCalled();

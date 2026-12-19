@@ -174,6 +174,7 @@ export function useCommandCenterData({
   const handleFocusIntelligenceItem = (item: IntelligenceItem) => {
     if (item.incident_id) {
       selectIncident(item.incident_id);
+      setScopeMode('incident');
     }
     if (item.bbox && item.bbox.length === 4) {
       setFlyTarget({ bbox: item.bbox, key: `${item.id}_${Date.now()}` });
@@ -185,6 +186,7 @@ export function useCommandCenterData({
   const handleSelectActivityEvent = (ev: ActivityEvent) => {
     if (ev.incident_id) {
       selectIncident(ev.incident_id);
+      setScopeMode('incident');
     }
     if (ev.coordinates && ev.coordinates.length === 2) {
       setFlyTarget({ center: ev.coordinates, zoom: 11, key: `${ev.id}_${Date.now()}` });

@@ -269,7 +269,8 @@ describe('RELIEF360 Phase 1 Application Shell', () => {
       expect(screen.getAllByText(/DEMO DATA/i).length).toBeGreaterThan(0);
     });
 
-    expect(screen.getByText(/© OpenStreetMap contributors/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Basemap provider')).toBeInTheDocument();
+    expect(screen.queryByTestId('basemap-watermark')).not.toBeInTheDocument();
     expect(screen.getAllByText(/Unavailable/i).length).toBeGreaterThan(0);
 
     // Top bar selector defaults to Live on initial load and exposes Live + Archive / Ops DB

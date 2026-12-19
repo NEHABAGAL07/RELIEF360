@@ -462,6 +462,10 @@ export const InteractiveMapChrome: React.FC<InteractiveMapChromeProps> = ({
               className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 bg-[#0a0f1d]/95 backdrop-blur-md px-3 py-1.5 rounded-lg border border-slate-700/80 text-[10px] font-mono text-slate-300 shadow-2xl"
             >
               <div className="flex items-center space-x-1">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#8b1a1a] border border-slate-200/90" />
+                <span>Affected Footprint</span>
+              </div>
+              <div className="flex items-center space-x-1">
                 <span className="w-2.5 h-2.5 rounded bg-cyan-400 opacity-70" />
                 <span>Flood SAR</span>
               </div>

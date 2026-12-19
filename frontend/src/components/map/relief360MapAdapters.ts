@@ -1,5 +1,7 @@
 import type { Feature, Geometry } from 'geojson';
 import type {
+  AffectedAreaAnnotations,
+  AffectedAreaPolygon,
   Bridge,
   FloodPolygon,
   InfrastructureAsset,
@@ -315,10 +317,51 @@ export function adaptNationalPolygonLayer(
   return out;
 }
 
+export function adaptAffectedAreaFeatures(features: Feature[]): AffectedAreaPolygon[] {
+  const out: AffectedAreaPolygon[] = [];
+  for (const f of features) {
+    const p = (f.properties || {}) as Record<string, unknown>;
+    const ringsList = extractPolygonRings(f.geometry);
+    if (!ringsList.length) continue;
+    const outerRings: [number, number][][] = [];
+    for (const poly of ringsList) {
+      const outer = poly[0] || [];
+      if (outer.length >= 3) {
+        outerRings.push(outer.map(([lon, lat]) => [lat, lon] as [number, number]));
+      }
+    }
+    if (!outerRings.length) continue;
+
+    out.push({
+      id: String(p.id || f.id || out.length),
+      incidentId: String(p.incident_id || p.id || ''),
+      name: String(p.name || 'Affected Area'),
+      hazardType: String(p.hazard_type || 'flood').toLowerCase(),
+      severity: String(p.severity || 'unknown').toLowerCase(),
+      status: String(p.status || 'monitoring'),
+      dataRole: String(p.data_role || 'historical_reference'),
+      isDemo: Boolean(p.is_demo),
+      isEstimatedBoundary: Boolean(p.is_estimated_boundary),
+      boundaryPrecision: String(p.boundary_precision || 'incident_footprint'),
+      areaKm2: typeof p.area_km2 === 'number' ? p.area_km2 : null,
+      confidence: typeof p.confidence === 'number' ? p.confidence : null,
+      sourceData: String(p.source_data || 'RELIEF360 Incident Boundary'),
+      processingTimestamp: p.processing_timestamp ? String(p.processing_timestamp) : undefined,
+      limitations: p.limitations ? String(p.limitations) : undefined,
+      state: p.state ? String(p.state) : null,
+      district: p.district ? String(p.district) : null,
+      positions: outerRings,
+      annotations: (p.annotations as AffectedAreaAnnotations | null | undefined) || null,
+    });
+  }
+  return out;
+}
+
 export function extractIncidentFeatureCollections(
   rawLayers: Record<string, GeoJSONLayerResponse>
 ) {
   const floodPolys = adaptFloodFeatures(rawLayers.flood?.features || []);
+  const affectedAreas = adaptAffectedAreaFeatures(rawLayers.affected_area?.features || []);
   const allRoads = adaptRoadFeatures([
     ...(rawLayers.roads?.features || []),
     ...(rawLayers.blocked_roads?.features || []),
@@ -347,6 +390,7 @@ export function extractIncidentFeatureCollections(
 
   return {
     floodPolygons: floodPolys,
+    affectedAreas,
     roads: dedupRoads,
     routes,
     settlements: dedupSettlements,

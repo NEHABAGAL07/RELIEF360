@@ -389,4 +389,130 @@ describe('RESQ-X-1 Leaflet InteractiveMap Port', () => {
     expect(normalizeBasemapId('tactical-dark')).toBe('dark');
     expect(normalizeBasemapId('unknown')).toBe('satellite');
   });
+
+  it('renders realistic landslide affected footprint, CROWN/TOE annotations, scale HUD, and opens detail on click', () => {
+    const inspectFeature = vi.fn();
+    vi.mocked(useIncident).mockReturnValue({
+      health: null,
+      mapConfig: null,
+      incidents: [],
+      activeIncident: null,
+      summary: null,
+      availability: null,
+      selectedFeature: null,
+      featureLoading: false,
+      loading: false,
+      error: null,
+      selectIncident: vi.fn(),
+      refreshIncidents: vi.fn(),
+      inspectFeature,
+      clearFeature: vi.fn(),
+      copilotOpen: false,
+      setCopilotOpen: vi.fn(),
+    });
+
+    const landslideMapData: CommandCenterMapLayersResponse = {
+      generated_at: '2026-03-01T00:00:00Z',
+      default_center: [78.9629, 22.5937],
+      default_zoom: 4.3,
+      boundaries_available: true,
+      boundaries_notice: 'Reference footprint loaded',
+      observation_summary: {
+        available: true,
+        is_demo: false,
+        notice: 'NRSC reference interpretation',
+      },
+      layers: {
+        active_disasters: {
+          type: 'FeatureCollection',
+          layer: 'active_disasters',
+          status: 'available',
+          source_attribution: 'RELIEF360',
+          features: [
+            {
+              type: 'Feature',
+              id: 'inc_hist_wayanad_2024',
+              geometry: { type: 'Point', coordinates: [76.15, 11.486] },
+              properties: {
+                id: 'inc_hist_wayanad_2024',
+                feature_type: 'incident_marker',
+                name: 'Wayanad Mundakkai–Chooralmala Landslides (July 2024)',
+                hazard_type: 'landslide',
+                severity: 'critical',
+                status: 'archived',
+                is_demo: false,
+              },
+            },
+          ],
+        },
+        admin_boundaries: {
+          type: 'FeatureCollection',
+          layer: 'admin_boundaries',
+          status: 'available',
+          source_attribution: 'NRSC / NDMA',
+          features: [
+            {
+              type: 'Feature',
+              id: 'area_inc_hist_wayanad_2024',
+              geometry: {
+                type: 'Polygon',
+                coordinates: [
+                  [
+                    [76.1332, 11.4646],
+                    [76.1462, 11.4788],
+                    [76.1618, 11.4981],
+                    [76.1548, 11.4954],
+                    [76.1332, 11.4646],
+                  ],
+                ],
+              },
+              properties: {
+                id: 'inc_hist_wayanad_2024',
+                incident_id: 'inc_hist_wayanad_2024',
+                feature_type: 'incident_boundary',
+                name: 'Wayanad Mundakkai–Chooralmala Landslides (July 2024)',
+                hazard_type: 'landslide',
+                severity: 'critical',
+                status: 'archived',
+                data_role: 'historical_reference',
+                is_estimated_boundary: false,
+                boundary_precision: 'historical_reference_trace',
+                area_km2: 1.84,
+                confidence: 0.92,
+                source_data: 'NRSC / ISRO & NDMA',
+                annotations: {
+                  crown: { label: 'CROWN', subtitle: '~1,550 m', lat: 11.4654, lon: 76.1354 },
+                  toe: { label: 'TOE', subtitle: '~850 m', lat: 11.5032, lon: 76.162 },
+                  flow_path: [
+                    [11.4682, 76.1372],
+                    [11.4856, 76.1544],
+                    [11.5015, 76.1618],
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      },
+    };
+
+    render(
+      <Relief360Map
+        commandCenterMode
+        hasSelectedIncident
+        nationalMapData={landslideMapData}
+      />
+    );
+
+    const hud = screen.getByTestId('map-scale-north-hud');
+    expect(hud).toBeInTheDocument();
+    expect(screen.getByLabelText('North arrow')).toBeInTheDocument();
+
+    const polygons = screen.getAllByTestId('leaflet-polygon');
+    expect(polygons.length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByTestId('leaflet-polyline')).toBeInTheDocument();
+
+    fireEvent.click(polygons[0]);
+    expect(inspectFeature).toHaveBeenCalledWith('incident_boundary', 'inc_hist_wayanad_2024');
+  });
 });

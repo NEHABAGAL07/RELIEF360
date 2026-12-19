@@ -3,6 +3,7 @@ import type { Polygon } from 'geojson';
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
 import type {
+  AffectedAreaPolygon,
   Bridge,
   FloodPolygon,
   InfrastructureAsset,
@@ -24,6 +25,7 @@ import type {
 import { InteractiveMap } from './map/InteractiveMap';
 import { DEFAULT_TACTICAL_LAYERS } from './map/MapLayersPanel';
 import {
+  adaptAffectedAreaFeatures,
   adaptAssetFeatures,
   adaptFloodFeatures,
   adaptNationalPolygonLayer,
@@ -97,7 +99,9 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
 
     let cancelled = false;
     const requestedLayerKeys: string[] = [];
-    if (layers.floodExtent) requestedLayerKeys.push('flood');
+    if (layers.floodExtent) {
+      requestedLayerKeys.push('flood', 'affected_area');
+    }
     if (layers.roads) requestedLayerKeys.push('roads');
     if (layers.blockedRoads) requestedLayerKeys.push('blocked_roads');
     if (layers.bridges) requestedLayerKeys.push('bridges');
@@ -170,6 +174,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       if (!isIncidentSelected) {
         return {
           floodPolygons: [] as FloodPolygon[],
+          affectedAreas: [] as AffectedAreaPolygon[],
           settlements: [] as Settlement[],
           bridges: [] as Bridge[],
           roads: [] as RoadSegment[],
@@ -185,8 +190,18 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       const natFloodPolygons = adaptFloodFeatures(l.flood_risk?.features || []).filter(
         (fp) => !fp.incident_id || !activeIncident?.id || fp.incident_id === activeIncident.id
       );
+      const natAffectedAreas = adaptAffectedAreaFeatures(
+        (l.admin_boundaries?.features || []).filter(
+          (f) => f.properties?.feature_type === 'incident_boundary'
+        )
+      ).filter((a) => !a.incidentId || !activeIncident?.id || a.incidentId === activeIncident.id);
       const nationalPolygons: NationalPolygonFeature[] = [
-        ...adaptNationalPolygonLayer(l.admin_boundaries?.features || [], 'admin_boundaries'),
+        ...adaptNationalPolygonLayer(
+          (l.admin_boundaries?.features || []).filter(
+            (f) => f.properties?.feature_type !== 'incident_boundary'
+          ),
+          'admin_boundaries'
+        ),
         ...adaptNationalPolygonLayer(
           l.satellite_footprints?.features || [],
           'satellite_footprints'
@@ -212,6 +227,8 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
       return {
         floodPolygons:
           incData.floodPolygons.length > 0 ? incData.floodPolygons : natFloodPolygons,
+        affectedAreas:
+          incData.affectedAreas.length > 0 ? incData.affectedAreas : natAffectedAreas,
         settlements,
         bridges: incData.bridges,
         roads: incData.roads,
@@ -226,6 +243,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
     if (!isIncidentSelected) {
       return {
         floodPolygons: [] as FloodPolygon[],
+        affectedAreas: [] as AffectedAreaPolygon[],
         settlements: [] as Settlement[],
         bridges: [] as Bridge[],
         roads: [] as RoadSegment[],
@@ -295,10 +313,14 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
   const handleSelectItem = useCallback(
     (item: { type: string; data: unknown }) => {
       const rec = (item.data || {}) as Record<string, unknown>;
-      const rawId = String(rec.id || '').replace(/_\d+$/, '');
+      const rawId =
+        item.type === 'affected_area'
+          ? String(rec.incidentId || rec.id || '')
+          : String(rec.id || '').replace(/_\d+$/, '');
       if (!rawId) return;
       const ftMap: Record<string, string> = {
         polygon: 'flood_polygon',
+        affected_area: 'incident_boundary',
         road: 'road',
         bridge: 'bridge',
         settlement: 'settlement',
@@ -425,6 +447,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
     <div className={`relative isolate min-w-0 min-h-0 w-full overflow-hidden bg-[#070b14] ${heightClass}`}>
       <InteractiveMap
         floodPolygons={adapted.floodPolygons}
+        affectedAreas={adapted.affectedAreas}
         settlements={adapted.settlements}
         bridges={adapted.bridges}
         roads={adapted.roads}

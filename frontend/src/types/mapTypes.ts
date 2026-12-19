@@ -230,6 +230,44 @@ export interface LocationAssessment {
   };
 }
 
+export interface AffectedAreaAnnotationPoint {
+  label: string;
+  subtitle?: string;
+  lat: number;
+  lon: number;
+}
+
+export interface AffectedAreaAnnotations {
+  crown?: AffectedAreaAnnotationPoint;
+  toe?: AffectedAreaAnnotationPoint;
+  area_callouts?: AffectedAreaAnnotationPoint[];
+  settlements?: AffectedAreaAnnotationPoint[];
+  flow_path?: [number, number][];
+  source_attribution?: string;
+}
+
+export interface AffectedAreaPolygon {
+  id: string;
+  incidentId: string;
+  name: string;
+  hazardType: string;
+  severity: string;
+  status: string;
+  dataRole: string;
+  isDemo?: boolean;
+  isEstimatedBoundary: boolean;
+  boundaryPrecision: string;
+  areaKm2?: number | null;
+  confidence?: number | null;
+  sourceData: string;
+  processingTimestamp?: string;
+  limitations?: string;
+  state?: string | null;
+  district?: string | null;
+  positions: [number, number][][];
+  annotations?: AffectedAreaAnnotations | null;
+}
+
 export interface NationalPolygonFeature {
   id: string;
   layerKey: 'admin_boundaries' | 'satellite_footprints' | 'flood_risk';

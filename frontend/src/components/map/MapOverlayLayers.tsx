@@ -8,6 +8,7 @@ import {
   GeoJSON,
 } from 'react-leaflet';
 import type {
+  AffectedAreaPolygon,
   Bridge,
   FloodPolygon,
   InfrastructureAsset,
@@ -30,12 +31,14 @@ import {
   createIncidentMarkerIcon,
   createTerrainIcon,
 } from './terrainLandmarksAndIcons';
+import { AffectedAreaLayers } from './AffectedAreaLayers';
 
 interface MapOverlayLayersProps {
   layers: LayerVisibility;
   hasSelectedIncident?: boolean;
   activeIncident?: MapDisasterEvent | null;
   floodPolygons: FloodPolygon[];
+  affectedAreas?: AffectedAreaPolygon[];
   floodPathCoordinates?: number[][];
   roads: RoadSegment[];
   routes: Route[];
@@ -55,6 +58,7 @@ export const MapOverlayLayers: React.FC<MapOverlayLayersProps> = ({
   hasSelectedIncident = false,
   activeIncident,
   floodPolygons,
+  affectedAreas = [],
   floodPathCoordinates,
   roads,
   routes,
@@ -159,6 +163,14 @@ export const MapOverlayLayers: React.FC<MapOverlayLayersProps> = ({
           );
         })}
 
+      {/* HAZARD-SPECIFIC AFFECTED AREA FOOTPRINTS & GIS ANNOTATIONS */}
+      {hasSelectedIncident && layers.floodExtent && (
+        <AffectedAreaLayers
+          affectedAreas={affectedAreas}
+          onSelectItem={onSelectItem}
+        />
+      )}
+
       {/* OPERATIONAL SATELLITE FLOOD EXTENT & SEVERITY POLYGONS */}
       {hasSelectedIncident &&
         layers.floodExtent &&
@@ -166,17 +178,14 @@ export const MapOverlayLayers: React.FC<MapOverlayLayersProps> = ({
           const ring = poly.geometry_geojson.coordinates?.[0];
           if (!ring || ring.length < 3) return null;
           const coords = ring.map(([lon, lat]) => [lat, lon] as [number, number]);
-          let fillColor = '#38bdf8';
-          let strokeColor = '#0284c7';
+          let fillColor = '#0369a1';
+          const strokeColor = '#e2e8f0';
           if (poly.severity === 'critical') {
-            fillColor = '#ef4444';
-            strokeColor = '#b91c1c';
+            fillColor = '#8b1a1a';
           } else if (poly.severity === 'high') {
-            fillColor = '#f97316';
-            strokeColor = '#c2410c';
+            fillColor = '#9a3412';
           } else if (poly.severity === 'medium') {
-            fillColor = '#eab308';
-            strokeColor = '#a16207';
+            fillColor = '#a16207';
           }
 
           return (
@@ -186,8 +195,10 @@ export const MapOverlayLayers: React.FC<MapOverlayLayersProps> = ({
               pathOptions={{
                 color: strokeColor,
                 fillColor,
-                fillOpacity: layers.floodSeverity ? 0.55 : 0.35,
-                weight: 2,
+                fillOpacity: layers.floodSeverity ? 0.44 : 0.32,
+                weight: 1.4,
+                opacity: 0.88,
+                lineJoin: 'round',
               }}
               eventHandlers={{
                 click: () => onSelectItem({ type: 'polygon', data: poly }),

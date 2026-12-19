@@ -8,6 +8,7 @@ import {
 import L from 'leaflet';
 import { AlertTriangle, Crosshair, Globe, X } from 'lucide-react';
 import type {
+  AffectedAreaPolygon,
   Bridge,
   FloodPolygon,
   InfrastructureAsset,
@@ -33,9 +34,11 @@ import {
 import { InspectPinMarker } from './InspectPinMarker';
 import { MapOverlayLayers } from './MapOverlayLayers';
 import { InteractiveMapChrome } from './InteractiveMapChrome';
+import { MapScaleAndNorthHud } from './AffectedAreaLayers';
 
 export interface InteractiveMapProps {
   floodPolygons: FloodPolygon[];
+  affectedAreas?: AffectedAreaPolygon[];
   settlements: Settlement[];
   bridges: Bridge[];
   roads: RoadSegment[];
@@ -322,7 +325,7 @@ const CustomZoomControls: React.FC<{
   const map = useMap();
 
   return (
-    <div className="absolute bottom-12 right-4 z-[1000] flex flex-col space-y-2 select-none">
+    <div className="absolute bottom-16 right-4 z-[1000] flex flex-col space-y-2 select-none">
       <div className="flex flex-col space-y-1.5">
         <button
           type="button"
@@ -372,6 +375,7 @@ const CustomZoomControls: React.FC<{
 
 export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   floodPolygons,
+  affectedAreas = [],
   settlements,
   bridges,
   roads,
@@ -721,6 +725,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           hasSelectedIncident={hasSelectedIncident}
           activeIncident={activeIncident}
           floodPolygons={floodPolygons}
+          affectedAreas={affectedAreas}
           floodPathCoordinates={floodPathCoordinates}
           roads={roads}
           routes={routes}
@@ -734,6 +739,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           onSelectItem={onSelectItem}
           onSelectNationalIncident={onSelectNationalIncident}
         />
+
+        <MapScaleAndNorthHud />
 
         {inspectedPoint && (
           <InspectPinMarker

@@ -7,9 +7,11 @@ from app.models.geospatial import (
     RoadSegment,
     Settlement,
 )
+from app.models.incident import DisasterIncident
 from app.models.operations import RescueRoute, RescueTeam
 from app.schemas.incident import FeatureDetailOut
 from app.services.geometry_utils import geom_to_geojson
+from app.services.incidents.hazard_footprints import build_affected_area_feature
 
 
 def get_feature_detail(
@@ -156,6 +158,39 @@ def get_feature_detail(
             data_role="demo" if obj.is_demo else "model_estimate",
             is_demo=obj.is_demo,
             timestamp=obj.created_at,
+        )
+
+    if feature_type in ("incident_boundary", "affected_area"):
+        inc = db.get(DisasterIncident, feature_id)
+        if not inc or inc.id != incident_id:
+            return None
+        gj = geom_to_geojson(inc.affected_area_geom)
+        enriched = build_affected_area_feature(inc, gj)
+        props = enriched["properties"] if enriched else {}
+        return FeatureDetailOut(
+            id=inc.id,
+            feature_type="incident_boundary",
+            incident_id=inc.id,
+            name=inc.name,
+            properties={
+                "hazard_type": inc.hazard_type,
+                "severity": inc.severity,
+                "status": inc.status,
+                "area_km2": props.get("area_km2"),
+                "boundary_precision": props.get("boundary_precision"),
+                "is_estimated_boundary": props.get("is_estimated_boundary"),
+                "state": inc.state,
+                "district": inc.district,
+                "place_names": inc.place_names,
+                "annotations": props.get("annotations"),
+            },
+            geometry=gj,
+            source_data=props.get("source_data", "RELIEF360 Incident Registry"),
+            data_role=inc.data_role or ("demo" if inc.is_demo else "historical_reference"),
+            is_demo=inc.is_demo,
+            confidence=inc.confidence,
+            timestamp=inc.start_date or inc.updated_at,
+            limitations=props.get("limitations") or inc.limitations,
         )
 
     return None

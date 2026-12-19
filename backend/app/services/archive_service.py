@@ -94,12 +94,27 @@ VERIFIED_INDIA_HISTORICAL_RECORDS = [
 
 def seed_historical_reference_records(db: Session) -> int:
     """Idempotently insert verified historical India disaster reference records."""
+    from geoalchemy2.shape import to_shape
+    from app.services.incidents.hazard_footprints import (
+        build_historical_footprint_geometry,
+        should_upgrade_legacy_bbox_geometry,
+    )
+
     added = 0
     for rec in VERIFIED_INDIA_HISTORICAL_RECORDS:
-        if db.get(DisasterIncident, rec["id"]):
+        existing = db.get(DisasterIncident, rec["id"])
+        if existing:
+            if existing.affected_area_geom is not None:
+                try:
+                    existing_shape = to_shape(existing.affected_area_geom)
+                    if should_upgrade_legacy_bbox_geometry(rec["id"], existing_shape):
+                        upgraded_poly = build_historical_footprint_geometry(rec["id"], rec["bbox"])
+                        existing.affected_area_geom = from_shape(MultiPolygon([upgraded_poly]), srid=4326)
+                except Exception:
+                    pass
             continue
-        minx, miny, maxx, maxy = rec["bbox"]
-        poly = Polygon([(minx, miny), (maxx, miny), (maxx, maxy), (minx, maxy), (minx, miny)])
+
+        poly = build_historical_footprint_geometry(rec["id"], rec["bbox"])
         inc = DisasterIncident(
             id=rec["id"],
             name=rec["name"],

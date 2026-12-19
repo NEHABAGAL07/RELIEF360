@@ -255,6 +255,21 @@ def get_layer_geojson(
                     "is_demo": r.is_demo,
                 },
             })
+    elif layer_name in ("affected_area", "affected_areas", "incident_boundary"):
+        from app.services.incidents.hazard_footprints import build_affected_area_feature
+
+        data_role = inc.data_role or ("demo" if inc.is_demo else "historical_reference")
+        source_attr = (
+            f"{inc.sources[0].source_organization} ({inc.sources[0].external_ref})"
+            if inc.sources
+            else "RELIEF360 Incident Boundary"
+        )
+        gj = geom_to_geojson(inc.affected_area_geom)
+        feat = build_affected_area_feature(inc, gj)
+        if feat:
+            features.append(feat)
+        else:
+            status = "unavailable"
     else:
         raise ValueError(f"Unsupported layer '{layer_name}'.")
 

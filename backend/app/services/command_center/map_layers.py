@@ -160,21 +160,12 @@ def compute_national_map_layers(
             fire_features.append(feat)
 
         if inc.affected_area_geom is not None:
+            from app.services.incidents.hazard_footprints import build_affected_area_feature
+
             gj = geom_to_geojson(inc.affected_area_geom)
-            if gj:
-                area_features.append({
-                    "type": "Feature",
-                    "id": f"area_{inc.id}",
-                    "geometry": gj,
-                    "properties": {
-                        "id": inc.id,
-                        "feature_type": "incident_boundary",
-                        "name": inc.name,
-                        "hazard_type": inc.hazard_type,
-                        "severity": (inc.severity or "unknown").lower(),
-                        "is_demo": inc.is_demo,
-                    },
-                })
+            feat = build_affected_area_feature(inc, gj)
+            if feat:
+                area_features.append(feat)
 
     flood_features: List[Dict[str, Any]] = []
     if inc_ids:

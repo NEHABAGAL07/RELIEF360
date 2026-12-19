@@ -229,25 +229,25 @@ select option {
   animation: r360-shimmer 1.5s infinite linear;
 }
 
-/* Brand Logo Orbital Loading Animations */
-@keyframes r360-logo-orbit {
+/* Brand Logo Earth Globe Axial Rotation Animations */
+@keyframes r360-earth-spin {
   from {
-    transform: rotate(0deg);
+    transform: translateX(0);
   }
   to {
-    transform: rotate(360deg);
+    transform: translateX(-27px);
   }
 }
 
 @keyframes r360-logo-breathe {
   0%,
   100% {
-    opacity: 0.92;
-    transform: scale(0.97);
+    opacity: 0.94;
+    transform: scale(0.985);
   }
   50% {
     opacity: 1;
-    transform: scale(1.03);
+    transform: scale(1.015);
   }
 }
 
@@ -266,16 +266,15 @@ select option {
   animation: r360-loader-fade 180ms var(--ease-standard) both;
 }
 
-.r360-logo-orbit {
-  transform-box: view-box;
-  animation: r360-logo-orbit 1.9s linear infinite;
+.r360-earth-spin {
+  animation: r360-earth-spin 2.8s linear infinite;
   will-change: transform;
 }
 
 .r360-logo-breathe {
   transform-box: fill-box;
   transform-origin: center;
-  animation: r360-logo-breathe 2.2s var(--ease-standard) infinite;
+  animation: r360-logo-breathe 2.4s var(--ease-standard) infinite;
   will-change: transform, opacity;
 }
 

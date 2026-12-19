@@ -27,6 +27,7 @@ import { useIncident } from '../context/IncidentContext';
 import { useTheme } from '../context/ThemeContext';
 import { deriveOperationalStatus } from '../utils/operationalStatus';
 import { CommandPalette } from './CommandPalette';
+import { MacDockTaskbar } from './MacDockTaskbar';
 import { BrandLoadingScreen, ReliefLogo } from './brand';
 import { CopilotAssistantPanel } from './copilot/CopilotAssistantPanel';
 import { SidebarResizeHandle } from './copilot/SidebarResizeHandle';
@@ -99,6 +100,7 @@ export const AppShell: React.FC = () => {
   };
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [dockPinned, setDockPinned] = useState(true);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -217,7 +219,7 @@ export const AppShell: React.FC = () => {
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
           <button
             type="button"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--shell-text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--shell-text)] lg:hidden"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--shell-text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--shell-text)]"
             onClick={() => setMobileNavOpen((v) => !v)}
             aria-label="Toggle navigation"
             aria-expanded={mobileNavOpen}
@@ -568,115 +570,97 @@ export const AppShell: React.FC = () => {
       </header>
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        {/* Mobile & Tablet Drawer Backdrop */}
+        {/* On-Demand Navigation Drawer */}
         {mobileNavOpen && (
-          <div
-            aria-hidden="true"
-            onClick={() => setMobileNavOpen(false)}
-            className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[1px] lg:hidden"
-          />
-        )}
-
-        {/* Left Navigation Rail / Mobile Drawer */}
-        <aside
-          id="r360-primary-nav"
-          aria-label="Sidebar navigation"
-          className={`r360-shell shrink-0 flex-col border-r ${
-            mobileNavOpen
-              ? 'fixed inset-y-0 left-0 z-40 flex w-64 max-w-[82vw] overflow-y-auto py-3 shadow-2xl lg:static lg:inset-auto lg:z-20 lg:w-auto lg:max-w-none lg:py-2.5 lg:shadow-none'
-              : 'r360-sidebar z-20 hidden py-2.5 lg:flex'
-          }`}
-        >
-          {mobileNavOpen && (
-            <div className="mb-2 flex items-center justify-between border-b border-[var(--border-subtle)] px-3 pb-2.5 lg:hidden">
-              <div className="flex items-center gap-2">
-                <ReliefLogo size={26} variant="auto" />
-                <span className="text-xs font-bold tracking-wider text-[var(--shell-text)]">
-                  RELIEF360
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMobileNavOpen(false)}
-                aria-label="Close navigation"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-md text-[var(--shell-text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--shell-text)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-
-          <nav className="flex flex-1 flex-col gap-3 overflow-y-auto px-2" aria-label="Main navigation">
-            {NAV_GROUPS.map((section) => (
-              <div key={section.group} className="space-y-0.5">
-                <div
-                  className={`px-2.5 pb-0.5 text-[9px] font-semibold uppercase tracking-widest text-[var(--shell-text-muted)] ${
-                    mobileNavOpen ? 'block' : 'nav-text truncate'
-                  }`}
-                >
-                  {section.group}
+          <>
+            <div
+              aria-hidden="true"
+              onClick={() => setMobileNavOpen(false)}
+              className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[1px]"
+            />
+            <aside
+              id="r360-primary-nav"
+              aria-label="Sidebar navigation"
+              className="r360-shell fixed inset-y-0 left-0 z-40 flex w-64 max-w-[82vw] shrink-0 flex-col overflow-y-auto border-r py-3 shadow-2xl"
+            >
+              <div className="mb-2 flex items-center justify-between border-b border-[var(--border-subtle)] px-3 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <ReliefLogo size={26} variant="auto" />
+                  <span className="text-xs font-bold tracking-wider text-[var(--shell-text)]">
+                    RELIEF360
+                  </span>
                 </div>
-                {section.items.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.end}
-                      onClick={() => setMobileNavOpen(false)}
-                      title={item.label}
-                      className={({ isActive }) =>
-                        `group flex items-center gap-3 rounded-md px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
-                          isActive
-                            ? 'border-l-[3px] border-[#8F252D] bg-[#183D2B] text-[#FFFFFF] shadow-sm'
-                            : 'text-[var(--shell-text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--shell-text)]'
-                        }`
-                      }
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span
-                        className={
-                          mobileNavOpen ? 'inline opacity-100' : 'nav-text truncate'
-                        }
-                      >
-                        {item.label}
-                      </span>
-                    </NavLink>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
-
-          <div className="space-y-2 border-t border-[var(--border-subtle)] px-2.5 pt-2.5 text-[10px] text-[var(--text-muted)]">
-            {mobileNavOpen && (
-              <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 sm:hidden">
-                <span className="font-medium text-[var(--text-secondary)]">Backend</span>
-                <span
-                  className={
-                    dbHealthy
-                      ? 'font-semibold text-[var(--accent-text)]'
-                      : dbWarning
-                      ? 'font-semibold text-[var(--status-warning-text)]'
-                      : 'font-semibold text-[var(--status-critical-text)]'
-                  }
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen(false)}
+                  aria-label="Close navigation"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-md text-[var(--shell-text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--shell-text)]"
                 >
-                  {dbLabel}
-                </span>
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-            )}
-            <div className="flex items-center justify-center gap-1.5 lg:justify-start">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]" />
-              <span className={mobileNavOpen ? 'inline' : 'nav-text truncate'}>
-                {health?.environment ? `${health.environment.toUpperCase()} · Live API` : 'Live System'}
-              </span>
-            </div>
-          </div>
-        </aside>
+
+              <nav className="flex flex-1 flex-col gap-3 overflow-y-auto px-2" aria-label="Main navigation">
+                {NAV_GROUPS.map((section) => (
+                  <div key={section.group} className="space-y-0.5">
+                    <div className="px-2.5 pb-0.5 text-[9px] font-semibold uppercase tracking-widest text-[var(--shell-text-muted)]">
+                      {section.group}
+                    </div>
+                    {section.items.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          end={item.end}
+                          onClick={() => setMobileNavOpen(false)}
+                          title={item.label}
+                          className={({ isActive }) =>
+                            `group flex items-center gap-3 rounded-md px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
+                              isActive
+                                ? 'border-l-[3px] border-[#8F252D] bg-[#183D2B] text-[#FFFFFF] shadow-sm'
+                                : 'text-[var(--shell-text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--shell-text)]'
+                            }`
+                          }
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="inline truncate opacity-100">{item.label}</span>
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                ))}
+              </nav>
+
+              <div className="space-y-2 border-t border-[var(--border-subtle)] px-2.5 pt-2.5 text-[10px] text-[var(--text-muted)]">
+                <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 sm:hidden">
+                  <span className="font-medium text-[var(--text-secondary)]">Backend</span>
+                  <span
+                    className={
+                      dbHealthy
+                        ? 'font-semibold text-[var(--accent-text)]'
+                        : dbWarning
+                        ? 'font-semibold text-[var(--status-warning-text)]'
+                        : 'font-semibold text-[var(--status-critical-text)]'
+                    }
+                  >
+                    {dbLabel}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]" />
+                  <span className="truncate">
+                    {health?.environment ? `${health.environment.toUpperCase()} · Live API` : 'Live System'}
+                  </span>
+                </div>
+              </div>
+            </aside>
+          </>
+        )}
 
         {/* Main Active View */}
         <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-          <div key={location.pathname} className="r360-page-enter flex min-h-0 flex-1 flex-col">
+          <div key={location.pathname} className="r360-page-enter flex min-h-0 flex-1 flex-col pb-16 sm:pb-0">
             <Suspense
               fallback={
                 <BrandLoadingScreen
@@ -689,6 +673,15 @@ export const AppShell: React.FC = () => {
               <Outlet />
             </Suspense>
           </div>
+
+          {/* Floating macOS-style Magnification Dock Taskbar */}
+          <MacDockTaskbar
+            items={NAV_GROUPS.flatMap((g) => g.items)}
+            dockPinned={dockPinned}
+            onTogglePin={() => setDockPinned((v) => !v)}
+            copilotOpen={copilotOpen}
+            onToggleCopilot={() => setCopilotOpen(!copilotOpen)}
+          />
         </main>
 
         {/* Persistent Streaming Sarthi Drawer */}

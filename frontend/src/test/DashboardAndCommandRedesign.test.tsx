@@ -8,40 +8,6 @@ import { ThemeProvider } from '../context/ThemeContext';
 import { CommandCenterPage } from '../pages/CommandCenterPage';
 import { DashboardPage } from '../pages/DashboardPage';
 
-vi.mock('maplibre-gl', () => {
-  class MockMap {
-    addControl = vi.fn();
-    on = vi.fn();
-    off = vi.fn();
-    remove = vi.fn();
-    getCanvas = () => ({ style: {} });
-    getCenter = () => ({ lng: 78.96, lat: 22.59 });
-    getZoom = () => 4.3;
-    getBearing = () => 0;
-    getPitch = () => 0;
-    jumpTo = vi.fn();
-    resize = vi.fn();
-    flyTo = vi.fn();
-    fitBounds = vi.fn();
-    hasImage = vi.fn(() => true);
-    addImage = vi.fn();
-    getSource = vi.fn(() => null);
-    getLayer = vi.fn(() => null);
-    addSource = vi.fn();
-    addLayer = vi.fn();
-    removeLayer = vi.fn();
-    removeSource = vi.fn();
-  }
-  return {
-    default: {
-      Map: MockMap,
-      NavigationControl: vi.fn(),
-      ScaleControl: vi.fn(),
-      AttributionControl: vi.fn(),
-    },
-  };
-});
-
 function installApiMock() {
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);

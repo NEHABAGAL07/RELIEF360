@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks: {
             'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-            'vendor-maplibre': ['maplibre-gl'],
+            'vendor-leaflet': ['leaflet', 'react-leaflet'],
             'vendor-icons': ['lucide-react'],
           },
         },

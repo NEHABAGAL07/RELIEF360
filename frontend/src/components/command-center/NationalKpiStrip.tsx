@@ -61,6 +61,21 @@ const PRIORITY_IDS = [
   'people_affected',
 ];
 
+function getCompactSublabel(card: KpiCard): string {
+  const desc = (card.description || '').trim();
+  if (card.status === 'unavailable' || /^unavailable/i.test(desc)) {
+    return 'Unavailable';
+  }
+  if (/not configured|no raster|requires permitted/i.test(desc)) {
+    return 'Dataset pending';
+  }
+  if (desc.length <= 24) {
+    return desc;
+  }
+  const firstClause = desc.split(/[—·.;]/)[0]?.trim() || desc;
+  return firstClause.length <= 24 ? firstClause : `${firstClause.slice(0, 22).trim()}…`;
+}
+
 export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
   overview,
   loading,
@@ -74,7 +89,7 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
 
   if (error) {
     return (
-      <div className="r360-badge-critical flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-xs">
+      <div className="r360-badge-critical flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-xs">
         <EmptyOrUnavailableState
           title="National Situation Overview Unavailable"
           description={error}
@@ -95,7 +110,7 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
 
   if (loading && !overview) {
     return (
-      <section aria-label="National Situation Overview" className="space-y-2.5" aria-busy="true">
+      <section aria-label="National Situation Overview" className="space-y-2" aria-busy="true">
         {!compactGrid && (
           <BrandLoadingScreen variant="inline" label="Synchronizing national situation metrics..." />
         )}
@@ -103,18 +118,18 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
           className={
             compactGrid
               ? 'grid grid-cols-2 gap-2.5'
-              : 'grid grid-cols-2 gap-4 lg:grid-cols-4'
+              : 'grid grid-cols-2 gap-3 lg:grid-cols-4'
           }
         >
           {Array.from({ length: maxCards }).map((_, idx) => (
             <div
               key={idx}
-              className={`r360-panel animate-pulse rounded-xl ${
-                compactGrid ? 'h-20 p-3' : 'h-28 p-4'
+              className={`r360-panel animate-pulse rounded-lg ${
+                compactGrid ? 'h-[66px] px-3 py-2' : 'h-24 p-4'
               }`}
             >
               <div className="h-2.5 w-20 rounded bg-[var(--bg-muted)]" />
-              <div className="mt-3 h-5 w-12 rounded bg-[var(--bg-muted)]" />
+              <div className="mt-3 h-4 w-12 rounded bg-[var(--bg-muted)]" />
             </div>
           ))}
         </div>
@@ -148,24 +163,16 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
   return (
     <section
       aria-label="National Situation Overview"
-      className={
-        compactGrid
-          ? 'r360-panel rounded-xl p-3 space-y-2.5'
-          : 'space-y-2.5'
-      }
+      className={compactGrid ? 'r360-panel rounded-xl p-3 space-y-2' : 'space-y-2'}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--text-muted)]">
         <div className="flex items-center gap-2">
-          <span
-            className={`font-semibold uppercase tracking-wider text-[var(--text-secondary)] ${
-              compactGrid ? 'text-[10px]' : ''
-            }`}
-          >
+          <span className="font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
             Key Situation Indicators
           </span>
           {overview?.data_scope.has_demo_data && <ProvenanceBadge isDemo />}
         </div>
-        <div className="flex items-center gap-2.5 font-mono-data text-[10px]">
+        <div className="flex items-center gap-2.5 font-mono-data">
           {!compactGrid && overview?.last_updated && (
             <span>Synced {new Date(overview.last_updated).toLocaleTimeString()}</span>
           )}
@@ -185,7 +192,7 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
         className={
           compactGrid
             ? 'grid grid-cols-2 gap-2.5'
-            : 'grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4'
+            : `grid grid-cols-2 gap-2.5 ${expanded ? 'lg:grid-cols-6' : 'lg:grid-cols-4'}`
         }
       >
         {visibleKpis.map((card) => (
@@ -193,6 +200,7 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
             key={card.id}
             card={card}
             dense={compactGrid}
+            sublabel={compactGrid ? getCompactSublabel(card) : undefined}
             icon={
               iconSet[card.id] || (
                 <Activity

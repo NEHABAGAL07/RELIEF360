@@ -1,149 +1,404 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Polygon } from 'geojson';
 import { apiClient } from '../api/client';
 import { useIncident } from '../context/IncidentContext';
-import { useTheme } from '../context/ThemeContext';
-import type { NationalIncidentMarkerDetail, PlaceSearchResult } from '../types/relief360';
-import { MapOverlays } from './map/MapOverlays';
-import { MapToolbar } from './map/MapToolbar';
+import type {
+  Bridge,
+  FloodPolygon,
+  InfrastructureAsset,
+  LayerVisibility,
+  LocationAssessment,
+  MapDisasterEvent,
+  NationalPolygonFeature,
+  Relief360MapProps,
+  RescueTeam,
+  RoadSegment,
+  Route,
+  Settlement,
+} from '../types/mapTypes';
+import type {
+  GeoJSONLayerResponse,
+  NationalIncidentMarkerDetail,
+  PlaceSearchResult,
+} from '../types/relief360';
+import { InteractiveMap } from './map/InteractiveMap';
+import { DEFAULT_TACTICAL_LAYERS } from './map/MapLayersPanel';
 import {
-  COMMAND_CENTER_DEFAULT_LAYERS,
-  DEFAULT_VISIBLE_LAYERS,
-  FALLBACK_BASEMAP,
-  FALLBACK_LIGHT_BASEMAP,
-  type Relief360MapProps,
+  adaptAssetFeatures,
+  adaptFloodFeatures,
+  adaptNationalPolygonLayer,
+  adaptSettlementFeatures,
+  adaptTeamFeatures,
+  buildLocalLocationAssessment,
+  extractIncidentFeatureCollections,
   parseIncidentProps,
-} from './map/mapConstants';
-import { useRelief360MapInstances } from './map/useRelief360MapInstances';
-import { useRelief360MapLayers } from './map/useRelief360MapLayers';
+} from './map/relief360MapAdapters';
+
+export type { Relief360MapProps };
+
+const DEFAULT_INDIA_CENTER: [number, number] = [22.5937, 78.9629];
 
 export const Relief360Map: React.FC<Relief360MapProps> = ({
   heightClass = 'h-full',
-  showLayerDrawerByDefault = false,
   allowAoiDraw = false,
   allowCompare = false,
   onAoiDrawn,
   flyToTarget,
   commandCenterMode = false,
+  hasSelectedIncident,
   nationalMapData = null,
   mapLoading = false,
   onRefreshMap,
   onSelectNationalIncident,
   onSelectIncidentDetail,
+  onReturnToOverview,
 }) => {
-  const { activeIncident, mapConfig, inspectFeature } = useIncident();
-  const { resolvedTheme } = useTheme();
+  const { activeIncident, inspectFeature } = useIncident();
+  const isIncidentSelected =
+    hasSelectedIncident !== undefined
+      ? hasSelectedIncident
+      : commandCenterMode
+      ? false
+      : Boolean(activeIncident);
 
-  const [basemapId, setBasemapId] = useState<string>('osm_dark');
-  const [isGlobe, setIsGlobe] = useState(false);
-  const [terrainEnabled, setTerrainEnabled] = useState(false);
-  const [layerDrawerOpen, setLayerDrawerOpen] = useState(
-    () => showLayerDrawerByDefault && (typeof window === 'undefined' || window.innerWidth >= 640)
-  );
-  const [visibleLayers, setVisibleLayers] = useState<Record<string, boolean>>(
-    commandCenterMode ? COMMAND_CENTER_DEFAULT_LAYERS : DEFAULT_VISIBLE_LAYERS
-  );
-  const [floodOpacity, setFloodOpacity] = useState(0.5);
+  const [layers, setLayers] = useState<LayerVisibility>(DEFAULT_TACTICAL_LAYERS);
+  const [incidentLayers, setIncidentLayers] = useState<Record<string, GeoJSONLayerResponse>>({});
 
-  const [searchInput, setSearchInput] = useState('');
-  const [placeResults, setPlaceResults] = useState<PlaceSearchResult[]>([]);
-  const [searchingPlaces, setSearchingPlaces] = useState(false);
-  const [searchNotice, setSearchNotice] = useState<string | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [legendOpen, setLegendOpen] = useState(
-    () => commandCenterMode && (typeof window === 'undefined' || window.innerWidth >= 640)
-  );
-  const [popupIncident, setPopupIncident] = useState<NationalIncidentMarkerDetail | null>(null);
+  // Inspect Pin State
+  const [isInspectMode, setIsInspectMode] = useState(false);
+  const [inspectedPoint, setInspectedPoint] = useState<{
+    lat: number;
+    lng: number;
+    label: string;
+  } | null>(null);
+  const [currentAssessment, setCurrentAssessment] = useState<LocationAssessment | null>(null);
 
+  // AOI Draw & Compare State
   const [drawMode, setDrawMode] = useState<'none' | 'polygon' | 'rectangle'>('none');
-  const [draftPoints, setDraftPoints] = useState<[number, number][]>([]);
-  const mapSearchSeqRef = useRef(0);
-
+  const [aoiDraftPoints, setAoiDraftPoints] = useState<[number, number][]>([]);
   const [compareMode, setCompareMode] = useState(false);
   const [splitPct, setSplitPct] = useState(50);
 
-  useEffect(() => {
-    setVisibleLayers(commandCenterMode ? COMMAND_CENTER_DEFAULT_LAYERS : DEFAULT_VISIBLE_LAYERS);
-  }, [commandCenterMode]);
+  // Search State (Command Center Mode)
+  const [searchInput, setSearchInput] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [placeResults, setPlaceResults] = useState<PlaceSearchResult[]>([]);
+  const [searchingPlaces, setSearchingPlaces] = useState(false);
+  const [searchNotice, setSearchNotice] = useState<string | null>(null);
+  const [internalFlyTarget, setInternalFlyTarget] = useState<Relief360MapProps['flyToTarget']>(null);
+  const searchSeqRef = useRef(0);
 
+  // Fetch focused incident GeoJSON overlays from RELIEF360 backend only when a specific incident is selected
   useEffect(() => {
-    if (mapConfig?.default_basemap) {
-      if (resolvedTheme === 'light' && mapConfig.default_basemap === 'osm_dark') {
-        const hasLight = mapConfig.basemaps.some((b) => b.id === 'osm_standard');
-        setBasemapId(hasLight ? 'osm_standard' : mapConfig.default_basemap);
-      } else {
-        setBasemapId(mapConfig.default_basemap);
-      }
-    } else if (resolvedTheme === 'light') {
-      setBasemapId((prev) => (prev === 'osm_dark' ? 'osm_standard' : prev));
+    if (!isIncidentSelected || !activeIncident?.id) {
+      setIncidentLayers({});
+      return;
     }
-  }, [mapConfig?.default_basemap, mapConfig?.basemaps, resolvedTheme]);
 
-  useEffect(() => {
-    setBasemapId((prev) => {
-      if (resolvedTheme === 'light' && prev === 'osm_dark') return 'osm_standard';
-      if (resolvedTheme === 'dark' && prev === 'osm_standard') return 'osm_dark';
-      return prev;
-    });
-  }, [resolvedTheme]);
+    let cancelled = false;
+    const requestedLayerKeys: string[] = [];
+    if (layers.floodExtent) requestedLayerKeys.push('flood');
+    if (layers.roads) requestedLayerKeys.push('roads');
+    if (layers.blockedRoads) requestedLayerKeys.push('blocked_roads');
+    if (layers.bridges) requestedLayerKeys.push('bridges');
+    if (layers.settlements) requestedLayerKeys.push('settlements');
+    if (layers.isolatedOnly) requestedLayerKeys.push('isolated_settlements');
+    if (layers.hospitals) requestedLayerKeys.push('hospitals');
+    if (layers.shelters) requestedLayerKeys.push('shelters');
+    if (layers.buildings) requestedLayerKeys.push('affected_buildings', 'buildings');
+    if (layers.rescueTeams) requestedLayerKeys.push('rescue_teams');
+    if (layers.routes) requestedLayerKeys.push('rescue_routes');
+    if (layers.alternateRoutes) requestedLayerKeys.push('alternate_routes');
 
-  const activeBasemap =
-    mapConfig?.basemaps.find((b) => b.id === basemapId) ||
-    (basemapId === 'osm_standard' ? FALLBACK_LIGHT_BASEMAP : FALLBACK_BASEMAP);
+    const loadAll = async () => {
+      const entries = await Promise.all(
+        requestedLayerKeys.map(async (lid) => {
+          try {
+            const fc = await apiClient.getLayer(activeIncident.id, lid);
+            return [lid, fc] as const;
+          } catch {
+            return null;
+          }
+        })
+      );
+      if (cancelled) return;
+      const next: Record<string, GeoJSONLayerResponse> = {};
+      for (const entry of entries) {
+        if (entry) next[entry[0]] = entry[1];
+      }
+      setIncidentLayers(next);
+    };
 
-  const {
-    basemapContainerRef,
-    containerRef,
-    mapRef,
-    mapReady,
-    mapError,
-    tileWarning,
-    hoverCoords,
-    useRasterDarkFilter,
-  } = useRelief360MapInstances({
-    activeBasemap,
-    basemapId,
-    mapConfig,
+    void loadAll();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeIncident?.id,
+    isIncidentSelected,
+    layers.floodExtent,
+    layers.roads,
+    layers.blockedRoads,
+    layers.bridges,
+    layers.settlements,
+    layers.isolatedOnly,
+    layers.hospitals,
+    layers.shelters,
+    layers.buildings,
+    layers.rescueTeams,
+    layers.routes,
+    layers.alternateRoutes,
+  ]);
+
+  // Adapt either national Command Center layers or focused incident layers to RESQ-X-1 InteractiveMap props
+  const adapted = useMemo(() => {
+    if (commandCenterMode && nationalMapData) {
+      const l = nationalMapData.layers || {};
+      const q = searchInput.trim().toLowerCase();
+      const rawIncidents = (l.active_disasters?.features || []).map((f) =>
+        parseIncidentProps((f.properties || {}) as Record<string, unknown>)
+      );
+      const nationalIncidents = q
+        ? rawIncidents.filter((d) =>
+            `${d.name} ${d.location} ${d.state || ''} ${d.district || ''} ${d.hazard_type}`
+              .toLowerCase()
+              .includes(q)
+          )
+        : rawIncidents;
+
+      // In India Overview (no specific incident selected), keep the map completely clean except clickable incident pins
+      if (!isIncidentSelected) {
+        return {
+          floodPolygons: [] as FloodPolygon[],
+          settlements: [] as Settlement[],
+          bridges: [] as Bridge[],
+          roads: [] as RoadSegment[],
+          teams: [] as RescueTeam[],
+          routes: [] as Route[],
+          assets: [] as InfrastructureAsset[],
+          nationalIncidents,
+          nationalPolygons: [] as NationalPolygonFeature[],
+        };
+      }
+
+      const incData = extractIncidentFeatureCollections(incidentLayers);
+      const natFloodPolygons = adaptFloodFeatures(l.flood_risk?.features || []).filter(
+        (fp) => !fp.incident_id || !activeIncident?.id || fp.incident_id === activeIncident.id
+      );
+      const nationalPolygons: NationalPolygonFeature[] = [
+        ...adaptNationalPolygonLayer(l.admin_boundaries?.features || [], 'admin_boundaries'),
+        ...adaptNationalPolygonLayer(
+          l.satellite_footprints?.features || [],
+          'satellite_footprints'
+        ),
+      ].filter((p) => !p.incidentId || !activeIncident?.id || p.incidentId === activeIncident.id);
+
+      const settlements =
+        incData.settlements.length > 0
+          ? incData.settlements
+          : adaptSettlementFeatures(l.population_exposure?.features || []);
+      const teams =
+        incData.teams.length > 0
+          ? incData.teams
+          : adaptTeamFeatures(l.rescue_locations?.features || []);
+      const assets: InfrastructureAsset[] =
+        incData.assets.length > 0
+          ? incData.assets
+          : [
+              ...adaptAssetFeatures(l.hospitals?.features || [], 'hospital'),
+              ...adaptAssetFeatures(l.relief_shelters?.features || [], 'shelter'),
+            ];
+
+      return {
+        floodPolygons:
+          incData.floodPolygons.length > 0 ? incData.floodPolygons : natFloodPolygons,
+        settlements,
+        bridges: incData.bridges,
+        roads: incData.roads,
+        teams,
+        routes: incData.routes,
+        assets,
+        nationalIncidents,
+        nationalPolygons,
+      };
+    }
+
+    if (!isIncidentSelected) {
+      return {
+        floodPolygons: [] as FloodPolygon[],
+        settlements: [] as Settlement[],
+        bridges: [] as Bridge[],
+        roads: [] as RoadSegment[],
+        teams: [] as RescueTeam[],
+        routes: [] as Route[],
+        assets: [] as InfrastructureAsset[],
+        nationalIncidents: [] as NationalIncidentMarkerDetail[],
+        nationalPolygons: [] as NationalPolygonFeature[],
+      };
+    }
+
+    const incData = extractIncidentFeatureCollections(incidentLayers);
+    return {
+      ...incData,
+      nationalIncidents: [] as NationalIncidentMarkerDetail[],
+      nationalPolygons: [] as NationalPolygonFeature[],
+    };
+  }, [
     commandCenterMode,
-    isGlobe,
-    activeIncident,
-    flyToTarget,
-    floodOpacity,
-    compareMode,
-    setVisibleLayers,
-  });
+    isIncidentSelected,
+    activeIncident?.id,
+    nationalMapData,
+    incidentLayers,
+    searchInput,
+  ]);
 
-  const { layerCounts, layerStatus, onSelectIncidentRef, onSelectDetailRef } =
-    useRelief360MapLayers({
-      mapRef,
-      mapReady,
-      commandCenterMode,
-      nationalMapData,
-      searchInput,
-      visibleLayers,
-      floodOpacity,
-      activeIncident,
-      inspectFeature,
+  const mapIncidentProp: MapDisasterEvent | null = useMemo(() => {
+    if (!activeIncident) return null;
+    const lon = activeIncident.centroid?.[0] ?? 92.7789;
+    const lat = activeIncident.centroid?.[1] ?? 24.8333;
+    return {
+      id: activeIncident.id,
+      name: activeIncident.name,
+      disaster_type: activeIncident.hazard_type,
+      status: activeIncident.status,
+      state: activeIncident.state || undefined,
+      district: activeIncident.district || undefined,
+      severity: activeIncident.severity || undefined,
+      center_lat: lat,
+      center_lon: lon,
+    };
+  }, [activeIncident]);
+
+  const effectiveFlyTarget = flyToTarget || internalFlyTarget;
+
+  const initialCenter = useMemo<[number, number]>(() => {
+    if (commandCenterMode) {
+      const dc = nationalMapData?.default_center;
+      if (dc && dc.length === 2 && Number.isFinite(dc[0]) && Number.isFinite(dc[1])) {
+        // Backend default_center uses GeoJSON [lon, lat]; Leaflet expects [lat, lon]
+        return Math.abs(dc[0]) > 45 ? [dc[1], dc[0]] : [dc[0], dc[1]];
+      }
+      return DEFAULT_INDIA_CENTER;
+    }
+    return mapIncidentProp
+      ? [mapIncidentProp.center_lat, mapIncidentProp.center_lon]
+      : DEFAULT_INDIA_CENTER;
+  }, [commandCenterMode, nationalMapData?.default_center, mapIncidentProp]);
+
+  const initialZoom = useMemo(() => {
+    if (commandCenterMode) {
+      return 5;
+    }
+    return mapIncidentProp ? 11 : 5;
+  }, [commandCenterMode, mapIncidentProp]);
+
+  const handleSelectItem = useCallback(
+    (item: { type: string; data: unknown }) => {
+      const rec = (item.data || {}) as Record<string, unknown>;
+      const rawId = String(rec.id || '').replace(/_\d+$/, '');
+      if (!rawId) return;
+      const ftMap: Record<string, string> = {
+        polygon: 'flood_polygon',
+        road: 'road',
+        bridge: 'bridge',
+        settlement: 'settlement',
+        hospital: 'hospital',
+        shelter: 'shelter',
+        building: 'building',
+        rescue_team: 'rescue_team',
+        route: 'rescue_route',
+      };
+      const featureType = ftMap[item.type] || item.type;
+      if (rec.incident_id) {
+        onSelectNationalIncident?.(String(rec.incident_id));
+      }
+      void inspectFeature(featureType, rawId);
+    },
+    [inspectFeature, onSelectNationalIncident]
+  );
+
+  const handleSelectNationalMarker = useCallback(
+    (detail: NationalIncidentMarkerDetail) => {
+      onSelectIncidentDetail?.(detail);
+      onSelectNationalIncident?.(detail.id);
+    },
+    [onSelectIncidentDetail, onSelectNationalIncident]
+  );
+
+  const handleMapClickOrDblClick = useCallback(
+    (lat: number, lng: number) => {
+      if (drawMode === 'rectangle') {
+        if (aoiDraftPoints.length === 1) {
+          const [lat1, lon1] = aoiDraftPoints[0];
+          const ring: [number, number][] = [
+            [lon1, lat1],
+            [lng, lat1],
+            [lng, lat],
+            [lon1, lat],
+            [lon1, lat1],
+          ];
+          setAoiDraftPoints([]);
+          setDrawMode('none');
+          onAoiDrawn?.({ type: 'Polygon', coordinates: [ring] });
+          return;
+        }
+        setAoiDraftPoints([[lat, lng]]);
+        return;
+      }
+
+      if (drawMode === 'polygon') {
+        setAoiDraftPoints((prev) => [...prev, [lat, lng]]);
+        return;
+      }
+
+      const label = `Pinned Point [${lat.toFixed(4)}, ${lng.toFixed(4)}]`;
+      setInspectedPoint({ lat, lng, label });
+      setCurrentAssessment(
+        buildLocalLocationAssessment(
+          lat,
+          lng,
+          label,
+          adapted.floodPolygons,
+          adapted.settlements,
+          adapted.assets,
+          adapted.bridges,
+          adapted.roads
+        )
+      );
+    },
+    [
       drawMode,
-      setDrawMode,
-      draftPoints,
-      setDraftPoints,
+      aoiDraftPoints,
       onAoiDrawn,
-      setPopupIncident,
-      onSelectNationalIncident,
-      onSelectIncidentDetail,
-    });
+      adapted.floodPolygons,
+      adapted.settlements,
+      adapted.assets,
+      adapted.bridges,
+      adapted.roads,
+    ]
+  );
+
+  const handleFinishPolygon = () => {
+    if (aoiDraftPoints.length >= 3) {
+      const coords = aoiDraftPoints.map(([lat, lon]) => [lon, lat] as [number, number]);
+      coords.push(coords[0]);
+      const poly: Polygon = { type: 'Polygon', coordinates: [coords] };
+      onAoiDrawn?.(poly);
+    }
+    setAoiDraftPoints([]);
+    setDrawMode('none');
+  };
 
   const handlePlaceSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = searchInput.trim();
     if (q.length < 2) {
-      mapSearchSeqRef.current += 1;
+      searchSeqRef.current += 1;
       setPlaceResults([]);
       setSearchOpen(false);
       return;
     }
-    const seq = ++mapSearchSeqRef.current;
+    const seq = ++searchSeqRef.current;
     setSearchingPlaces(true);
     setSearchNotice(null);
     setSearchOpen(true);
@@ -154,180 +409,94 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
         lat: activeIncident?.centroid?.[1],
         lon: activeIncident?.centroid?.[0],
       });
-      if (seq !== mapSearchSeqRef.current) return;
+      if (seq !== searchSeqRef.current) return;
       setPlaceResults(resp.results || []);
-      if (resp.error) {
-        setSearchNotice(resp.error);
-      }
+      if (resp.error) setSearchNotice(resp.error);
     } catch (err) {
-      if (seq !== mapSearchSeqRef.current) return;
+      if (seq !== searchSeqRef.current) return;
       setPlaceResults([]);
       setSearchNotice(err instanceof Error ? err.message : 'Location search unavailable');
     } finally {
-      if (seq === mapSearchSeqRef.current) {
-        setSearchingPlaces(false);
-      }
+      if (seq === searchSeqRef.current) setSearchingPlaces(false);
     }
-  };
-
-  const matchingIncidents = useMemo(() => {
-    if (!commandCenterMode || !nationalMapData) return [];
-    const q = searchInput.trim().toLowerCase();
-    if (q.length < 2) return [];
-    const features = nationalMapData.layers.active_disasters?.features || [];
-    return features
-      .map((f) => parseIncidentProps(f.properties as Record<string, unknown>))
-      .filter((d) =>
-        `${d.name} ${d.location} ${d.state || ''} ${d.district || ''} ${d.hazard_type}`
-          .toLowerCase()
-          .includes(q)
-      )
-      .slice(0, 4);
-  }, [commandCenterMode, nationalMapData, searchInput]);
-
-  const handleFinishPolygon = () => {
-    if (draftPoints.length >= 3) {
-      const poly: Polygon = {
-        type: 'Polygon',
-        coordinates: [[...draftPoints, draftPoints[0]]],
-      };
-      onAoiDrawn?.(poly);
-    }
-    setDraftPoints([]);
-    setDrawMode('none');
-  };
-
-  const handleFlyIndia = () => {
-    mapRef.current?.flyTo({ center: [78.9629, 22.5937], zoom: 4.3, duration: 800 });
-  };
-
-  const handleFlyIncident = () => {
-    if (!mapRef.current || !activeIncident) return;
-    if (activeIncident.bbox) {
-      mapRef.current.fitBounds(
-        [
-          [activeIncident.bbox[0], activeIncident.bbox[1]],
-          [activeIncident.bbox[2], activeIncident.bbox[3]],
-        ],
-        { padding: 48, duration: 800, maxZoom: 13 }
-      );
-    } else if (activeIncident.centroid) {
-      mapRef.current.flyTo({ center: activeIncident.centroid, zoom: 11.5, duration: 800 });
-    }
-  };
-
-  const handleSelectSearchIncident = (inc: NationalIncidentMarkerDetail) => {
-    setPopupIncident(inc);
-    onSelectDetailRef.current?.(inc);
-    onSelectIncidentRef.current?.(inc.id);
-    if (inc.bbox) {
-      mapRef.current?.fitBounds(
-        [
-          [inc.bbox[0], inc.bbox[1]],
-          [inc.bbox[2], inc.bbox[3]],
-        ],
-        { padding: 48, duration: 500, maxZoom: 12 }
-      );
-    } else {
-      mapRef.current?.flyTo({ center: inc.coordinates, zoom: 10.5, duration: 500 });
-    }
-    setSearchOpen(false);
-  };
-
-  const handleSelectSearchPlace = (p: PlaceSearchResult) => {
-    if (p.bbox && p.bbox.length === 4) {
-      mapRef.current?.fitBounds(
-        [
-          [p.bbox[0], p.bbox[1]],
-          [p.bbox[2], p.bbox[3]],
-        ],
-        { padding: 40, duration: 500, maxZoom: 12 }
-      );
-    } else {
-      mapRef.current?.flyTo({ center: [p.lon, p.lat], zoom: 10.5, duration: 500 });
-    }
-    setSearchOpen(false);
   };
 
   return (
-    <div className={`relative w-full overflow-hidden bg-[var(--bg-canvas)] ${heightClass}`}>
-      <div
-        aria-hidden="true"
-        data-testid="resqx-basemap-tiles"
-        className={`pointer-events-none absolute inset-0 z-0 h-full w-full ${
-          useRasterDarkFilter ? 'resqx-dark-tile-layer' : ''
-        }`}
-      >
-        <div ref={basemapContainerRef} className="h-full w-full" />
-      </div>
-      <div ref={containerRef} className="relative z-0 h-full w-full" data-testid="resqx-map-canvas" />
-
-      <MapToolbar
+    <div className={`relative w-full overflow-hidden bg-[#070b14] ${heightClass}`}>
+      <InteractiveMap
+        floodPolygons={adapted.floodPolygons}
+        settlements={adapted.settlements}
+        bridges={adapted.bridges}
+        roads={adapted.roads}
+        teams={adapted.teams}
+        routes={adapted.routes}
+        assets={adapted.assets}
+        layers={layers}
+        setLayers={setLayers}
+        onSelectItem={handleSelectItem}
+        center={initialCenter}
+        zoom={initialZoom}
+        activeIncident={mapIncidentProp}
+        flyToTarget={effectiveFlyTarget}
+        inspectedPoint={inspectedPoint}
+        setInspectedPoint={(pt) => {
+          setInspectedPoint(pt);
+          if (!pt) setCurrentAssessment(null);
+        }}
+        currentAssessment={currentAssessment}
+        onMapClick={handleMapClickOrDblClick}
+        onMapDoubleClick={handleMapClickOrDblClick}
+        isInspectMode={isInspectMode}
+        onToggleInspectMode={() => setIsInspectMode((v) => !v)}
+        nationalIncidents={adapted.nationalIncidents}
+        nationalPolygons={adapted.nationalPolygons}
+        onSelectNationalIncident={handleSelectNationalMarker}
         commandCenterMode={commandCenterMode}
-        layerDrawerOpen={layerDrawerOpen}
-        setLayerDrawerOpen={setLayerDrawerOpen}
-        basemapId={basemapId}
-        setBasemapId={setBasemapId}
-        mapConfig={mapConfig}
-        activeBasemap={activeBasemap}
-        isGlobe={isGlobe}
-        setIsGlobe={setIsGlobe}
-        terrainEnabled={terrainEnabled}
-        setTerrainEnabled={setTerrainEnabled}
-        handleFlyIndia={handleFlyIndia}
-        activeIncident={activeIncident}
-        handleFlyIncident={handleFlyIncident}
-        legendOpen={legendOpen}
-        setLegendOpen={setLegendOpen}
-        onRefreshMap={onRefreshMap}
+        hasSelectedIncident={isIncidentSelected}
+        onReturnToOverview={onReturnToOverview}
         mapLoading={mapLoading}
+        onRefreshMap={onRefreshMap}
         searchInput={searchInput}
         setSearchInput={setSearchInput}
+        onSearchSubmit={handlePlaceSearch}
         searchOpen={searchOpen}
         setSearchOpen={setSearchOpen}
         placeResults={placeResults}
-        setPlaceResults={setPlaceResults}
+        matchingIncidents={commandCenterMode ? adapted.nationalIncidents.slice(0, 4) : []}
         searchingPlaces={searchingPlaces}
         searchNotice={searchNotice}
-        matchingIncidents={matchingIncidents}
-        handlePlaceSearch={handlePlaceSearch}
-        onSelectSearchIncident={handleSelectSearchIncident}
-        onSelectSearchPlace={handleSelectSearchPlace}
+        onSelectSearchIncident={(inc) => {
+          handleSelectNationalMarker(inc);
+          setInternalFlyTarget({
+            center: inc.coordinates,
+            bbox: inc.bbox ?? undefined,
+            zoom: 10.5,
+            key: Date.now(),
+          });
+          setSearchOpen(false);
+        }}
+        onSelectSearchPlace={(p) => {
+          setInternalFlyTarget({
+            center: [p.lon, p.lat],
+            bbox: p.bbox && p.bbox.length === 4 ? p.bbox : undefined,
+            zoom: 10.5,
+            key: Date.now(),
+          });
+          setSearchOpen(false);
+        }}
         allowAoiDraw={allowAoiDraw}
         drawMode={drawMode}
-        setDrawMode={setDrawMode}
-        draftPoints={draftPoints}
-        setDraftPoints={setDraftPoints}
-        handleFinishPolygon={handleFinishPolygon}
+        onSetDrawMode={(m) => {
+          setAoiDraftPoints([]);
+          setDrawMode(m);
+        }}
+        aoiDraftPoints={aoiDraftPoints}
+        onFinishPolygon={handleFinishPolygon}
         allowCompare={allowCompare}
         compareMode={compareMode}
-        setCompareMode={setCompareMode}
-        tileWarning={tileWarning}
-        mapError={mapError}
-        visibleLayers={visibleLayers}
-        setVisibleLayers={setVisibleLayers}
-        layerCounts={layerCounts}
-        layerStatus={layerStatus}
-        floodOpacity={floodOpacity}
-        setFloodOpacity={setFloodOpacity}
-        nationalMapData={nationalMapData}
-      />
-
-      <MapOverlays
-        compareMode={compareMode}
+        onToggleCompare={() => setCompareMode((v) => !v)}
         splitPct={splitPct}
         setSplitPct={setSplitPct}
-        mapError={mapError}
-        terrainEnabled={terrainEnabled}
-        mapConfig={mapConfig}
-        commandCenterMode={commandCenterMode}
-        legendOpen={legendOpen}
-        setLegendOpen={setLegendOpen}
-        nationalMapData={nationalMapData}
-        popupIncident={popupIncident}
-        setPopupIncident={setPopupIncident}
-        hoverCoords={hoverCoords}
-        activeBasemap={activeBasemap}
       />
     </div>
   );

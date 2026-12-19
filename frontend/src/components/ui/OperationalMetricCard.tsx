@@ -5,6 +5,7 @@ import type { KpiCard } from '../../types/relief360';
 interface OperationalMetricCardProps {
   card: KpiCard;
   icon?: React.ReactNode;
+  sublabel?: string;
   onClick?: (card: KpiCard) => void;
   compact?: boolean;
   dense?: boolean;
@@ -29,6 +30,7 @@ const SEVERITY_DOT: Record<string, string> = {
 export const OperationalMetricCard: React.FC<OperationalMetricCardProps> = ({
   card,
   icon,
+  sublabel,
   onClick,
   compact = false,
   dense = false,
@@ -40,10 +42,11 @@ export const OperationalMetricCard: React.FC<OperationalMetricCardProps> = ({
     <button
       type="button"
       disabled={!clickable}
+      title={card.description}
       onClick={() => clickable && onClick?.(card)}
       className={`group flex w-full min-w-0 flex-col justify-between border border-[#DCDFD9] border-t-2 bg-[#F5F5F2] text-left shadow-sm transition-colors duration-150 dark:border-[#2D312E] dark:bg-[#202321] ${
         SEVERITY_ACCENT[sev] || SEVERITY_ACCENT.normal
-      } ${dense ? 'rounded-lg px-3 py-2.5' : compact ? 'rounded-xl p-3.5' : 'rounded-xl p-4'} ${
+      } ${dense ? 'rounded-lg px-3 py-2' : compact ? 'rounded-xl p-3.5' : 'rounded-xl p-4'} ${
         clickable
           ? 'cursor-pointer hover:border-[#24563B] dark:hover:border-[#A5AAA6]'
           : 'cursor-default'
@@ -66,33 +69,44 @@ export const OperationalMetricCard: React.FC<OperationalMetricCardProps> = ({
             />
           )}
           {card.is_demo && (
-            <span className="r360-badge-warning rounded px-1 py-0.5 text-[9px] font-semibold">
+            <span className="r360-badge-warning rounded px-1 py-0.5 text-[8px] font-semibold">
               DEMO
             </span>
+          )}
+          {clickable && dense && (
+            <ArrowRight className="h-3 w-3 shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
           )}
         </div>
       </div>
 
       <div
         className={`${
-          dense ? 'my-1' : compact ? 'my-2' : 'my-3'
-        } flex items-baseline justify-between gap-2`}
+          dense ? 'mt-1.5 flex items-baseline justify-between gap-2' : compact ? 'my-2 flex items-baseline justify-between gap-2' : 'my-3 flex items-baseline justify-between gap-2'
+        }`}
       >
         <div
-          className={`font-mono-data font-semibold tracking-tight text-[var(--text-primary)] ${
+          className={`font-mono-data font-semibold leading-none tracking-tight text-[var(--text-primary)] ${
             dense ? 'text-xl' : compact ? 'text-2xl' : 'text-3xl'
           }`}
         >
           {card.display_value}
         </div>
-        {clickable && (
-          <ArrowRight className="h-3 w-3 shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+        {dense ? (
+          <span className="max-w-[58%] truncate text-right text-[10px] text-[var(--text-muted)]">
+            {sublabel || card.description}
+          </span>
+        ) : (
+          clickable && (
+            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+          )
         )}
       </div>
 
-      <p className={`line-clamp-1 text-[var(--text-muted)] ${dense ? 'text-[10px]' : 'text-[11px]'}`}>
-        {card.description}
-      </p>
+      {!dense && (
+        <p className="line-clamp-1 text-[11px] text-[var(--text-muted)]">
+          {sublabel || card.description}
+        </p>
+      )}
     </button>
   );
 };

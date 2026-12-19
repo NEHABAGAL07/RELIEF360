@@ -201,6 +201,24 @@ def _normalize_tool_signature(tname: str, targs: Dict[str, Any]) -> Tuple[str, D
     return sig, canonical
 
 
+_CASUAL_GREETING_RE = re.compile(
+    r"(?is)^\s*(?:"
+    r"hi+|hello+|hey+|hlo|namaste|namaskar|greetings|good\s+(?:morning|afternoon|evening|night)|"
+    r"how\s+are\s+you|who\s+are\s+you|what\s+can\s+you\s+do|"
+    r"thanks|thank\s+you|thx|ok|okay|cool|great|bye|goodbye"
+    r")(?:\s+sarthi)?[\s!?.]*$"
+)
+
+_EXPLICIT_WEB_NEWS_RE = re.compile(
+    r"(?i)(?:"
+    r"\b(?:19\d{2}|20\d{2})\b|"
+    r"\b(?:"
+    r"latest\s+(?:news|update|updates|alert|alerts|warning|bulletin)|breaking(?:\s+news)?|headlines?|"
+    r"search\s+(?:the\s+)?(?:web|online|internet)|web\s+search|live\s+(?:news|update|updates)|"
+    r"recent\s+(?:news|headlines?|updates?)|outside\s+(?:the\s+)?(?:db|database|platform)"
+    r")\b)"
+)
+
 _WEB_GROUNDING_RE = re.compile(
     r"(?i)(?:"
     r"\b(?:19\d{2}|20\d{2})\b|"
@@ -251,6 +269,19 @@ def classify_hybrid_mode(
 ) -> Tuple[bool, bool]:
     """Return (use_function_tools, use_web_grounding) without mixing incompatible Gemini tools in one call."""
     q = (message or "").strip()
+
+    if not has_attachments and _CASUAL_GREETING_RE.match(q):
+        return False, False
+
+    if has_attachments:
+        wants_explicit_news = bool(web_grounding_enabled and _EXPLICIT_WEB_NEWS_RE.search(q))
+        wants_attachment_tools = (
+            bool(ui_context.selected_incident_id)
+            or bool(_DB_PLATFORM_RE.search(q))
+            or bool(_LIVE_WEATHER_OR_QUAKE_RE.search(q))
+        )
+        return wants_attachment_tools, wants_explicit_news
+
     is_live_mode = (ui_context.analysis_mode or "").strip().lower() == "live"
     if is_live_mode:
         wants_live_api = bool(_LIVE_WEATHER_OR_QUAKE_RE.search(q))
@@ -260,7 +291,7 @@ def classify_hybrid_mode(
                 q,
             )
         )
-        use_fn = has_attachments or wants_live_api or wants_explicit_db
+        use_fn = wants_live_api or wants_explicit_db
         wants_search = bool(web_grounding_enabled) and (
             not wants_live_api
             or bool(_WEB_GROUNDING_RE.search(q))
@@ -273,8 +304,7 @@ def classify_hybrid_mode(
         return True, False
 
     wants_local_or_api = (
-        has_attachments
-        or bool(ui_context.selected_incident_id)
+        bool(ui_context.selected_incident_id)
         or bool(_DB_PLATFORM_RE.search(q))
         or bool(_LIVE_WEATHER_OR_QUAKE_RE.search(q))
     )

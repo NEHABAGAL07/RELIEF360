@@ -5,7 +5,12 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from copilot_llm.cache import get_tool_cache
-from copilot_llm.config import get_copilot_settings, is_gemini_configured
+from copilot_llm.config import (
+    get_copilot_settings,
+    is_gemini_configured,
+    is_nvidia_configured,
+    resolve_primary_provider,
+)
 from copilot_llm.context_manager import CopilotUIContext, get_session_store
 from copilot_llm.file_handler import AttachmentValidationError, read_and_validate_uploads
 from copilot_llm.gemini_client import GeminiCopilotOrchestrator
@@ -32,12 +37,31 @@ def _format_sse(event: str, data: Dict[str, Any]) -> str:
 @router.get("/status")
 def copilot_v2_status() -> Dict[str, Any]:
     cfg = get_copilot_settings()
-    configured = is_gemini_configured(cfg)
+    primary = resolve_primary_provider(cfg)
+    gemini_ready = is_gemini_configured(cfg)
+    nvidia_ready = is_nvidia_configured(cfg)
+    configured = gemini_ready or nvidia_ready
+
+    if primary == "nvidia":
+        provider_name = "nvidia"
+        sdk_name = "openai"
+        model_name = cfg.nvidia_model
+        fallback_provider = "google_gemini" if gemini_ready else None
+        fallback_model = cfg.gemini_model if gemini_ready else None
+    else:
+        provider_name = "google_gemini"
+        sdk_name = "google-genai"
+        model_name = cfg.gemini_model
+        fallback_provider = "nvidia" if nvidia_ready else None
+        fallback_model = cfg.nvidia_model if nvidia_ready else None
+
     tools = list_registered_tools()
     return {
-        "provider": "google_gemini",
-        "sdk": "google-genai",
-        "model": cfg.gemini_model,
+        "provider": provider_name,
+        "sdk": sdk_name,
+        "model": model_name,
+        "fallback_provider": fallback_provider,
+        "fallback_model": fallback_model,
         "configured": configured,
         "read_only": True,
         "tool_count": len(tools),

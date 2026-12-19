@@ -189,7 +189,7 @@ async def run_gemini_branch(
     use_function_tools: bool,
     tavily_note: Optional[str],
 ) -> AsyncIterator[Dict[str, Any]]:
-    if use_function_tools or (has_tavily and state["tavily_executed"]):
+    if use_function_tools or (has_tavily and state["tavily_executed"]) or not state["use_web_grounding"]:
         async for ev in stream_gemini_tools_flow(
             cfg=cfg,
             session_factory=session_factory,

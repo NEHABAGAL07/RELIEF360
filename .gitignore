@@ -22,8 +22,8 @@ frontend/.vite/
 *.tsbuildinfo
 
 # Local data / raster cache / backups / generated artifacts
-data/
-backups/
+/data/
+/backups/
 *.dump
 *.dump.sha256
 *.tif

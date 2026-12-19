@@ -189,20 +189,31 @@ async def build_multimodal_parts(
 ) -> List[types.Part]:
     """
     Convert validated attachments into Gemini Part objects:
-    - Images (png/jpeg/webp): fast low-latency inline bytes
+    - Images (png/jpeg/webp <= 10 MB): fast low-latency inline bytes
     - Small PDFs (<= inline threshold): fast inline bytes
-    - Large PDFs (> inline threshold, up to 50 MB) & Videos (mp4/mov/webm): Gemini Files API + ACTIVE poll
+    - Large PDFs (> inline threshold, up to 50 MB), large images (> 10 MB) & Videos (mp4/mov/webm): Gemini Files API + ACTIVE poll
     """
+    inline_image_limit = settings.copilot_inline_image_mb * 1024 * 1024
     inline_pdf_limit = settings.copilot_inline_pdf_mb * 1024 * 1024
     parts: List[types.Part] = []
 
     for item in attachments:
-        use_files_api = item.kind == "video" or (item.kind == "pdf" and item.size_bytes > inline_pdf_limit)
+        use_files_api = (
+            item.kind == "video"
+            or (item.kind == "image" and item.size_bytes > inline_image_limit)
+            or (item.kind == "pdf" and item.size_bytes > inline_pdf_limit)
+        )
         if not use_files_api:
             parts.append(types.Part.from_bytes(data=item.data, mime_type=item.mime_type))
         else:
             if status_cb:
-                action = "Uploading & indexing video" if item.kind == "video" else "Uploading PDF document"
+                action = (
+                    "Uploading & indexing video"
+                    if item.kind == "video"
+                    else "Uploading PDF document"
+                    if item.kind == "pdf"
+                    else "Uploading high-resolution image"
+                )
                 await status_cb(f"{action}: {item.filename}...")
             parts.append(await _upload_and_wait_active(client, item, settings))
 

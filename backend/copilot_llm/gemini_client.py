@@ -241,7 +241,7 @@ class GeminiCopilotOrchestrator:
         else:
             if gemini_client is None:
                 gemini_client = self._client_factory(cfg.gemini_api_key)
-            can_fallback_to_nvidia = primary_provider == "nvidia" and has_nvidia and not attachments
+            can_fallback_to_nvidia = has_nvidia and not attachments
             async for ev in run_gemini_branch(
                 cfg=cfg,
                 openai_client_factory=self._openai_client_factory,
@@ -266,21 +266,36 @@ class GeminiCopilotOrchestrator:
             return
 
         final_answer = "".join(state["accumulated_text"]).strip()
-        if final_answer:
-            store = get_session_store()
-            user_memory_text = (
-                f"{effective_message}\n[Attached: {', '.join(a.filename for a in attachments)}]"
-                if attachments
-                else effective_message
+        if not final_answer:
+            logger.error(
+                "Sarthi orchestrator returned 0 output tokens (model=%s, attachments=%s, tools=%s)",
+                state.get("active_model"),
+                bool(attachments),
+                state.get("tools_used_names"),
             )
-            store.append_turn(session_id, "user", user_memory_text, incident_id=effective_inc)
-            store.append_turn(
-                session_id,
-                "model",
-                final_answer,
-                incident_id=effective_inc,
-                tools_used=state["tools_used_names"],
-            )
+            yield {
+                "event": "error",
+                "data": {
+                    "code": "empty_response",
+                    "message": "Sarthi could not generate a response. Please try again.",
+                },
+            }
+            return
+
+        store = get_session_store()
+        user_memory_text = (
+            f"{effective_message}\n[Attached: {', '.join(a.filename for a in attachments)}]"
+            if attachments
+            else effective_message
+        )
+        store.append_turn(session_id, "user", user_memory_text, incident_id=effective_inc)
+        store.append_turn(
+            session_id,
+            "model",
+            final_answer,
+            incident_id=effective_inc,
+            tools_used=state["tools_used_names"],
+        )
 
         yield {
             "event": "done",

@@ -278,6 +278,59 @@ export function useCopilotStreamSession({
       }
 
       let missingKeyFallback = false;
+      let bufferedTokens = '';
+      let rafHandle: number | null = null;
+      let timeoutHandle: number | null = null;
+      let lastFlushAt = 0;
+
+      const cancelScheduledFlush = () => {
+        if (rafHandle !== null && typeof window.cancelAnimationFrame === 'function') {
+          window.cancelAnimationFrame(rafHandle);
+          rafHandle = null;
+        }
+        if (timeoutHandle !== null) {
+          window.clearTimeout(timeoutHandle);
+          timeoutHandle = null;
+        }
+      };
+
+      const flushBufferedTokens = () => {
+        cancelScheduledFlush();
+        if (!bufferedTokens) return;
+        const batched = bufferedTokens;
+        bufferedTokens = '';
+        lastFlushAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantMsgId
+              ? reduceAssistantMessageFromEvent(m, { event: 'token', data: { text: batched } })
+              : m
+          )
+        );
+      };
+
+      const scheduleTokenFlush = () => {
+        if (rafHandle !== null || timeoutHandle !== null) return;
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const waitMs = Math.max(0, 35 - (now - lastFlushAt));
+        const flushOnFrame = () => {
+          timeoutHandle = null;
+          if (typeof window.requestAnimationFrame === 'function') {
+            rafHandle = window.requestAnimationFrame(() => {
+              rafHandle = null;
+              flushBufferedTokens();
+            });
+          } else {
+            flushBufferedTokens();
+          }
+        };
+        if (waitMs > 0) {
+          timeoutHandle = window.setTimeout(flushOnFrame, waitMs);
+        } else {
+          flushOnFrame();
+        }
+      };
+
       try {
         const streamCall =
           filesToSend.length > 0
@@ -305,9 +358,17 @@ export function useCopilotStreamSession({
 
         await streamCall((evt) => {
           if (evt.event === 'error' && evt.data.code === 'missing_api_key') {
+            cancelScheduledFlush();
+            bufferedTokens = '';
             missingKeyFallback = true;
             return;
           }
+          if (evt.event === 'token') {
+            bufferedTokens += evt.data.text;
+            scheduleTokenFlush();
+            return;
+          }
+          flushBufferedTokens();
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantMsgId ? reduceAssistantMessageFromEvent(m, evt) : m
@@ -315,6 +376,7 @@ export function useCopilotStreamSession({
           );
         });
 
+        flushBufferedTokens();
         if (missingKeyFallback) {
           await runDeterministicFallback(
             assistantMsgId,
@@ -323,6 +385,7 @@ export function useCopilotStreamSession({
           );
         }
       } catch (err) {
+        flushBufferedTokens();
         if (err instanceof DOMException && err.name === 'AbortError') {
           setMessages((prev) =>
             prev.map((m) =>

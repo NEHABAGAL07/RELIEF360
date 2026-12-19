@@ -639,4 +639,69 @@ describe('CopilotAssistantPanel (Sarthi Streaming UI)', () => {
     expect(sentContexts[1].include_demo).toBe(true);
     expect(sentContexts[1].analysis_mode).toBe('command');
   });
+
+  it('renders GFM Markdown tables cleanly and coalesces batched token chunks', async () => {
+    const markdownReply = [
+      'Here is a quick status comparison:',
+      '',
+      '| District | Isolated | Action |',
+      '| :--- | :---: | ---: |',
+      '| **Morigaon** | 3 | Deploy boats |',
+      '| Cachar | 1 | Monitor gauges |',
+    ].join('\n');
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/copilot/v2/status')) {
+        return new Response(
+          JSON.stringify({
+            provider: 'google_gemini',
+            sdk: 'google-genai',
+            model: 'gemini-3.5-flash-lite',
+            configured: true,
+            read_only: true,
+            tool_count: 19,
+            tools: [],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/copilot/v2/stream')) {
+        return makeSseStreamResponse([
+          ...markdownReply.split(/(?<=\n)/).map((chunk) => ({
+            event: 'token',
+            data: { text: chunk },
+          })),
+          {
+            event: 'done',
+            data: {
+              session_id: 'sess_tbl',
+              answer: markdownReply,
+              tools_used: [],
+            },
+          },
+        ]);
+      }
+      return new Response('{}', { status: 404 });
+    }) as typeof fetch;
+
+    render(
+      <MemoryRouter initialEntries={['/command']}>
+        <CopilotAssistantPanel variant="page" />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText('Sarthi question'), {
+      target: { value: 'Compare district isolation status' },
+    });
+    fireEvent.click(screen.getByLabelText('Ask Sarthi'));
+
+    const table = await screen.findByRole('table');
+    expect(table).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'District' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Isolated' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Action' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Morigaon' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Deploy boats' })).toBeInTheDocument();
+  });
 });

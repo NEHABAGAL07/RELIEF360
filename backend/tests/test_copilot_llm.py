@@ -54,15 +54,38 @@ def _parse_sse(body: str):
     return events
 
 
-def test_copilot_v2_status_and_19_tools():
+def test_copilot_v2_status_and_19_tools(monkeypatch):
+    import copilot_llm.copilot_router as router_mod
+
     client = TestClient(app)
     resp = client.get("/api/copilot/v2/status")
     assert resp.status_code == 200
     body = resp.json()
     assert body["provider"] == "google_gemini"
     assert body["sdk"] == "google-genai"
+    assert body["model"] == "gemini-3.5-flash-lite"
     assert body["read_only"] is True
     assert body["tool_count"] == 19
+
+    # Dynamic provider reflection when switched to NVIDIA primary
+    monkeypatch.setattr(
+        router_mod,
+        "get_copilot_settings",
+        lambda: CopilotLLMSettings(
+            nvidia_api_key="nvapi-unit-123",
+            gemini_api_key="AIza-unit-123",
+            llm_primary_provider="nvidia",
+        ),
+    )
+    nv_resp = client.get("/api/copilot/v2/status")
+    assert nv_resp.status_code == 200
+    nv_body = nv_resp.json()
+    assert nv_body["provider"] == "nvidia"
+    assert nv_body["sdk"] == "openai"
+    assert nv_body["model"] == "nvidia/nemotron-3-ultra-550b-a55b"
+    assert nv_body["fallback_provider"] == "google_gemini"
+    assert nv_body["fallback_model"] == "gemini-3.5-flash-lite"
+    assert nv_body["configured"] is True
     tool_names = {t["name"] for t in body["tools"]}
     expected = {
         "get_incidents",
@@ -1251,7 +1274,16 @@ def test_nvidia_config_resolution_and_placeholder_handling():
     assert is_nvidia_configured(nv_cfg) is True
     assert nv_cfg.nvidia_base_url == "https://integrate.api.nvidia.com/v1"
     assert nv_cfg.nvidia_model == "nvidia/nemotron-3-ultra-550b-a55b"
-    assert resolve_primary_provider(nv_cfg) == "nvidia"
+    assert nv_cfg.gemini_model == "gemini-3.5-flash-lite"
+    assert nv_cfg.llm_primary_provider == "gemini"
+    assert resolve_primary_provider(nv_cfg) == "gemini"
+
+    explicit_nv_cfg = CopilotLLMSettings(
+        nvidia_api_key="nvapi-unit-test-123456",
+        gemini_api_key="AIzaUnitTest123456",
+        llm_primary_provider="nvidia",
+    )
+    assert resolve_primary_provider(explicit_nv_cfg) == "nvidia"
 
     override_cfg = CopilotLLMSettings(
         nvidia_api_key="nvapi-unit-test-123456",
@@ -1266,6 +1298,13 @@ def test_nvidia_config_resolution_and_placeholder_handling():
         llm_primary_provider="nvidia",
     )
     assert resolve_primary_provider(missing_nv_cfg) == "gemini"
+
+    missing_gem_cfg = CopilotLLMSettings(
+        nvidia_api_key="nvapi-unit-test-123456",
+        gemini_api_key="",
+        llm_primary_provider="gemini",
+    )
+    assert resolve_primary_provider(missing_gem_cfg) == "nvidia"
 
 
 def test_openai_tools_declare_all_19_read_only_tools():
@@ -1781,6 +1820,7 @@ async def test_tavily_orchestrator_skips_gemini_and_sanitizes_main_reply(monkeyp
         nvidia_api_key="nvapi-unit-test",
         tavily_api_key="tvly-unit-secret-01",
         gemini_api_key="AIza-unused-for-web-search",
+        llm_primary_provider="nvidia",
         gemini_max_retries=0,
     )
     orch = GeminiCopilotOrchestrator(
@@ -1873,6 +1913,7 @@ async def test_tavily_failure_uses_plain_message_without_gemini_or_raw_errors(mo
         nvidia_api_key="nvapi-unit",
         tavily_api_key="tvly-configured-key",
         gemini_api_key="AIza-must-not-run-google-search",
+        llm_primary_provider="nvidia",
         gemini_max_retries=0,
     )
     orch = GeminiCopilotOrchestrator(
@@ -2025,3 +2066,121 @@ async def test_deduplicate_consecutive_get_incidents_calls_within_same_turn():
         db.close()
         outer.rollback()
         conn.close()
+
+
+@pytest.mark.asyncio
+async def test_greetings_and_attachments_skip_tavily_and_zero_token_image_emits_error():
+    from types import SimpleNamespace
+    from copilot_llm.config import CopilotLLMSettings
+    from copilot_llm.context_manager import CopilotUIContext, get_session_store
+    from copilot_llm.file_handler import ValidatedAttachment
+    from copilot_llm.gemini_client import GeminiCopilotOrchestrator
+    from copilot_llm.provider_fallback import classify_hybrid_mode
+
+    live_ctx = CopilotUIContext(analysis_mode="live", include_demo=False)
+    for greeting in ("hi", "Hello", "Hey Sarthi!", "namaste"):
+        use_tools, use_web = classify_hybrid_mode(greeting, live_ctx)
+        assert use_tools is False
+        assert use_web is False
+
+    # Attachments must NOT auto-trigger Tavily/web grounding unless explicitly asked
+    att_tools, att_web = classify_hybrid_mode("What is damaged in this photo?", live_ctx, has_attachments=True)
+    assert att_web is False
+    att_news_tools, att_news_web = classify_hybrid_mode(
+        "Search the web for latest news matching this photo", live_ctx, has_attachments=True
+    )
+    assert att_news_web is True
+
+    # Verify zero-token Gemini response logs & emits SSE error event (never blank done bubble)
+    class _EmptyStreamModels:
+        async def generate_content_stream(self, **kwargs):
+            async def _gen():
+                if False:
+                    yield None
+                return
+
+            return _gen()
+
+    cfg = CopilotLLMSettings(
+        gemini_api_key="AIzaUnitEmptyTest",
+        nvidia_api_key="nvapi-should-not-handle-images",
+        tavily_api_key="tvly-must-not-run",
+        llm_primary_provider="gemini",
+        gemini_max_retries=0,
+    )
+    orch = GeminiCopilotOrchestrator(
+        settings=cfg,
+        client_factory=lambda _k: SimpleNamespace(aio=SimpleNamespace(models=_EmptyStreamModels())),
+    )
+    att = ValidatedAttachment(
+        filename="flood.png",
+        kind="image",
+        mime_type="image/png",
+        size_bytes=8,
+        data=b"\x89PNG\r\n\x1a\n",
+    )
+    get_session_store().clear_session("test_empty_img")
+    events = [
+        ev
+        async for ev in orch.stream_chat(
+            session_id="test_empty_img",
+            message="Describe this image",
+            ui_context=live_ctx,
+            attachments=[att],
+        )
+    ]
+    assert not any(e["event"] == "done" for e in events)
+    assert not any(e["event"] == "sources" for e in events)
+    err = next(e for e in events if e["event"] == "error")
+    assert err["data"]["code"] == "empty_response"
+    assert "Sarthi" in err["data"]["message"]
+    get_session_store().clear_session("test_empty_img")
+
+
+@pytest.mark.asyncio
+async def test_gemini_primary_falls_back_to_nvidia_on_429():
+    from types import SimpleNamespace
+    from google.genai import errors as genai_errors
+    from copilot_llm.config import CopilotLLMSettings
+    from copilot_llm.context_manager import CopilotUIContext, get_session_store
+    from copilot_llm.gemini_client import GeminiCopilotOrchestrator
+
+    class _FailingGeminiModels:
+        async def generate_content_stream(self, **kwargs):
+            raise genai_errors.APIError(429, {"error": {"message": "RESOURCE_EXHAUSTED"}})
+
+    async def _oai_recovery():
+        yield SimpleNamespace(
+            choices=[SimpleNamespace(delta=SimpleNamespace(content="Namaste! I am ready to help.", tool_calls=None))]
+        )
+
+    class _FakeCompletions:
+        async def create(self, **kwargs):
+            return _oai_recovery()
+
+    cfg = CopilotLLMSettings(
+        gemini_api_key="AIzaUnit429",
+        nvidia_api_key="nvapi-fallback-ok",
+        llm_primary_provider="gemini",
+        gemini_max_retries=0,
+    )
+    orch = GeminiCopilotOrchestrator(
+        settings=cfg,
+        client_factory=lambda _k: SimpleNamespace(aio=SimpleNamespace(models=_FailingGeminiModels())),
+        openai_client_factory=lambda _k, _u: SimpleNamespace(chat=SimpleNamespace(completions=_FakeCompletions())),
+    )
+    get_session_store().clear_session("test_gem_to_nv")
+    events = [
+        ev
+        async for ev in orch.stream_chat(
+            session_id="test_gem_to_nv",
+            message="hi",
+            ui_context=CopilotUIContext(analysis_mode="live", include_demo=False),
+        )
+    ]
+    assert not any(e["event"] == "error" for e in events)
+    done = events[-1]
+    assert done["event"] == "done"
+    assert done["data"]["model"] == "nvidia/nemotron-3-ultra-550b-a55b"
+    assert "Namaste!" in done["data"]["answer"]
+    get_session_store().clear_session("test_gem_to_nv")

@@ -179,6 +179,7 @@ async def stream_gemini_tools_flow(
         turn_parts: List[Any] = []
         turn_calls: List[Any] = []
         turn_text_chunks: List[str] = []
+        last_finish_reason: Optional[str] = None
         stream_error: Optional[Tuple[str, str]] = None
 
         for attempt in range(cfg.gemini_max_retries + 1):
@@ -196,6 +197,10 @@ async def stream_gemini_tools_flow(
                         state["status"] = "cancelled"
                         yield {"event": "cancelled", "data": {"reason": "client_disconnected"}}
                         return
+                    for cand in getattr(chunk, "candidates", None) or []:
+                        fr = getattr(cand, "finish_reason", None)
+                        if fr is not None:
+                            last_finish_reason = str(getattr(fr, "value", fr))
                     delta, cparts, ccalls = _extract_chunk_payload(chunk)
                     if delta:
                         turn_text_chunks.append(delta)
@@ -215,7 +220,12 @@ async def stream_gemini_tools_flow(
                 if retryable and attempt < cfg.gemini_max_retries and not turn_text_chunks:
                     await asyncio.sleep(0.6 * (2**attempt))
                     continue
-                logger.warning("Gemini stream terminated with %s", err_code)
+                logger.error(
+                    "Gemini stream failed (model=%s, code=%s, error=%s)",
+                    cfg.gemini_model,
+                    err_code,
+                    repr(exc)[:300],
+                )
                 stream_error = (err_code, err_msg)
                 break
 
@@ -229,6 +239,27 @@ async def stream_gemini_tools_flow(
             return
 
         if not turn_calls:
+            if not state["accumulated_text"] and not state["stage1_fallback_text"]:
+                logger.error(
+                    "Gemini returned 0 output tokens (model=%s, finish_reason=%s, round=%s)",
+                    cfg.gemini_model,
+                    last_finish_reason,
+                    round_idx + 1,
+                )
+                if allow_nvidia_fallback:
+                    logger.info("Falling back to NVIDIA Nemotron after 0-token Gemini response.")
+                    state["status"] = "fallback_nvidia"
+                    return
+                if not use_web_grounding:
+                    state["status"] = "error"
+                    yield {
+                        "event": "error",
+                        "data": {
+                            "code": "empty_response",
+                            "message": "Sarthi could not generate a response. Please try again.",
+                        },
+                    }
+                    return
             break
 
         if turn_parts:
@@ -449,3 +480,16 @@ async def stream_gemini_web_grounding(
                 "summary": web_summary,
             },
         }
+        if not web_turn_chunks and not state["accumulated_text"]:
+            logger.error("Gemini web grounding returned 0 output tokens (model=%s)", cfg.gemini_model)
+            if allow_nvidia_fallback:
+                state["status"] = "fallback_nvidia"
+                return
+            state["status"] = "error"
+            yield {
+                "event": "error",
+                "data": {
+                    "code": "empty_response",
+                    "message": "Sarthi could not generate a response. Please try again.",
+                },
+            }

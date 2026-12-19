@@ -18,14 +18,14 @@ class CopilotLLMSettings(BaseSettings):
     )
 
     gemini_api_key: str = Field(default="")
-    gemini_model: str = Field(default="gemini-2.5-flash")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite")
     gemini_timeout_seconds: float = Field(default=35.0, ge=5.0, le=120.0)
     gemini_max_retries: int = Field(default=2, ge=0, le=5)
 
     nvidia_api_key: str = Field(default="")
     nvidia_base_url: str = Field(default="https://integrate.api.nvidia.com/v1")
     nvidia_model: str = Field(default="nvidia/nemotron-3-ultra-550b-a55b")
-    llm_primary_provider: str = Field(default="")
+    llm_primary_provider: str = Field(default="gemini")
     nvidia_timeout_seconds: float = Field(default=45.0, ge=5.0, le=120.0)
     tavily_api_key: str = Field(default="")
     tavily_api_url: str = Field(default="https://api.tavily.com/search")
@@ -37,6 +37,7 @@ class CopilotLLMSettings(BaseSettings):
     copilot_temperature: float = Field(default=0.15, ge=0.0, le=1.0)
     copilot_memory_turns: int = Field(default=12, ge=2, le=40)
     copilot_max_attachments: int = Field(default=5, ge=1, le=10)
+    copilot_inline_image_mb: int = Field(default=10, ge=1, le=20)
     copilot_max_image_mb: int = Field(default=20, ge=1, le=20)
     copilot_inline_pdf_mb: int = Field(default=10, ge=1, le=18)
     copilot_max_pdf_mb: int = Field(default=50, ge=1, le=50)
@@ -97,4 +98,4 @@ def resolve_primary_provider(settings: CopilotLLMSettings | None = None) -> Lite
         if is_gemini_configured(cfg) or not is_nvidia_configured(cfg):
             return "gemini"
         return "nvidia"
-    return "nvidia" if is_nvidia_configured(cfg) else "gemini"
+    return "gemini" if is_gemini_configured(cfg) else "nvidia"

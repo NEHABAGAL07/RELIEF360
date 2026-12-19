@@ -284,7 +284,7 @@ export const ImpactAssessmentPage: React.FC = () => {
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-muted)]">
                         <div
-                          className="h-full rounded-full bg-[#24563B] dark:bg-[#6866FF] transition-all duration-300"
+                          className="h-full rounded-full bg-[#24563B] transition-all duration-300"
                           style={{ width: roads?.exposed_length_km ? '65%' : '0%' }}
                         />
                       </div>
@@ -302,7 +302,7 @@ export const ImpactAssessmentPage: React.FC = () => {
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-muted)]">
                         <div
-                          className="h-full rounded-full bg-[#080909] dark:bg-[#B8B8FF] transition-all duration-300"
+                          className="h-full rounded-full bg-[#080909] dark:bg-[#FFFFFF] transition-all duration-300"
                           style={{
                             width:
                               bridgeTotal > 0
@@ -318,17 +318,17 @@ export const ImpactAssessmentPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Population Exposure Callout */}
+                {/* Population Exposure Forest Callout */}
                 <div className="r360-forest flex flex-col justify-between rounded-xl p-5 space-y-2 shadow-sm">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#FFFFFF]/75 dark:text-[#B8B8FF]">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#FFFFFF]/75">
                     Population Exposure
                   </div>
-                  <div className="font-mono-data text-3xl font-semibold text-[#FFFFFF] dark:text-[#C9E8FF]">
+                  <div className="font-mono-data text-3xl font-semibold text-[#FFFFFF]">
                     {pop?.status === 'completed' && pop.total_exposed !== null
                       ? pop.total_exposed.toLocaleString()
                       : 'Unavailable'}
                   </div>
-                  <p className="text-[11px] leading-relaxed text-[#F5F5F2]/85 dark:text-[#B0CFEA]">
+                  <p className="text-[11px] leading-relaxed text-[#F5F5F2]/85">
                     {pop?.methodology || 'Requires permitted WorldPop or GPW GeoTIFF population raster.'}
                   </p>
                 </div>

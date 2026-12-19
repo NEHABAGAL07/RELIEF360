@@ -19,7 +19,7 @@ RELIEF360 is an India-first disaster intelligence, geospatial analysis, and resc
   8. Preparedness (`/preparedness`)
   9. Explore Disasters (`/explore`)
 - **Backend (`backend/app/`)**: FastAPI modular monolith with PostGIS spatial indexing (`GiST`), Pydantic v2 schemas, replaceable provider interfaces (`backend/app/providers/`), and Alembic migrations (`backend/alembic/`).
-- **Database (`AWS RDS PostgreSQL 16 + PostGIS`)**: Sole authoritative primary database (PostgreSQL 16 + PostGIS 3.4 with `pgcrypto` and PostgreSQL native GIN `tsvector` search; `pgvector` is optional and not required). Connects over TLS (`verify-full` / `require`) using `DATABASE_URL` or `AWS_SECRETS_MANAGER_SECRET_ID` and explicitly rejects localhost PostgreSQL fallbacks.
+- **Database (`AWS RDS Primary` / Optional Local `docker-compose.yml`)**: PostgreSQL 16 + PostGIS 3.4 with `pgcrypto` and PostgreSQL native GIN `tsvector` search (`pgvector` is optional and not required). AWS RDS is the primary authoritative database (`DB_PRIMARY_TARGET=rds`); Docker Compose (`postgis/postgis:16-3.4`) remains available for optional local development (`DB_PRIMARY_TARGET=local`).
 - **Database Documentation (`docs/database/`)**:
   - [AWS RDS Cloud Migration & Setup](docs/database/aws_rds_migration.md)
   - [Architecture Overview](docs/database/architecture.md)
@@ -42,55 +42,38 @@ RELIEF360 is an India-first disaster intelligence, geospatial analysis, and resc
 
 ## Windows (PowerShell) Setup & Startup
 
-### 1. Configure AWS RDS Credentials & Environment Variables
-Copy `.env.example` to `.env` (never commit `.env` or real secrets to Git):
+### 1. Environment Variables
+Copy `.env.example` to `.env` and fill in any optional provider credentials (Copernicus Data Space, LLM API key, etc.):
 ```powershell
 Copy-Item .env.example .env
 ```
-Download the AWS RDS CA bundle (recommended for `DB_SSL_MODE=verify-full`):
-```powershell
-New-Item -ItemType Directory -Force certs | Out-Null
-Invoke-WebRequest -Uri https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -OutFile certs/global-bundle.pem
-```
-Inside `.env`, configure your AWS RDS connection using `DATABASE_URL` (or `AWS_SECRETS_MANAGER_SECRET_ID` with IAM/SSO credentials):
-```env
-DATABASE_URL=postgresql+psycopg2://<USERNAME>:<PASSWORD>@<RDS_ENDPOINT>:5432/resqx
-DB_SSL_MODE=verify-full
-DB_SSL_ROOT_CERT=certs/global-bundle.pem
-```
-See [docs/database/aws_rds_migration.md](docs/database/aws_rds_migration.md) for provisioning and security group setup.
 
-### 2. Backend Setup, Alembic Migrations & Seeding
+### 2. Primary Database: Amazon RDS PostgreSQL 16 + PostGIS (or Optional Local Docker)
+**Default (`DB_PRIMARY_TARGET=rds`):** Point `DATABASE_URL` in `.env` at your Amazon RDS PostgreSQL 16 + PostGIS instance (`ap-south-1`), set `DB_SSL_MODE=verify-full` with `DB_SSL_ROOT_CERT=certs/global-bundle.pem`, and see [docs/database/aws_rds_migration.md](docs/database/aws_rds_migration.md) for provisioning via [scripts/aws_rds_setup.ps1](scripts/aws_rds_setup.ps1). Docker PostgreSQL is **not** required when using RDS.
+
+*Optional local Docker PostgreSQL (`DB_PRIMARY_TARGET=local`)*: With Docker Desktop running, set `DB_PRIMARY_TARGET=local` in `.env` and start the optional local container:
 ```powershell
-python -m venv backend\venv
-.\backend\venv\Scripts\pip.exe install -r backend\requirements.txt
+docker compose up -d db
+```
+
+### 3. Backend Setup, Migrations & Seeding
+```powershell
+python -m venv venv
+.\venv\Scripts\pip.exe install -r backend\requirements.txt
 Set-Location backend
-.\venv\Scripts\python.exe -m alembic upgrade head
-.\venv\Scripts\python.exe -m alembic current
-.\venv\Scripts\python.exe -m app.seeds.seed_runner
+..\venv\Scripts\python.exe -m alembic upgrade head
+..\venv\Scripts\python.exe -m app.seeds.seed_runner
+..\venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
+Root discovery: `http://localhost:8000/` | Health check: `http://localhost:8000/api/health` | DB readiness check: `http://localhost:8000/api/health/db`
 
-### 3. Start FastAPI Backend
-From inside `backend/`:
-```powershell
-.\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001
-```
-Root discovery: `http://127.0.0.1:8001/` | Health check: `http://127.0.0.1:8001/api/health` | DB readiness check: `http://127.0.0.1:8001/api/health/db`
-
-### 4. Verify AWS RDS Connection
-From the repository root:
-```powershell
-.\backend\venv\Scripts\python.exe scripts\aws_rds_verify.py --concurrency 8 --iterations 16
-```
-Or inspect `GET http://127.0.0.1:8001/api/health/db` and confirm `connected=true`, `ssl_active=true`, `postgis=true`, and `schema_ready=true`.
-
-### 5. Frontend Setup & Startup
+### 4. Frontend Setup
 ```powershell
 Set-Location frontend
 npm install
 npm run dev
 ```
-Open: `http://localhost:5173` (Vite proxies `/api` to `http://127.0.0.1:8001`).
+Open: `http://localhost:5173`
 
 ---
 
@@ -98,7 +81,7 @@ Open: `http://localhost:5173` (Vite proxies `/api` to `http://127.0.0.1:8001`).
 
 ### Backend (`pytest`)
 ```powershell
-.\backend\venv\Scripts\pytest.exe backend\tests -v
+.\.venv\Scripts\pytest.exe backend\tests -v
 ```
 
 ### Frontend (`vitest` + TypeScript build)

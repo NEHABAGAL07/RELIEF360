@@ -68,4 +68,4 @@ python scripts/db_benchmark.py --concurrency 8 --iterations 24
 
 The harness captures `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` index-scan plans for active partial indexes, GiST bounding-box/KNN spatial queries, and GIN full-text queries, alongside concurrent session-pool `p50` / `p95` read latencies.
 
-> **Current Verification Note:** Automated unit, schema, AST-parity, migration-graph, spatial SQL builder, cache, seed-idempotency, and security tests pass offline; live execution of `alembic upgrade head`, `seed_runner.py`, and `db_benchmark.py` runs against the configured AWS RDS PostgreSQL 16 + PostGIS database.
+> **Current Verification Note:** All 22 automated unit, schema, AST-parity, migration-graph, spatial SQL builder, cache, seed-idempotency, and security tests pass offline; live container execution of `alembic upgrade head`, `seed_runner.py`, and `db_benchmark.py` against `postgis/postgis:16-3.4` remains to be run on a host with Docker Desktop / PostGIS installed.

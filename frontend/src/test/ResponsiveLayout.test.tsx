@@ -1,9 +1,9 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import maplibregl from 'maplibre-gl';
 import { AppShell } from '../components/AppShell';
 import { Relief360Map } from '../components/Relief360Map';
+import { mockLeafletMapInstance } from './setup';
 import { useIncident } from '../context/IncidentContext';
 import { ThemeProvider } from '../context/ThemeContext';
 import { useResizableSidebar } from '../components/copilot/useResizableSidebar';
@@ -86,7 +86,7 @@ describe('Responsive UI, Map ResizeObserver & Adaptive Navigation', () => {
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
-  it('opens mobile navigation drawer and closes via close button, backdrop, and Escape', () => {
+  it('renders dock taskbar navigation directly on screen without a redundant sidebar drawer', () => {
     const setCopilotOpen = vi.fn();
     mockContext({ setCopilotOpen });
 
@@ -102,21 +102,12 @@ describe('Responsive UI, Map ResizeObserver & Adaptive Navigation', () => {
       </ThemeProvider>
     );
 
-    const toggleBtn = screen.getByRole('button', { name: /Toggle navigation/i });
-    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
-
-    fireEvent.click(toggleBtn);
-    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
-    const closeBtn = screen.getByRole('button', { name: /Close navigation/i });
-    expect(closeBtn).toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('button', { name: /Close navigation/i })).not.toBeInTheDocument();
-
-    fireEvent.click(toggleBtn);
-    expect(screen.getByRole('button', { name: /Close navigation/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Close navigation/i }));
-    expect(screen.queryByRole('button', { name: /Close navigation/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Toggle navigation/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Sidebar navigation')).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: /Dock taskbar/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Command Center/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Disaster Mapping/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Sarthi/i })).toBeInTheDocument();
   });
 
   it('recalculates MapLibre dimensions via ResizeObserver when container resizes', () => {
@@ -138,16 +129,7 @@ describe('Responsive UI, Map ResizeObserver & Adaptive Navigation', () => {
         return 1;
       });
 
-    const instances: maplibregl.Map[] = [];
-    const OriginalMap = maplibregl.Map;
-    vi.spyOn(maplibregl, 'Map').mockImplementation(function (
-      this: maplibregl.Map,
-      opts: maplibregl.MapOptions
-    ): maplibregl.Map {
-      const inst = new OriginalMap(opts);
-      instances.push(inst);
-      return inst;
-    });
+    mockLeafletMapInstance.invalidateSize.mockClear();
 
     mockContext();
     const { unmount } = render(<Relief360Map />);
@@ -157,8 +139,7 @@ describe('Responsive UI, Map ResizeObserver & Adaptive Navigation', () => {
       callbacks.forEach((cb) => cb([], {} as ResizeObserver));
     });
 
-    expect(instances[0]?.resize).toHaveBeenCalled();
-    expect(instances[1]?.resize).toHaveBeenCalled();
+    expect(mockLeafletMapInstance.invalidateSize).toHaveBeenCalled();
 
     unmount();
     expect(disconnectSpy).toHaveBeenCalled();

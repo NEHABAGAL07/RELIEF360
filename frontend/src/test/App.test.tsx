@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import App from '../App';
 
 describe('RELIEF360 Phase 1 Application Shell', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    window.localStorage.clear();
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/api/health')) {
@@ -254,7 +255,8 @@ describe('RELIEF360 Phase 1 Application Shell', () => {
     }) as typeof fetch;
   });
 
-  it('renders navigation areas, demo badge, basemap attribution, and honest unavailable population', async () => {
+  it('renders navigation areas, Live default mode, Archive / Ops DB switch, and basemap attribution', async () => {
+    window.localStorage.setItem('relief360_data_mode', 'demo');
     window.history.pushState({}, '', '/command');
     render(<App />);
 
@@ -267,8 +269,32 @@ describe('RELIEF360 Phase 1 Application Shell', () => {
       expect(screen.getAllByText(/DEMO DATA/i).length).toBeGreaterThan(0);
     });
 
-    expect(screen.getByText(/© OpenStreetMap contributors/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Basemap provider')).toBeInTheDocument();
+    expect(screen.queryByTestId('basemap-watermark')).not.toBeInTheDocument();
     expect(screen.getAllByText(/Unavailable/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/18.4 km²/).length).toBeGreaterThan(0);
+
+    // Top bar selector defaults to Live on initial load and exposes Live + Archive / Ops DB
+    const modeSelect = screen.getByLabelText(/Intelligence mode/i) as HTMLSelectElement;
+    const optionTexts = Array.from(modeSelect.options).map((o) => o.textContent);
+    expect(optionTexts).toEqual(['Live', 'Archive / Ops DB']);
+    expect(modeSelect.value).toBe('live');
+    expect(screen.getByText('LIVE WEB & APIS')).toBeInTheDocument();
+
+    // Switching to Archive / Ops DB triggers include_demo=true request, loads summary, and updates pill to POSTGIS ARCHIVE
+    fireEvent.change(modeSelect, { target: { value: 'demo' } });
+    await waitFor(() => {
+      expect(screen.getByText('POSTGIS ARCHIVE')).toBeInTheDocument();
+      expect(screen.getAllByText(/18.4 km²/).length).toBeGreaterThan(0);
+    });
+    const fetchCalls = vi.mocked(globalThis.fetch).mock.calls.map(([u]) => String(u));
+    expect(fetchCalls.some((u) => u.includes('/api/incidents') && u.includes('include_demo=true'))).toBe(true);
+
+    // Switching back to Live restores LIVE WEB & APIS pill and include_demo=false request
+    fireEvent.change(modeSelect, { target: { value: 'live' } });
+    await waitFor(() => {
+      expect(screen.getByText('LIVE WEB & APIS')).toBeInTheDocument();
+    });
+    const afterCalls = vi.mocked(globalThis.fetch).mock.calls.map(([u]) => String(u));
+    expect(afterCalls.some((u) => u.includes('/api/incidents') && u.includes('include_demo=false'))).toBe(true);
   });
 });

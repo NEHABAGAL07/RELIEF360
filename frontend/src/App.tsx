@@ -10,6 +10,9 @@ import { Curtain } from './motion/Curtain';
 const LandingPage = lazy(() =>
   import('./pages/LandingPage').then((m) => ({ default: m.LandingPage }))
 );
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
 const DisasterMappingPage = lazy(() =>
   import('./pages/DisasterMappingPage').then((m) => ({ default: m.DisasterMappingPage }))
 );
@@ -64,6 +67,7 @@ export function App() {
               }
             />
             <Route element={<AppShell />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/command" element={<CommandCenterPage />} />
               <Route path="/mapping" element={<DisasterMappingPage />} />
               <Route path="/impact" element={<ImpactAssessmentPage />} />

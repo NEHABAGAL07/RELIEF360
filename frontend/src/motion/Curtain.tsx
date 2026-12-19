@@ -18,7 +18,7 @@ export function Curtain() {
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none fixed inset-x-0 top-0 z-[2000] h-[2px] origin-left bg-gradient-to-r from-[#183D2B] via-[#24563B] to-[#8F252D] transition-opacity duration-150 ${
+      className={`pointer-events-none fixed inset-x-0 top-0 z-[2000] h-[2px] origin-left bg-gradient-to-r from-[#3b82f6] via-[#38bdf8] to-[#2dd4bf] transition-opacity duration-150 ${
         active ? 'opacity-85' : 'opacity-0'
       }`}
     />

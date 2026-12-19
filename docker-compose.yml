@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: relief360-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-relief360}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-relief360_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-relief360}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+      APP_DB_USER: ${APP_DB_USER:-relief360_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-}
+      READONLY_DB_USER: ${READONLY_DB_USER:-relief360_readonly}
+      READONLY_DB_PASSWORD: ${READONLY_DB_PASSWORD:-}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - relief360_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01_extensions.sql:ro
+      - ./docker/postgres/02_roles.sh:/docker-entrypoint-initdb.d/02_roles.sh:ro
+    networks:
+      - relief360_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-relief360} -d ${POSTGRES_DB:-relief360}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+volumes:
+  relief360_pgdata:
+    name: relief360_pgdata
+
+networks:
+  relief360_net:
+    name: relief360_net
+    driver: bridge

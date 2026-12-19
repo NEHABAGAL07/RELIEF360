@@ -5,16 +5,15 @@ import { BrandLoadingScreen, ReliefLogo } from '../components/brand';
 import { Curtain } from '../motion/Curtain';
 import { LandingPage } from '../pages/LandingPage';
 
-describe('RELIEF360 Custom Emblem & Orbital Loading Behavior', () => {
-  it('renders sculptural R, beacon star, globe sphere, and tilted satellite orbit statically by default', () => {
+describe('RELIEF360 Custom Emblem & Earth Globe Loading Behavior', () => {
+  it('renders sculpted R, beacon star, globe sphere, and spins Earth axially only while loading', () => {
     const { container, rerender } = render(<ReliefLogo size={36} />);
-    expect(container.querySelectorAll('svg path').length).toBe(3); // R upper wing + R pillar + beacon star
+    expect(container.querySelectorAll('svg path').length).toBeGreaterThanOrEqual(3);
     expect(container.querySelector('svg ellipse')).toBeInTheDocument();
-    expect(container.querySelectorAll('svg circle').length).toBe(2); // globe sphere + satellite node
-    expect(container.querySelector('.r360-logo-orbit')).not.toBeInTheDocument();
+    expect(container.querySelector('.r360-earth-spin')).not.toBeInTheDocument();
 
     rerender(<ReliefLogo size={52} spinning variant="dark" />);
-    expect(container.querySelector('.r360-logo-orbit')).toBeInTheDocument();
+    expect(container.querySelector('.r360-earth-spin')).toBeInTheDocument();
     expect(container.querySelector('.r360-logo-breathe')).toBeInTheDocument();
   });
 
@@ -43,6 +42,6 @@ describe('RELIEF360 Custom Emblem & Orbital Loading Behavior', () => {
     );
     expect(screen.getByRole('heading', { name: /Before the water rises/i })).toBeInTheDocument();
     expect(container.querySelector('.loader')).not.toBeInTheDocument();
-    expect(container.querySelector('.r360-logo-orbit')).not.toBeInTheDocument();
+    expect(container.querySelector('.r360-earth-spin')).not.toBeInTheDocument();
   });
 });

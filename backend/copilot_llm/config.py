@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -8,7 +9,7 @@ _ROOT_DIR = _BACKEND_DIR.parent
 
 
 class CopilotLLMSettings(BaseSettings):
-    """Isolated settings for the Google AI Studio (Gemini) Copilot engine."""
+    """Isolated settings for the Sarthi Hybrid Copilot engine (NVIDIA Nemotron & Google AI Studio)."""
 
     model_config = SettingsConfigDict(
         env_file=(str(_ROOT_DIR / ".env"), str(_BACKEND_DIR / ".env")),
@@ -20,6 +21,16 @@ class CopilotLLMSettings(BaseSettings):
     gemini_model: str = Field(default="gemini-2.5-flash")
     gemini_timeout_seconds: float = Field(default=35.0, ge=5.0, le=120.0)
     gemini_max_retries: int = Field(default=2, ge=0, le=5)
+
+    nvidia_api_key: str = Field(default="")
+    nvidia_base_url: str = Field(default="https://integrate.api.nvidia.com/v1")
+    nvidia_model: str = Field(default="nvidia/nemotron-3-ultra-550b-a55b")
+    llm_primary_provider: str = Field(default="")
+    nvidia_timeout_seconds: float = Field(default=45.0, ge=5.0, le=120.0)
+    tavily_api_key: str = Field(default="")
+    tavily_api_url: str = Field(default="https://api.tavily.com/search")
+    tavily_timeout_seconds: float = Field(default=5.0, ge=1.0, le=30.0)
+    tavily_cache_ttl_seconds: float = Field(default=120.0, ge=0.0, le=600.0)
     copilot_cache_ttl_seconds: float = Field(default=45.0, ge=0.0, le=600.0)
     copilot_tool_timeout_seconds: float = Field(default=10.0, ge=1.0, le=60.0)
     copilot_max_tool_rounds: int = Field(default=5, ge=1, le=8)
@@ -43,10 +54,47 @@ def get_copilot_settings() -> CopilotLLMSettings:
     return CopilotLLMSettings()
 
 
-def is_gemini_configured(settings: CopilotLLMSettings | None = None) -> bool:
-    cfg = settings or get_copilot_settings()
-    key = (cfg.gemini_api_key or "").strip()
+def _is_usable_key(raw: str, placeholders: tuple[str, ...]) -> bool:
+    key = (raw or "").strip()
     if not key:
         return False
-    placeholder_tokens = ("your_gemini", "your-gemini", "paste", "placeholder", "changeme")
-    return not any(tok in key.lower() for tok in placeholder_tokens)
+    lowered = key.lower()
+    return not any(tok in lowered for tok in placeholders)
+
+
+def is_gemini_configured(settings: CopilotLLMSettings | None = None) -> bool:
+    cfg = settings or get_copilot_settings()
+    return _is_usable_key(
+        cfg.gemini_api_key,
+        ("your_gemini", "your-gemini", "paste", "placeholder", "changeme"),
+    )
+
+
+def is_nvidia_configured(settings: CopilotLLMSettings | None = None) -> bool:
+    cfg = settings or get_copilot_settings()
+    return _is_usable_key(
+        cfg.nvidia_api_key,
+        ("your_nvidia", "your-nvidia", "paste", "placeholder", "changeme"),
+    )
+
+
+def is_tavily_configured(settings: CopilotLLMSettings | None = None) -> bool:
+    cfg = settings or get_copilot_settings()
+    return _is_usable_key(
+        cfg.tavily_api_key,
+        ("your_tavily", "your-tavily", "your_key", "paste", "placeholder", "changeme"),
+    )
+
+
+def resolve_primary_provider(settings: CopilotLLMSettings | None = None) -> Literal["nvidia", "gemini"]:
+    cfg = settings or get_copilot_settings()
+    explicit = (cfg.llm_primary_provider or "").strip().lower()
+    if explicit == "nvidia":
+        if is_nvidia_configured(cfg) or not is_gemini_configured(cfg):
+            return "nvidia"
+        return "gemini"
+    if explicit == "gemini":
+        if is_gemini_configured(cfg) or not is_nvidia_configured(cfg):
+            return "gemini"
+        return "nvidia"
+    return "nvidia" if is_nvidia_configured(cfg) else "gemini"

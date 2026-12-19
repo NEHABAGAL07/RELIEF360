@@ -6,40 +6,6 @@ import { IncidentProvider } from '../context/IncidentContext';
 import { ThemeProvider } from '../context/ThemeContext';
 import { CommandCenterPage } from '../pages/CommandCenterPage';
 
-vi.mock('maplibre-gl', () => {
-  class MockMap {
-    addControl = vi.fn();
-    on = vi.fn();
-    off = vi.fn();
-    remove = vi.fn();
-    getCanvas = () => ({ style: {} });
-    getCenter = () => ({ lng: 78.96, lat: 22.59 });
-    getZoom = () => 4.3;
-    getBearing = () => 0;
-    getPitch = () => 0;
-    jumpTo = vi.fn();
-    resize = vi.fn();
-    flyTo = vi.fn();
-    fitBounds = vi.fn();
-    hasImage = vi.fn(() => true);
-    addImage = vi.fn();
-    getSource = vi.fn(() => null);
-    getLayer = vi.fn(() => null);
-    addSource = vi.fn();
-    addLayer = vi.fn();
-    removeLayer = vi.fn();
-    removeSource = vi.fn();
-  }
-  return {
-    default: {
-      Map: MockMap,
-      NavigationControl: vi.fn(),
-      ScaleControl: vi.fn(),
-      AttributionControl: vi.fn(),
-    },
-  };
-});
-
 describe('Command Center Failure & Recovery', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -215,10 +181,12 @@ describe('Command Center Failure & Recovery', () => {
       </ThemeProvider>
     );
 
-    // Initially displays outage / API Offline + National Overview error + Retry
+    // Initially displays outage / API Offline in Ops Console System Health + National Overview error + Retry
     await waitFor(() =>
       expect(screen.getByText('National Situation Overview Unavailable')).toBeInTheDocument()
     );
+    fireEvent.click(screen.getByRole('button', { name: /Operator profile and settings/i }));
+    expect(screen.getByText('System Health')).toBeInTheDocument();
     expect(screen.getByText('API Offline')).toBeInTheDocument();
 
     // Backend recovers -> click Retry

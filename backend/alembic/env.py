@@ -20,7 +20,8 @@ settings = get_settings()
 _resolved_url = resolve_database_url(settings)
 if describe_database_target(_resolved_url)["target_backend"] == "unconfigured":
     raise RuntimeError(
-        "AWS RDS DATABASE_URL or AWS_SECRETS_MANAGER_SECRET_ID must be set before running Alembic migrations."
+        "DATABASE_URL or AWS_SECRETS_MANAGER_SECRET_ID must be set when DB_PRIMARY_TARGET='rds' "
+        "(or set DB_PRIMARY_TARGET=local for optional local Docker PostgreSQL)."
     )
 config.set_main_option("sqlalchemy.url", _resolved_url)
 

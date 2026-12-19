@@ -271,7 +271,7 @@ describe('Theme System & Operational Workspaces', () => {
     );
   });
 
-  it('cycles Light / Dark / System theme from the header button and restores after remount', () => {
+  it('switches Light / Dark / System theme inside Ops Console and restores after remount', () => {
     window.localStorage.setItem('relief360_theme', 'dark');
 
     const { unmount } = render(
@@ -284,13 +284,14 @@ describe('Theme System & Operational Workspaces', () => {
 
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(screen.queryByRole('button', { name: /Switch color theme/i })).not.toBeInTheDocument();
 
-    // Cycle dark -> system -> light
-    const btn1 = screen.getByRole('button', { name: /Switch color theme/i });
-    fireEvent.click(btn1);
+    // Open Ops Console -> switch dark -> system -> light
+    fireEvent.click(screen.getByRole('button', { name: /Operator profile and settings/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'System' }));
     expect(window.localStorage.getItem('relief360_theme')).toBe('system');
 
-    fireEvent.click(screen.getByRole('button', { name: /Switch color theme/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }));
     expect(window.localStorage.getItem('relief360_theme')).toBe('light');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
@@ -308,8 +309,9 @@ describe('Theme System & Operational Workspaces', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
 
-    // Toggle back to dark
-    fireEvent.click(screen.getByRole('button', { name: /Switch color theme/i }));
+    // Toggle back to dark via Ops Console
+    fireEvent.click(screen.getByRole('button', { name: /Operator profile and settings/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dark' }));
     expect(window.localStorage.getItem('relief360_theme')).toBe('dark');
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');

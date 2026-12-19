@@ -33,7 +33,7 @@ export function DataTable<T>({
   return (
     <div className="r360-panel overflow-x-auto rounded-xl">
       <table className="w-full border-collapse text-left text-xs">
-        <thead className="border-b-2 border-[#183D2B] dark:border-[#6866FF] bg-[var(--bg-muted)] text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+        <thead className="border-b-2 border-[#183D2B] bg-[var(--bg-muted)] text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
           <tr>
             {columns.map((c) => (
               <th

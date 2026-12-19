@@ -8,6 +8,7 @@ import {
   CornerDownLeft,
   FileText,
   Layers,
+  LayoutDashboard,
   MapPin,
   Moon,
   Package,
@@ -51,6 +52,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
 
   const items = useMemo<PaletteItem[]>(() => {
     const navItems: PaletteItem[] = [
+      { id: 'nav-dash', section: 'Workspaces', label: 'Operations Dashboard', hint: 'Monitor', icon: <LayoutDashboard className="h-3.5 w-3.5" />, run: () => navigate('/dashboard') },
       { id: 'nav-cmd', section: 'Workspaces', label: 'Command Center', hint: 'Monitor', icon: <Activity className="h-3.5 w-3.5" />, run: () => navigate('/command') },
       { id: 'nav-watch', section: 'Workspaces', label: 'Disaster Watch', hint: 'Monitor', icon: <Radio className="h-3.5 w-3.5" />, run: () => navigate('/watch') },
       { id: 'nav-map', section: 'Workspaces', label: 'Disaster Mapping', hint: 'Investigate', icon: <Layers className="h-3.5 w-3.5" />, run: () => navigate('/mapping') },
@@ -182,7 +184,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
                   onClick={() => executeItem(item)}
                   className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors ${
                     active
-                      ? 'bg-[#183D2B] text-[#FFFFFF] dark:bg-[#6866FF] dark:text-[#FFFFFF]'
+                      ? 'bg-[#183D2B] text-[#FFFFFF]'
                       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
@@ -192,7 +194,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
                     </span>
                     <span className="truncate font-medium">{item.label}</span>
                   </span>
-                  <span className={`flex shrink-0 items-center gap-2 text-[10px] ${active ? 'text-[#F5F5F2]/80 dark:text-[#C9E8FF]/90' : 'text-[var(--text-muted)]'}`}>
+                  <span className={`flex shrink-0 items-center gap-2 text-[10px] ${active ? 'text-[#F5F5F2]/80' : 'text-[var(--text-muted)]'}`}>
                     <span>{item.hint || item.section}</span>
                     {active && <CornerDownLeft className="h-3 w-3 text-[#FFFFFF]" />}
                   </span>

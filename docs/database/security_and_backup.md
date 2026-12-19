@@ -6,7 +6,9 @@
 
 - **Environment-Based Secrets:** Database connection credentials, pool parameters, and API secrets are loaded strictly from `.env` / environment variables via [config.py](../../backend/app/core/config.py) (`.env` is excluded in `.gitignore`).
 - **Frontend Isolation:** No database URLs, credentials, or internal connection parameters exist in `frontend/` or are returned by API endpoints; SQLAlchemy/psycopg2 exceptions are sanitized via `sanitize_db_error()` and `classify_database_error()` in [database.py](../../backend/app/core/database.py).
-- **Least-Privilege PostgreSQL Roles:** Provision least-privilege PostgreSQL roles directly in AWS RDS (`CONNECT`, `USAGE`, `SELECT/INSERT/UPDATE/DELETE` on tables/sequences with `NOSUPERUSER NOCREATEDB NOCREATEROLE` for the runtime API, plus a `SELECT`-only analytics role for read-only reporting).
+- **Least-Privilege PostgreSQL Roles:** [02_roles.sh](../../docker/postgres/02_roles.sh) idempotently provisions:
+  - `APP_DB_USER` (`relief360_app`): `CONNECT`, `USAGE`, `SELECT/INSERT/UPDATE/DELETE` on application tables/sequences (`NOSUPERUSER NOCREATEDB NOCREATEROLE`).
+  - `READONLY_DB_USER` (`relief360_readonly`): read-only `SELECT` privileges for reporting and analytics consumers.
 - **Constant-Time API & WebSocket Authentication:** [security.py](../../backend/app/core/security.py) uses `hmac.compare_digest` (`_token_matches`) for bearer token and WebSocket token validation, enforcing RBAC roles (`operator`, `field_team`, `viewer`).
 - **Production Startup Guard:** `Settings.validate_production_security()` warns on startup when `APP_ENV=production` still uses default dev secrets or has `AUTH_REQUIRED=false`.
 - **SQL Injection Prevention:** All application queries use SQLAlchemy Core/ORM bound parameters (`text()` contains static DDL/health strings only, with zero interpolated user input).
@@ -34,14 +36,14 @@ Run [scripts/db_backup.sh](../../scripts/db_backup.sh) with `DATABASE_URL` (or s
 
 ```bash
 chmod +x scripts/db_backup.sh scripts/db_restore.sh
-DATABASE_URL="postgresql://resqx_admin:YOUR_PASSWORD@resqx-db.xxxxxxxxxxxx.ap-south-1.rds.amazonaws.com:5432/resqx?sslmode=require" ./scripts/db_backup.sh
+DATABASE_URL="postgresql://relief360:YOUR_PASSWORD@localhost:5432/relief360" ./scripts/db_backup.sh
 ```
 
 This creates a compressed custom-format dump (`./backups/relief360_<UTC_TIMESTAMP>.dump`) with a `.sha256` integrity checksum. The `backups/` directory and `*.dump` artifacts are git-ignored.
 
 ### Restoring & Verifying PostGIS
 ```bash
-DATABASE_URL="postgresql://resqx_admin:YOUR_PASSWORD@resqx-db.xxxxxxxxxxxx.ap-south-1.rds.amazonaws.com:5432/resqx?sslmode=require" ./scripts/db_restore.sh ./backups/relief360_<UTC_TIMESTAMP>.dump
+DATABASE_URL="postgresql://relief360:YOUR_PASSWORD@localhost:5432/relief360" ./scripts/db_restore.sh ./backups/relief360_<UTC_TIMESTAMP>.dump
 ```
 
 `db_restore.sh` verifies the SHA-256 checksum, ensures `postgis` and `pgcrypto` extensions exist, runs `pg_restore --clean --if-exists --no-owner --no-privileges`, and validates `PostGIS_Version()` and table accessibility.

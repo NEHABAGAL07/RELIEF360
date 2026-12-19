@@ -1,12 +1,14 @@
-import React, { Suspense, useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
+  Bell,
   Bot,
   Compass,
   FileText,
   Layers,
+  LayoutDashboard,
   Menu,
   Monitor,
   Moon,
@@ -14,12 +16,16 @@ import {
   Radio,
   Route,
   Search,
+  Server,
+  Settings,
   ShieldAlert,
   Sun,
+  UserCircle2,
   X,
 } from 'lucide-react';
 import { useIncident } from '../context/IncidentContext';
-import { useTheme, type ThemePreference } from '../context/ThemeContext';
+import { useTheme } from '../context/ThemeContext';
+import { deriveOperationalStatus } from '../utils/operationalStatus';
 import { CommandPalette } from './CommandPalette';
 import { BrandLoadingScreen, ReliefLogo } from './brand';
 import { CopilotAssistantPanel } from './copilot/CopilotAssistantPanel';
@@ -38,6 +44,7 @@ const NAV_GROUPS: Array<{
   {
     group: 'Monitor',
     items: [
+      { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
       { to: '/command', label: 'Command Center', icon: Activity, end: true },
       { to: '/watch', label: 'Disaster Watch', icon: Radio },
     ],
@@ -72,6 +79,7 @@ export const AppShell: React.FC = () => {
   const {
     health,
     incidents,
+    loading: healthLoading,
     dataMode,
     setDataMode,
     includeDemo,
@@ -91,6 +99,10 @@ export const AppShell: React.FC = () => {
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const topMenusRef = useRef<HTMLDivElement | null>(null);
+  const navigate = useNavigate();
   const drawerSidebar = useResizableSidebar({
     widthStorageKey: 'sarthi_drawer_width',
     defaultWidth: 384,
@@ -103,6 +115,8 @@ export const AppShell: React.FC = () => {
 
   useEffect(() => {
     setMobileNavOpen(false);
+    setNotificationsOpen(false);
+    setProfileOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -110,42 +124,84 @@ export const AppShell: React.FC = () => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteOpen((v) => !v);
-      } else if (e.key === 'Escape' && mobileNavOpen) {
-        setMobileNavOpen(false);
+      } else if (e.key === 'Escape') {
+        if (mobileNavOpen) setMobileNavOpen(false);
+        if (notificationsOpen) setNotificationsOpen(false);
+        if (profileOpen) setProfileOpen(false);
+      }
+    };
+    const onDocPointerDown = (e: MouseEvent) => {
+      if (topMenusRef.current && !topMenusRef.current.contains(e.target as Node)) {
+        setNotificationsOpen(false);
+        setProfileOpen(false);
       }
     };
     window.addEventListener('keydown', onGlobalKey);
-    return () => window.removeEventListener('keydown', onGlobalKey);
-  }, [mobileNavOpen]);
+    document.addEventListener('mousedown', onDocPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onGlobalKey);
+      document.removeEventListener('mousedown', onDocPointerDown);
+    };
+  }, [mobileNavOpen, notificationsOpen, profileOpen]);
 
-  const cycleTheme = () => {
-    const order: ThemePreference[] = ['light', 'dark', 'system'];
-    const idx = order.indexOf(theme);
-    setTheme(order[(idx + 1) % order.length]);
-  };
+  const opStatus = useMemo(
+    () => deriveOperationalStatus({ health, incidents }),
+    [health, incidents]
+  );
 
-  const dbConnected = health?.database.connected ?? false;
-  const schemaReady = health?.database.schema_ready ?? true;
-  const dbErrorCode = health?.database.error_code;
-  const dbLabel = !health
-    ? 'API Offline'
-    : !dbConnected
-    ? dbErrorCode === 'db_auth_failed'
-      ? 'DB Auth Failed'
-      : dbErrorCode === 'db_not_found'
-      ? 'DB Missing'
-      : 'DB Offline'
-    : !health?.database.postgis || dbErrorCode === 'postgis_missing'
-    ? 'PostGIS Missing'
-    : dbErrorCode === 'db_permission_denied'
-    ? 'DB Permission Error'
-    : dbErrorCode === 'migration_failed'
-    ? 'Migration Failed'
-    : !schemaReady
-    ? 'Schema Pending'
-    : 'PostGIS Connected';
-  const dbHealthy = dbConnected && Boolean(health?.database.postgis) && schemaReady;
-  const dbWarning = dbConnected && !dbHealthy;
+  const urgentNotifications = useMemo(() => {
+    const list: Array<{ id: string; title: string; detail: string; to: string; critical: boolean }> = [];
+    if (health && !health.database?.connected) {
+      list.push({
+        id: 'notif-db',
+        title: 'Database connectivity degraded',
+        detail: health.database?.error || 'Check PostgreSQL / AWS RDS network security rules.',
+        to: '/command',
+        critical: true,
+      });
+    }
+    for (const inc of incidents) {
+      const sev = (inc.severity || '').toLowerCase();
+      if (sev === 'critical' || sev === 'high' || list.length < 3) {
+        list.push({
+          id: `notif-inc-${inc.id}`,
+          title: inc.name,
+          detail: `${(inc.severity || inc.hazard_type).toUpperCase()} · ${inc.state || inc.country || 'Active incident'}`,
+          to: '/command',
+          critical: sev === 'critical',
+        });
+      }
+    }
+    return list.slice(0, 5);
+  }, [health, incidents]);
+
+  const dbConnected = health?.database?.connected ?? false;
+  const schemaReady = health?.database?.schema_ready ?? true;
+  const dbErrorCode = health?.database?.error_code;
+  const dbLabel =
+    healthLoading && !health
+      ? 'Checking'
+      : !health
+        ? 'API Offline'
+        : !dbConnected
+          ? dbErrorCode === 'db_auth_failed'
+            ? 'DB Auth Failed'
+            : dbErrorCode === 'db_not_found'
+              ? 'DB Missing'
+              : 'DB Offline'
+          : !health?.database.postgis || dbErrorCode === 'postgis_missing'
+            ? 'PostGIS Missing'
+            : dbErrorCode === 'db_permission_denied'
+              ? 'DB Permission Error'
+              : dbErrorCode === 'migration_failed'
+                ? 'Migration Failed'
+                : !schemaReady
+                  ? 'Schema Pending'
+                  : 'PostGIS Connected';
+  const dbHealthy = dbConnected && Boolean(health?.database?.postgis) && schemaReady;
+  const dbWarning = (healthLoading && !health) || (dbConnected && !dbHealthy);
+  const apiStatusLabel =
+    healthLoading && !health ? 'Checking' : health ? 'Connected' : 'Disconnected';
 
   return (
     <div className="flex h-screen supports-[height:100dvh]:h-dvh w-full max-w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -217,7 +273,15 @@ export const AppShell: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div ref={topMenusRef} className="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <span
+            title={opStatus.detail}
+            className={`hidden items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wide xl:inline-flex ${opStatus.badgeClass}`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${opStatus.dotClass}`} />
+            {opStatus.label}
+          </span>
+
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
@@ -231,65 +295,260 @@ export const AppShell: React.FC = () => {
             </kbd>
           </button>
 
-          <span
-            className={`hidden items-center gap-1.5 rounded-md border px-2 py-1 text-[10px] font-semibold uppercase tracking-wide sm:inline-flex ${
-              dbHealthy
-                ? 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)]'
-                : dbWarning
-                ? 'border-[var(--border-strong)] bg-[var(--bg-panel)] text-[var(--text-secondary)]'
-                : 'border-[#8F252D] bg-[#8F252D] text-[#FFFFFF]'
-            }`}
-            title={
-              health?.database.error ||
-              (health?.database.postgis
-                ? 'PostgreSQL + PostGIS ready'
-                : 'PostGIS extension required')
-            }
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                dbHealthy
-                  ? 'bg-[#24563B]'
-                  : dbWarning
-                  ? 'bg-[#A5AAA6]'
-                  : 'bg-[#FFFFFF]'
-              }`}
-            />
-            {dbLabel}
-          </span>
+          {/* Notifications Popover */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setProfileOpen(false);
+                setNotificationsOpen((v) => !v);
+              }}
+              aria-label={`Notifications (${urgentNotifications.length})`}
+              aria-expanded={notificationsOpen}
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)] transition-colors hover:border-[#24563B] sm:h-auto sm:w-auto sm:p-1.5"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              {urgentNotifications.length > 0 && (
+                <span className="absolute -top-1 -right-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#8F252D] px-1 font-mono-data text-[9px] font-bold text-[#FFFFFF]">
+                  {urgentNotifications.length}
+                </span>
+              )}
+            </button>
 
-          {/* Theme Switcher */}
-          <button
-            type="button"
-            onClick={cycleTheme}
-            aria-label={`Switch color theme (current: ${theme})`}
-            title={`Theme: ${theme} (resolved: ${resolvedTheme}). Click to cycle Light / Dark / System`}
-            className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:border-[#24563B] sm:h-auto sm:w-auto"
-          >
-            {theme === 'light' ? (
-              <Sun className="h-3.5 w-3.5 text-[#183D2B]" />
-            ) : theme === 'dark' ? (
-              <Moon className="h-3.5 w-3.5 text-[#FFFFFF]" />
-            ) : (
-              <Monitor className="h-3.5 w-3.5 text-[#A5AAA6]" />
+            {notificationsOpen && (
+              <div
+                role="region"
+                aria-label="Operational Notifications"
+                className="r360-panel absolute right-0 top-full z-50 mt-2 w-80 max-w-[90vw] overflow-hidden rounded-xl shadow-2xl text-xs"
+              >
+                <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3.5 py-2.5">
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    Priority Notifications
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotificationsOpen(false);
+                      navigate('/watch');
+                    }}
+                    className="text-[11px] font-medium text-[var(--accent-text)] hover:underline"
+                  >
+                    Open Watch →
+                  </button>
+                </div>
+                <div className="max-h-72 divide-y divide-[var(--border-subtle)] overflow-y-auto">
+                  {urgentNotifications.length === 0 ? (
+                    <div className="p-4 text-center text-[11px] text-[var(--text-muted)]">
+                      No urgent incident or system notifications.
+                    </div>
+                  ) : (
+                    urgentNotifications.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setNotificationsOpen(false);
+                          navigate(item.to);
+                        }}
+                        className="flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left hover:bg-[var(--bg-hover)]"
+                      >
+                        <span
+                          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                            item.critical ? 'bg-[#8F252D]' : 'bg-[#24563B]'
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-[var(--text-primary)]">
+                            {item.title}
+                          </div>
+                          <div className="truncate text-[11px] text-[var(--text-muted)]">
+                            {item.detail}
+                          </div>
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
             )}
-            <span className="hidden capitalize xl:inline">{theme}</span>
-          </button>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setCopilotOpen(!copilotOpen)}
-            aria-label="Toggle Sarthi assistant"
-            aria-expanded={copilotOpen}
-            className={`flex h-9 min-w-[36px] items-center justify-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors sm:h-auto sm:min-w-0 ${
-              copilotOpen
-                ? 'border-[#24563B] bg-[#183D2B] text-[#FFFFFF]'
-                : 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:border-[#24563B]'
-            }`}
-          >
-            <Bot className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Sarthi</span>
-          </button>
+          {/* Ops Console Panel (System Health + Theme + Quick Links) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setNotificationsOpen(false);
+                setProfileOpen((v) => !v);
+              }}
+              aria-label="Operator profile and settings"
+              aria-expanded={profileOpen}
+              title={`Ops Console · ${dbLabel} · Theme: ${theme}`}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:border-[#24563B] sm:h-auto"
+            >
+              <UserCircle2 className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+              <span className="hidden sm:inline">Ops Console</span>
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 rounded-full ${
+                  dbHealthy
+                    ? 'bg-[#24563B]'
+                    : dbWarning
+                      ? 'bg-[#EAB308]'
+                      : 'bg-[#8F252D]'
+                }`}
+              />
+            </button>
+
+            {profileOpen && (
+              <div
+                role="region"
+                aria-label="Operator Profile and Settings"
+                className="r360-panel absolute right-0 top-full z-50 mt-2 w-72 max-w-[92vw] rounded-xl p-3.5 shadow-2xl text-xs space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
+                  <div>
+                    <div className="font-semibold text-[var(--text-primary)]">Nodal Ops Console</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      {health?.environment
+                        ? `${health.environment.toUpperCase()} environment`
+                        : 'Local Operations Session'}
+                    </div>
+                  </div>
+                  <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono-data text-[10px] capitalize text-[var(--text-secondary)]">
+                    {resolvedTheme}
+                  </span>
+                </div>
+
+                {/* System Health Section */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    <Server className="h-3 w-3" />
+                    <span>System Health</span>
+                  </div>
+                  <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5 text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[var(--text-muted)]">PostgreSQL / PostGIS</span>
+                      <span
+                        title={health?.database?.error || undefined}
+                        className={`inline-flex items-center gap-1.5 font-mono-data text-[10px] font-semibold ${
+                          dbHealthy
+                            ? 'text-[var(--status-resolved-text)]'
+                            : dbWarning
+                              ? 'text-[var(--status-caution-text)]'
+                              : 'text-[var(--status-critical-text)]'
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            dbHealthy
+                              ? 'bg-[#24563B]'
+                              : dbWarning
+                                ? 'bg-[#EAB308]'
+                                : 'bg-[#8F252D]'
+                          }`}
+                        />
+                        {dbLabel}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[var(--text-muted)]">Backend API</span>
+                      <span
+                        className={`font-mono-data text-[10px] font-medium ${
+                          health
+                            ? 'text-[var(--status-resolved-text)]'
+                            : healthLoading
+                              ? 'text-[var(--status-caution-text)]'
+                              : 'text-[var(--status-critical-text)]'
+                        }`}
+                      >
+                        {apiStatusLabel}
+                      </span>
+                    </div>
+
+                    {health?.database?.postgis_version && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[var(--text-muted)]">Spatial / Vector</span>
+                        <span className="font-mono-data text-[10px] text-[var(--text-secondary)]">
+                          PostGIS {health.database.postgis_version}
+                          {health.database.pgvector ? ' · pgvector' : ''}
+                        </span>
+                      </div>
+                    )}
+
+                    {health?.providers?.basemap && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[var(--text-muted)]">Basemap Provider</span>
+                        <span className="font-mono-data text-[10px] text-[var(--text-secondary)]">
+                          {health.providers.basemap}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Compact Theme Selector */}
+                <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-2.5">
+                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    <span>Theme</span>
+                    <span className="font-mono-data capitalize text-[var(--text-secondary)]">
+                      {theme}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { id: 'light', label: 'Light', Icon: Sun },
+                        { id: 'dark', label: 'Dark', Icon: Moon },
+                        { id: 'system', label: 'System', Icon: Monitor },
+                      ] as const
+                    ).map(({ id, label, Icon }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={theme === id}
+                        onClick={() => setTheme(id)}
+                        className={`inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                          theme === id
+                            ? 'bg-[#183D2B] text-[#FFFFFF]'
+                            : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[#24563B]'
+                        }`}
+                      >
+                        <Icon className="h-3 w-3" />
+                        <span>{label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1 border-t border-[var(--border-subtle)] pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      navigate('/preparedness');
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                  >
+                    <Settings className="h-3.5 w-3.5" />
+                    <span>Preparedness &amp; Config</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      navigate('/reports');
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>Situation Reports</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 

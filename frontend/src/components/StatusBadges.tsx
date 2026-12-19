@@ -75,8 +75,8 @@ export const SeverityBadge: React.FC<{ severity?: string | null }> = ({ severity
   const key = (severity || 'unknown').toLowerCase();
   const styles: Record<string, string> = {
     critical: 'r360-badge-critical',
-    high: 'r360-badge-warning',
-    moderate: 'r360-badge-forest',
+    high: 'r360-badge-high',
+    moderate: 'r360-badge-caution',
     low: 'r360-badge-info',
     info: 'r360-badge-info',
     normal: 'r360-badge-resolved',

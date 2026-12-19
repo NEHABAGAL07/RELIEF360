@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import {
   Activity,
   AlertTriangle,
-  ArrowRight,
   Bell,
   Building2,
+  ClipboardList,
   Home,
   Shield,
   Users,
@@ -12,23 +12,46 @@ import {
 import type { KpiCard, NationalOverviewResponse } from '../../types/relief360';
 import { BrandLoadingScreen } from '../brand';
 import { EmptyOrUnavailableState, ProvenanceBadge } from '../StatusBadges';
+import { OperationalMetricCard } from '../ui/OperationalMetricCard';
 
 interface NationalKpiStripProps {
   overview: NationalOverviewResponse | null;
   loading: boolean;
   error: string | null;
   maxCards?: number;
+  compactGrid?: boolean;
   onCardClick?: (card: KpiCard) => void;
   onRetry?: () => void;
 }
 
-const KPI_ICONS: Record<string, React.ReactNode> = {
-  active_disasters: <AlertTriangle className="h-4 w-4 text-[#8F252D]" />,
-  people_affected: <Users className="h-4 w-4 text-[#183D2B] dark:text-[#A5AAA6]" />,
-  critical_alerts: <Bell className="h-4 w-4 text-[#8F252D]" />,
-  active_rescue_teams: <Shield className="h-4 w-4 text-[#24563B] dark:text-[#FFFFFF]" />,
-  operational_hospitals: <Building2 className="h-4 w-4 text-[#24563B] dark:text-[#FFFFFF]" />,
-  active_relief_shelters: <Home className="h-4 w-4 text-[#183D2B] dark:text-[#A5AAA6]" />,
+export const KPI_ICONS: Record<string, React.ReactNode> = {
+  active_disasters: <AlertTriangle className="h-4 w-4 shrink-0 text-[#8F252D]" />,
+  critical_risk_zones: (
+    <AlertTriangle className="h-4 w-4 shrink-0 text-[#C2410C] dark:text-[#F97316]" />
+  ),
+  people_affected: <Users className="h-4 w-4 shrink-0 text-[#183D2B] dark:text-[#A5AAA6]" />,
+  critical_alerts: <Bell className="h-4 w-4 shrink-0 text-[#8F252D]" />,
+  active_rescue_teams: <Shield className="h-4 w-4 shrink-0 text-[#24563B] dark:text-[#FFFFFF]" />,
+  open_rescue_requests: (
+    <ClipboardList className="h-4 w-4 shrink-0 text-[#C2410C] dark:text-[#F97316]" />
+  ),
+  operational_hospitals: <Building2 className="h-4 w-4 shrink-0 text-[#24563B] dark:text-[#FFFFFF]" />,
+  active_relief_shelters: <Home className="h-4 w-4 shrink-0 text-[#183D2B] dark:text-[#A5AAA6]" />,
+};
+
+const DENSE_KPI_ICONS: Record<string, React.ReactNode> = {
+  active_disasters: <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#8F252D]" />,
+  critical_risk_zones: (
+    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#C2410C] dark:text-[#F97316]" />
+  ),
+  people_affected: <Users className="h-3.5 w-3.5 shrink-0 text-[#183D2B] dark:text-[#A5AAA6]" />,
+  critical_alerts: <Bell className="h-3.5 w-3.5 shrink-0 text-[#8F252D]" />,
+  active_rescue_teams: <Shield className="h-3.5 w-3.5 shrink-0 text-[#24563B] dark:text-[#FFFFFF]" />,
+  open_rescue_requests: (
+    <ClipboardList className="h-3.5 w-3.5 shrink-0 text-[#C2410C] dark:text-[#F97316]" />
+  ),
+  operational_hospitals: <Building2 className="h-3.5 w-3.5 shrink-0 text-[#24563B] dark:text-[#FFFFFF]" />,
+  active_relief_shelters: <Home className="h-3.5 w-3.5 shrink-0 text-[#183D2B] dark:text-[#A5AAA6]" />,
 };
 
 const PRIORITY_IDS = [
@@ -43,6 +66,7 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
   loading,
   error,
   maxCards = 4,
+  compactGrid = false,
   onCardClick,
   onRetry,
 }) => {
@@ -50,7 +74,7 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
 
   if (error) {
     return (
-      <div className="r360-badge-critical flex items-center justify-between gap-3 rounded-lg px-4 py-3 text-xs">
+      <div className="r360-badge-critical flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-xs">
         <EmptyOrUnavailableState
           title="National Situation Overview Unavailable"
           description={error}
@@ -71,17 +95,26 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
 
   if (loading && !overview) {
     return (
-      <section aria-label="National Situation Overview" className="space-y-3" aria-busy="true">
-        <BrandLoadingScreen variant="inline" label="Synchronizing national situation metrics..." />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <section aria-label="National Situation Overview" className="space-y-2.5" aria-busy="true">
+        {!compactGrid && (
+          <BrandLoadingScreen variant="inline" label="Synchronizing national situation metrics..." />
+        )}
+        <div
+          className={
+            compactGrid
+              ? 'grid grid-cols-2 gap-2.5'
+              : 'grid grid-cols-2 gap-4 lg:grid-cols-4'
+          }
+        >
           {Array.from({ length: maxCards }).map((_, idx) => (
             <div
               key={idx}
-              className="r360-panel h-28 animate-pulse rounded-xl p-4"
+              className={`r360-panel animate-pulse rounded-xl ${
+                compactGrid ? 'h-20 p-3' : 'h-28 p-4'
+              }`}
             >
-              <div className="h-3 w-24 rounded bg-[var(--bg-muted)]" />
-              <div className="mt-4 h-7 w-16 rounded bg-[var(--bg-muted)]" />
-              <div className="mt-3 h-2.5 w-3/4 rounded bg-[var(--bg-muted)]" />
+              <div className="h-2.5 w-20 rounded bg-[var(--bg-muted)]" />
+              <div className="mt-3 h-5 w-12 rounded bg-[var(--bg-muted)]" />
             </div>
           ))}
         </div>
@@ -110,18 +143,30 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
 
   const visibleKpis = expanded || sorted.length <= maxCards ? sorted : sorted.slice(0, maxCards);
   const hiddenCount = Math.max(0, sorted.length - maxCards);
+  const iconSet = compactGrid ? DENSE_KPI_ICONS : KPI_ICONS;
 
   return (
-    <section aria-label="National Situation Overview" className="space-y-3">
+    <section
+      aria-label="National Situation Overview"
+      className={
+        compactGrid
+          ? 'r360-panel rounded-xl p-3 space-y-2.5'
+          : 'space-y-2.5'
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
         <div className="flex items-center gap-2">
-          <span className="font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+          <span
+            className={`font-semibold uppercase tracking-wider text-[var(--text-secondary)] ${
+              compactGrid ? 'text-[10px]' : ''
+            }`}
+          >
             Key Situation Indicators
           </span>
           {overview?.data_scope.has_demo_data && <ProvenanceBadge isDemo />}
         </div>
-        <div className="flex items-center gap-3 font-mono-data text-[10px]">
-          {overview?.last_updated && (
+        <div className="flex items-center gap-2.5 font-mono-data text-[10px]">
+          {!compactGrid && overview?.last_updated && (
             <span>Synced {new Date(overview.last_updated).toLocaleTimeString()}</span>
           )}
           {hiddenCount > 0 && (
@@ -136,57 +181,28 @@ export const NationalKpiStrip: React.FC<NationalKpiStripProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {visibleKpis.map((card) => {
-          const clickable = Boolean(card.detail_route && onCardClick);
-          return (
-            <button
-              key={card.id}
-              type="button"
-              disabled={!clickable}
-              onClick={() => clickable && onCardClick?.(card)}
-              className={`group flex flex-col justify-between rounded-xl border border-t-2 p-4 text-left shadow-sm transition-all duration-150 bg-[#F5F5F2] border-[#DCDFD9] dark:bg-[#202321] dark:border-[#2D312E] ${
-                card.severity === 'critical'
-                  ? 'border-t-[#8F252D] dark:border-t-[#8F252D]'
-                  : 'border-t-[#183D2B] dark:border-t-[#24563B]'
-              } ${
-                clickable
-                  ? 'cursor-pointer hover:border-[#24563B] dark:hover:border-[#A5AAA6]'
-                  : 'cursor-default'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
-                  {KPI_ICONS[card.id] || <Activity className="h-4 w-4 text-[var(--accent-text)]" />}
-                  <span>{card.label}</span>
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {card.severity === 'critical' && (
-                    <span className="h-2 w-2 rounded-full bg-[#8F252D]" />
-                  )}
-                  {card.is_demo && (
-                    <span className="r360-badge-warning rounded px-1.5 py-0.5 text-[9px] font-semibold">
-                      DEMO
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="my-3 flex items-baseline justify-between gap-2">
-                <div className="font-mono-data text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
-                  {card.display_value}
-                </div>
-                {clickable && (
-                  <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100" />
-                )}
-              </div>
-
-              <p className="line-clamp-1 text-[11px] text-[var(--text-muted)]">
-                {card.description}
-              </p>
-            </button>
-          );
-        })}
+      <div
+        className={
+          compactGrid
+            ? 'grid grid-cols-2 gap-2.5'
+            : 'grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4'
+        }
+      >
+        {visibleKpis.map((card) => (
+          <OperationalMetricCard
+            key={card.id}
+            card={card}
+            dense={compactGrid}
+            icon={
+              iconSet[card.id] || (
+                <Activity
+                  className={`${compactGrid ? 'h-3.5 w-3.5' : 'h-4 w-4'} shrink-0 text-[var(--accent-text)]`}
+                />
+              )
+            }
+            onClick={onCardClick}
+          />
+        ))}
       </div>
     </section>
   );

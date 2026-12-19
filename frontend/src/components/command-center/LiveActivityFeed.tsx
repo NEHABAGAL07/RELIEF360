@@ -21,6 +21,7 @@ interface LiveActivityFeedProps {
   incidentId?: string;
   onSelectEvent?: (ev: ActivityEvent) => void;
   onLiveEvents?: (events: ActivityEvent[]) => void;
+  embedded?: boolean;
 }
 
 type ConnectionState = 'connecting' | 'ws_live' | 'polling' | 'reconnecting' | 'offline';
@@ -39,6 +40,7 @@ export const LiveActivityFeed: React.FC<LiveActivityFeedProps> = ({
   incidentId,
   onSelectEvent,
   onLiveEvents,
+  embedded = false,
 }) => {
   const [events, setEvents] = useState<ActivityEvent[]>([]);
   const [connState, setConnState] = useState<ConnectionState>('connecting');
@@ -228,13 +230,15 @@ export const LiveActivityFeed: React.FC<LiveActivityFeedProps> = ({
   return (
     <section
       aria-label="Live Activity Feed"
-      className="flex h-[340px] sm:h-[420px] flex-col rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] backdrop-blur-sm overflow-hidden"
+      className={`r360-panel flex flex-col overflow-hidden rounded-xl ${
+        embedded ? 'h-full min-h-[320px] max-h-[460px]' : 'h-[340px] sm:h-[420px]'
+      }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
         <div className="flex items-center gap-2">
           <Radio className="h-4 w-4 text-[var(--accent-text)]" />
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
-            Live Activity Feed
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+            Recent Activity
           </h2>
           <span
             className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium ${connLabel[connState].style}`}

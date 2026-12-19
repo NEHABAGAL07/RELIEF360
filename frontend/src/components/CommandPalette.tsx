@@ -8,6 +8,7 @@ import {
   CornerDownLeft,
   FileText,
   Layers,
+  LayoutDashboard,
   MapPin,
   Moon,
   Package,
@@ -51,6 +52,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
 
   const items = useMemo<PaletteItem[]>(() => {
     const navItems: PaletteItem[] = [
+      { id: 'nav-dash', section: 'Workspaces', label: 'Operations Dashboard', hint: 'Monitor', icon: <LayoutDashboard className="h-3.5 w-3.5" />, run: () => navigate('/dashboard') },
       { id: 'nav-cmd', section: 'Workspaces', label: 'Command Center', hint: 'Monitor', icon: <Activity className="h-3.5 w-3.5" />, run: () => navigate('/command') },
       { id: 'nav-watch', section: 'Workspaces', label: 'Disaster Watch', hint: 'Monitor', icon: <Radio className="h-3.5 w-3.5" />, run: () => navigate('/watch') },
       { id: 'nav-map', section: 'Workspaces', label: 'Disaster Mapping', hint: 'Investigate', icon: <Layers className="h-3.5 w-3.5" />, run: () => navigate('/mapping') },

@@ -132,7 +132,22 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
           <div className="text-[var(--text-muted)]">Synthesizing verified backend situation summary...</div>
         )}
 
-        {!error && report && (
+        {!error && report && (() => {
+          const sec = (report.sections || {}) as Partial<SituationReportResponse['sections']>;
+          const activeIncidents = sec.active_incidents || [];
+          const highestRisk = sec.highest_risk_locations || [];
+          const affectedPop = sec.affected_population || { display_value: 'N/A', note: '' };
+          const rescueOps = sec.rescue_operations || {
+            teams_deployed: 0,
+            teams_total: 0,
+            missions_pending: 0,
+          };
+          const criticalAlerts = sec.critical_alerts || [];
+          const resourceGaps = sec.operational_resource_gaps || [];
+          const priorities = sec.recommended_priorities || [];
+          const limitations = report.limitations || [];
+
+          return (
           <>
             <div className="rounded border border-[var(--accent-primary)]/40 bg-[var(--bg-surface)] p-3 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -148,13 +163,13 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
               {/* Active Incidents */}
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-1.5">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
-                  Active Incidents ({report.sections.active_incidents.length})
+                  Active Incidents ({activeIncidents.length})
                 </div>
-                {report.sections.active_incidents.length === 0 ? (
+                {activeIncidents.length === 0 ? (
                   <div className="text-[11px] text-[var(--text-muted)]">No active incidents.</div>
                 ) : (
                   <div className="space-y-1">
-                    {report.sections.active_incidents.slice(0, 4).map((inc) => (
+                    {activeIncidents.slice(0, 4).map((inc) => (
                       <div key={inc.id} className="rounded bg-[var(--bg-surface)] px-2 py-1 text-[11px]">
                         <div className="flex items-center justify-between gap-1">
                           <span className="truncate font-medium text-[var(--text-primary)]">{inc.name}</span>
@@ -175,13 +190,13 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
                 <div className="rounded bg-[var(--bg-surface)] px-2 py-1.5 text-[11px]">
                   <span className="text-[var(--text-muted)]">Affected Pop.: </span>
                   <strong className="font-mono-data text-[var(--text-primary)]">
-                    {report.sections.affected_population.display_value}
+                    {affectedPop.display_value}
                   </strong>
                   <div className="text-[10px] text-[var(--text-muted)]">
-                    {report.sections.affected_population.note}
+                    {affectedPop.note}
                   </div>
                 </div>
-                {report.sections.highest_risk_locations.slice(0, 3).map((loc, idx) => (
+                {highestRisk.slice(0, 3).map((loc, idx) => (
                   <div
                     key={idx}
                     className="flex items-center justify-between gap-2 rounded bg-[var(--bg-surface)] px-2 py-1 text-[11px]"
@@ -203,23 +218,22 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
                   <div className="rounded bg-[var(--bg-muted)] px-2 py-1">
                     <span className="text-[var(--text-muted)]">Teams Deployed: </span>
                     <strong className="font-mono-data text-[var(--accent-text)]">
-                      {report.sections.rescue_operations.teams_deployed}/
-                      {report.sections.rescue_operations.teams_total}
+                      {rescueOps.teams_deployed}/{rescueOps.teams_total}
                     </strong>
                   </div>
                   <div className="rounded bg-[var(--bg-muted)] px-2 py-1">
                     <span className="text-[var(--text-muted)]">Pending Req: </span>
                     <strong className="font-mono-data text-[var(--status-warning-text)]">
-                      {report.sections.rescue_operations.missions_pending}
+                      {rescueOps.missions_pending}
                     </strong>
                   </div>
                 </div>
-                {report.sections.critical_alerts.length === 0 ? (
+                {criticalAlerts.length === 0 ? (
                   <div className="text-[11px] text-[var(--text-muted)]">
                     No external official alerts ingested; monitoring active incidents.
                   </div>
                 ) : (
-                  report.sections.critical_alerts.slice(0, 2).map((alt) => (
+                  criticalAlerts.slice(0, 2).map((alt) => (
                     <div key={alt.id} className="rounded bg-[var(--bg-surface)] px-2 py-1 text-[11px]">
                       <div className="truncate text-[var(--text-primary)]">{alt.headline}</div>
                       <div className="text-[10px] text-[var(--text-muted)]">{alt.issuer}</div>
@@ -234,13 +248,13 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
                   Resource Gaps &amp; Priorities
                 </div>
                 <ul className="space-y-1 text-[11px] text-[var(--text-secondary)]">
-                  {report.sections.operational_resource_gaps.slice(0, 2).map((gap, idx) => (
+                  {resourceGaps.slice(0, 2).map((gap, idx) => (
                     <li key={idx} className="rounded bg-[var(--bg-surface)] px-2 py-1 leading-snug">
                       {gap}
                     </li>
                   ))}
                 </ul>
-                {report.sections.recommended_priorities.slice(0, 2).map((pri, idx) => (
+                {priorities.slice(0, 2).map((pri, idx) => (
                   <div key={idx} className="rounded bg-[var(--bg-surface)] px-2 py-1 space-y-0.5 text-[10px]">
                     <div className="flex items-center justify-between gap-1">
                       <span className="truncate font-medium text-[var(--accent-text)]">{pri.title}</span>
@@ -256,7 +270,7 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-2 text-[11px]">
               <div className="flex items-start gap-1.5 text-[var(--text-secondary)] max-w-3xl">
                 <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[var(--status-warning-text)]" />
-                <span>{report.limitations.join(' ')}</span>
+                <span>{limitations.join(' ')}</span>
               </div>
 
               {report.id && report.report_status !== 'REVIEWED' && (
@@ -287,7 +301,8 @@ export const SituationReportPanel: React.FC<SituationReportPanelProps> = ({
               )}
             </div>
           </>
-        )}
+          );
+        })()}
       </div>
     </section>
   );

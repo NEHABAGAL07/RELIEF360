@@ -1,23 +1,38 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Activity, ArrowRight, ChevronDown, Layers, Plus, RefreshCw } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  Clock,
+  Layers,
+  LayoutDashboard,
+  Plus,
+  RefreshCw,
+} from 'lucide-react';
 import { useIncident } from '../context/IncidentContext';
 import { FeatureDetailPanel } from '../components/FeatureDetailPanel';
 import { Relief360Map } from '../components/Relief360Map';
 import { ProvenanceBadge } from '../components/StatusBadges';
+import { AiIntelligencePanel } from '../components/command-center/AiIntelligencePanel';
 import {
   CommandCenterDrawer,
   type CommandCenterDrawerTab,
 } from '../components/command-center/CommandCenterDrawer';
 import { CreateIncidentModal } from '../components/command-center/CreateIncidentModal';
-import { CriticalIntelligencePanel } from '../components/command-center/CriticalIntelligencePanel';
+import { CriticalIncidentPanel } from '../components/command-center/CriticalIncidentPanel';
+import { EmergencyOperationsPanel } from '../components/command-center/EmergencyOperationsPanel';
 import { IncidentDetailDrawer } from '../components/command-center/IncidentDetailDrawer';
 import { NationalKpiStrip } from '../components/command-center/NationalKpiStrip';
 import { useCommandCenterData } from '../components/command-center/useCommandCenterData';
 import type { KpiCard, NationalIncidentMarkerDetail } from '../types/relief360';
+import {
+  deriveOperationalStatus,
+  selectPrimaryCriticalIncident,
+} from '../utils/operationalStatus';
 
 export const CommandCenterPage: React.FC = () => {
   const {
+    health,
     incidents,
     activeIncident,
     summary,
@@ -29,25 +44,17 @@ export const CommandCenterPage: React.FC = () => {
     loading: contextLoading,
     error: contextError,
     includeDemo: ctxIncludeDemo,
-    setIncludeDemo: ctxSetIncludeDemo,
+    dataMode,
   } = useIncident();
   const navigate = useNavigate();
 
-  const [localIncludeDemo, setLocalIncludeDemo] = useState(true);
   const includeDemo =
-    typeof ctxSetIncludeDemo === 'function' ? (ctxIncludeDemo ?? true) : localIncludeDemo;
-  const setIncludeDemo = (val: boolean) => {
-    setLocalIncludeDemo(val);
-    if (typeof ctxSetIncludeDemo === 'function') {
-      ctxSetIncludeDemo(val);
-    }
-  };
+    dataMode !== undefined ? dataMode === 'demo' : (ctxIncludeDemo ?? true);
 
   const [selectedMarkerIncident, setSelectedMarkerIncident] =
     useState<NationalIncidentMarkerDetail | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<CommandCenterDrawerTab>('activity');
-  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<CommandCenterDrawerTab>('sitrep');
   const [createOpen, setCreateOpen] = useState(false);
 
   const data = useCommandCenterData({
@@ -56,6 +63,28 @@ export const CommandCenterPage: React.FC = () => {
     selectIncident,
     refreshIncidents,
   });
+
+  const opStatus = useMemo(
+    () =>
+      deriveOperationalStatus({
+        health,
+        overview: data.overview,
+        incidents,
+      }),
+    [health, data.overview, incidents]
+  );
+
+  const criticalFocus = useMemo(
+    () =>
+      selectPrimaryCriticalIncident({
+        activeIncident,
+        incidents,
+        summary,
+        intelligence: data.intelligence,
+        mapLayers: data.mapLayers,
+      }),
+    [activeIncident, incidents, summary, data.intelligence, data.mapLayers]
+  );
 
   const handleKpiClick = (card: KpiCard) => {
     if (card.detail_route) {
@@ -66,22 +95,31 @@ export const CommandCenterPage: React.FC = () => {
   const showFeatureDrawer = Boolean(selectedFeature || featureLoading);
   const showIncidentDrawer = !showFeatureDrawer && Boolean(selectedMarkerIncident);
 
+  const teamsDeployed = data.operations?.rescue_teams?.deployed ?? 0;
+  const teamsTotal = data.operations?.rescue_teams?.total_registered ?? 0;
+  const pendingReq = data.operations?.rescue_requests?.pending ?? 0;
+
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)]">
-      {/* Main Spacious Monitor Canvas */}
-      <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-[1440px] space-y-6">
-          {/* Clean Executive Header */}
+      <div className="r360-scroll-contain flex-1 overflow-y-auto px-4 py-5 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1440px] space-y-5">
+          {/* A. Operational Header */}
           <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2.5">
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-lg font-semibold tracking-tight text-[var(--text-primary)] sm:text-xl">
                   {activeIncident
                     ? activeIncident.name
                     : contextLoading
-                      ? 'Loading Monitor...'
-                      : 'Operational Monitor'}
+                      ? 'Loading Command Center...'
+                      : 'Emergency Command Center'}
                 </h1>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${opStatus.badgeClass}`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${opStatus.dotClass}`} />
+                  {opStatus.label}
+                </span>
                 {activeIncident && (
                   <ProvenanceBadge
                     isDemo={activeIncident.is_demo}
@@ -90,9 +128,10 @@ export const CommandCenterPage: React.FC = () => {
                   />
                 )}
               </div>
-              <p className="text-xs text-[var(--text-muted)]">
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
                 {activeIncident ? (
-                  <>
+                  <span>
                     Flood extent{' '}
                     <span className="font-mono-data font-medium text-[var(--text-secondary)]">
                       {summary?.flood_area_km2 !== null && summary?.flood_area_km2 !== undefined
@@ -113,12 +152,27 @@ export const CommandCenterPage: React.FC = () => {
                         ? summary.population_exposed.toLocaleString()
                         : 'Unavailable'}
                     </span>
-                  </>
+                  </span>
                 ) : (
-                  contextError ||
-                  'National disaster monitoring, active incidents, and immediate escalations.'
+                  <span>
+                    {contextError ||
+                      'Centralized situational awareness, satellite intelligence, and response dispatch.'}
+                  </span>
                 )}
-              </p>
+
+                {data.overview?.last_updated && (
+                  <span className="inline-flex items-center gap-1 font-mono-data text-[11px]">
+                    <Clock className="h-3 w-3" />
+                    Synced {new Date(data.overview.last_updated).toLocaleTimeString()}
+                  </span>
+                )}
+
+                {data.operations && (
+                  <span className="font-mono-data text-[11px] text-[var(--text-secondary)]">
+                    Response: {teamsDeployed}/{teamsTotal} teams deployed · {pendingReq} pending
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -148,6 +202,14 @@ export const CommandCenterPage: React.FC = () => {
                 </button>
               </div>
 
+              <Link
+                to="/dashboard"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[#24563B] hover:text-[var(--text-primary)]"
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" />
+                <span>Dashboard</span>
+              </Link>
+
               <button
                 type="button"
                 onClick={() => {
@@ -160,42 +222,22 @@ export const CommandCenterPage: React.FC = () => {
                 <span>Activity &amp; SitRep</span>
               </button>
 
-              <div className="relative">
-                <button
-                  type="button"
-                  aria-expanded={optionsOpen}
-                  onClick={() => setOptionsOpen((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
-                >
-                  <span>Options</span>
-                  <ChevronDown className="h-3 w-3" />
-                </button>
-                {optionsOpen && (
-                  <div className="r360-panel absolute right-0 top-full z-40 mt-1.5 w-52 rounded-xl p-2 shadow-xl space-y-1 text-[11px]">
-                    <label className="flex items-center justify-between rounded-md px-2.5 py-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer">
-                      <span>Include Demo Data</span>
-                      <input
-                        type="checkbox"
-                        checked={includeDemo}
-                        onChange={(e) => setIncludeDemo(e.target.checked)}
-                        className="accent-[var(--accent-primary)]"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOptionsOpen(false);
-                        void refreshIncidents();
-                        void data.refreshAllCommandCenter();
-                      }}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5 text-[var(--accent-text)]" />
-                      <span>Refresh All Telemetry</span>
-                    </button>
-                  </div>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  void refreshIncidents();
+                  void data.refreshAllCommandCenter();
+                }}
+                aria-label="Refresh command center telemetry"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[#24563B] hover:text-[var(--text-primary)]"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${
+                    data.overviewLoading || data.mapLoading ? 'animate-spin' : ''
+                  }`}
+                />
+                <span className="hidden sm:inline">Sync</span>
+              </button>
 
               <button
                 type="button"
@@ -208,24 +250,14 @@ export const CommandCenterPage: React.FC = () => {
             </div>
           </header>
 
-          {/* Tier 1: Max 4 Essential Metrics */}
-          <NationalKpiStrip
-            overview={data.overview}
-            loading={data.overviewLoading}
-            error={data.overviewError}
-            maxCards={4}
-            onCardClick={handleKpiClick}
-            onRetry={() => {
-              void refreshIncidents(includeDemo);
-              void data.loadOverview();
-            }}
-          />
-
-          {/* Tier 2: Clean Focus Workspace — Map Preview + Immediate Attention */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            {/* Left: Clean Map Preview & Active Incident Focus Strip */}
-            <div className="r360-panel flex flex-col overflow-hidden rounded-xl lg:col-span-7">
-              <div className="relative flex h-[380px] sm:h-[440px] lg:h-[480px]">
+          {/* Two-Column Operational Workspace: Map Primary (65–70%) + Compact KPIs & Critical Incident Focus (30–35%) */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.95fr)_minmax(320px,1fr)] xl:grid-cols-[minmax(0,2.15fr)_minmax(360px,1fr)] lg:items-stretch">
+            {/* LEFT COLUMN: Dominant Live Disaster Map */}
+            <section
+              aria-label="Main Intelligence Map"
+              className="r360-panel flex min-w-0 flex-col overflow-hidden rounded-xl"
+            >
+              <div className="relative flex min-h-[420px] flex-1 sm:min-h-[500px] lg:min-h-[610px]">
                 <div className="relative flex-1 overflow-hidden">
                   <Relief360Map
                     heightClass="h-full"
@@ -262,10 +294,9 @@ export const CommandCenterPage: React.FC = () => {
                 )}
               </div>
 
-              {/* Active Incidents Strip below map */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs">
-                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mr-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                     Active ({incidents.length})
                   </span>
                   {incidents.slice(0, 3).map((inc) => (
@@ -292,16 +323,70 @@ export const CommandCenterPage: React.FC = () => {
                   <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
+            </section>
+
+            {/* RIGHT COLUMN: Compact 2x2 Key Situation Indicators + Critical Incident Focus */}
+            <div className="flex min-w-0 flex-col gap-3.5">
+              <NationalKpiStrip
+                overview={data.overview}
+                loading={data.overviewLoading}
+                error={data.overviewError}
+                maxCards={4}
+                compactGrid
+                onCardClick={handleKpiClick}
+                onRetry={() => {
+                  void refreshIncidents(includeDemo);
+                  void data.refreshAllCommandCenter();
+                }}
+              />
+
+              <div className="min-h-0 flex-1">
+                <CriticalIncidentPanel
+                  focus={criticalFocus}
+                  incidents={incidents}
+                  activeIncidentId={activeIncident?.id}
+                  loading={contextLoading}
+                  onSelectIncident={selectIncident}
+                  onFlyToIncident={(coords) =>
+                    data.setFlyTarget({ center: coords, zoom: 11, key: `crit_${Date.now()}` })
+                  }
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* D. Response Operations + E. AI Intelligence Panel */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="lg:col-span-6">
+              <EmergencyOperationsPanel
+                embedded
+                operations={data.operations}
+                loading={data.opsLoading}
+                error={data.opsError}
+                onRefresh={() => void data.loadOperations()}
+                onFocusCoords={(coords) =>
+                  data.setFlyTarget({ center: coords, zoom: 12, key: `team_${Date.now()}` })
+                }
+              />
             </div>
 
-            {/* Right: Critical Alerts & Priority Queue */}
-            <div className="lg:col-span-5 lg:h-[530px]">
-              <CriticalIntelligencePanel
+            <div className="lg:col-span-6">
+              <AiIntelligencePanel
                 intelligence={data.intelligence}
-                loading={data.intelLoading}
-                error={data.intelError}
+                intelLoading={data.intelLoading}
+                intelError={data.intelError}
+                situationReport={data.situationReport}
+                reportLoading={data.reportLoading}
+                reportGenerating={data.reportGenerating}
+                satelliteSummary={data.overview?.last_satellite_observation}
                 onFocusItem={data.handleFocusIntelligenceItem}
-                onRefresh={() => void data.loadIntelligence()}
+                onRefreshIntel={() => void data.loadIntelligence()}
+                onGenerateSitRep={() => void data.handleGenerateSitRep()}
+                onApproveSitRep={(id, reviewer) => void data.handleMarkReportReviewed(id, reviewer)}
+                onOpenFullReport={() => {
+                  setDrawerTab('sitrep');
+                  setDrawerOpen(true);
+                }}
               />
             </div>
           </div>

@@ -163,20 +163,20 @@ export const MapOverlays: React.FC<MapOverlaysProps> = ({
               <div className="flex items-center gap-1.5 font-semibold text-[var(--accent-text)]">
                 <Satellite className="h-3 w-3 shrink-0" />
                 <span>Last Satellite Observation</span>
-                {nationalMapData?.observation_summary.is_demo && <ProvenanceBadge isDemo />}
+                {nationalMapData?.observation_summary?.is_demo && <ProvenanceBadge isDemo />}
               </div>
               <div className="mt-0.5 font-mono-data text-[var(--text-primary)]">
-                {nationalMapData?.observation_summary.last_observation_time
+                {nationalMapData?.observation_summary?.last_observation_time
                   ? new Date(
                       nationalMapData.observation_summary.last_observation_time
                     ).toLocaleString()
                   : 'Not recorded'}
-                {nationalMapData?.observation_summary.sensor
+                {nationalMapData?.observation_summary?.sensor
                   ? ` · ${nationalMapData.observation_summary.sensor}`
                   : ''}
               </div>
               <div className="text-[var(--text-muted)]">
-                {nationalMapData?.observation_summary.notice || 'Awaiting observation metadata'}
+                {nationalMapData?.observation_summary?.notice || 'Awaiting observation metadata'}
               </div>
             </div>
           </div>

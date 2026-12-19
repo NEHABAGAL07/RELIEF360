@@ -215,10 +215,12 @@ describe('Command Center Failure & Recovery', () => {
       </ThemeProvider>
     );
 
-    // Initially displays outage / API Offline + National Overview error + Retry
+    // Initially displays outage / API Offline in Ops Console System Health + National Overview error + Retry
     await waitFor(() =>
       expect(screen.getByText('National Situation Overview Unavailable')).toBeInTheDocument()
     );
+    fireEvent.click(screen.getByRole('button', { name: /Operator profile and settings/i }));
+    expect(screen.getByText('System Health')).toBeInTheDocument();
     expect(screen.getByText('API Offline')).toBeInTheDocument();
 
     // Backend recovers -> click Retry

@@ -116,46 +116,50 @@ export const CommandCenterDrawer: React.FC<CommandCenterDrawerProps> = ({
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4">
-          <div className={drawerTab === 'activity' ? 'block' : 'hidden'}>
-            <LiveActivityFeed
-              includeDemo={includeDemo}
-              incidentId={scopedIncidentId}
-              onSelectEvent={(ev) => {
-                onSelectActivityEvent(ev);
-                onClose();
-              }}
-              onLiveEvents={onLiveEventsRefresh}
-            />
-          </div>
+        <div className="r360-scroll-contain flex-1 overflow-y-auto p-4">
+          {open && (
+            <>
+              <div className={drawerTab === 'activity' ? 'block' : 'hidden'}>
+                <LiveActivityFeed
+                  includeDemo={includeDemo}
+                  incidentId={scopedIncidentId}
+                  onSelectEvent={(ev) => {
+                    onSelectActivityEvent(ev);
+                    onClose();
+                  }}
+                  onLiveEvents={onLiveEventsRefresh}
+                />
+              </div>
 
-          <div className={drawerTab === 'operations' ? 'block' : 'hidden'}>
-            <EmergencyOperationsPanel
-              operations={operations}
-              loading={opsLoading}
-              error={opsError}
-              onRefresh={onRefreshOperations}
-              onFocusCoords={(coords) => {
-                onFocusCoords(coords);
-                onClose();
-              }}
-            />
-          </div>
+              <div className={drawerTab === 'operations' ? 'block' : 'hidden'}>
+                <EmergencyOperationsPanel
+                  operations={operations}
+                  loading={opsLoading}
+                  error={opsError}
+                  onRefresh={onRefreshOperations}
+                  onFocusCoords={(coords) => {
+                    onFocusCoords(coords);
+                    onClose();
+                  }}
+                />
+              </div>
 
-          <div className={drawerTab === 'sitrep' ? 'block' : 'hidden'}>
-            <SituationReportPanel
-              report={situationReport}
-              loading={reportLoading}
-              generating={reportGenerating}
-              error={reportError}
-              onGenerate={onGenerateSitRep}
-              onMarkReviewed={onMarkReviewed}
-            />
-          </div>
+              <div className={drawerTab === 'sitrep' ? 'block' : 'hidden'}>
+                <SituationReportPanel
+                  report={situationReport}
+                  loading={reportLoading}
+                  generating={reportGenerating}
+                  error={reportError}
+                  onGenerate={onGenerateSitRep}
+                  onMarkReviewed={onMarkReviewed}
+                />
+              </div>
 
-          <div className={drawerTab === 'timeline' ? 'block' : 'hidden'}>
-            <TimelineStrip incidentId={activeIncidentId} />
-          </div>
+              <div className={drawerTab === 'timeline' ? 'block' : 'hidden'}>
+                <TimelineStrip incidentId={activeIncidentId} />
+              </div>
+            </>
+          )}
         </div>
       </aside>
     </>

@@ -91,6 +91,18 @@ select option {
   color: var(--status-critical-text);
 }
 
+.r360-badge-high {
+  border: 1px solid var(--status-high-border);
+  background-color: var(--status-high-bg);
+  color: var(--status-high-text);
+}
+
+.r360-badge-caution {
+  border: 1px solid var(--status-caution-border);
+  background-color: var(--status-caution-bg);
+  color: var(--status-caution-text);
+}
+
 .r360-badge-warning {
   border: 1px solid var(--status-warning-border);
   background-color: var(--status-warning-bg);
@@ -290,4 +302,26 @@ select option {
 .r360-sidebar:focus-within .nav-text {
   opacity: 1;
   transform: translateX(0);
+}
+
+/* Native <dialog> modal scroll isolation & backdrop (Modern Web Guidance) */
+dialog.r360-dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  border: none;
+  padding: 0;
+  background: transparent;
+  max-width: min(32rem, calc(100dvw - 1.5rem));
+  max-height: 90dvh;
+}
+
+dialog.r360-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(8, 9, 9, 0.72);
+}
+
+.r360-scroll-contain {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }

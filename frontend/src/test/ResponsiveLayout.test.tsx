@@ -1,8 +1,9 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { Relief360Map } from '../components/Relief360Map';
+import { CopilotPage } from '../pages/CopilotPage';
 import { mockLeafletMapInstance } from './setup';
 import { useIncident } from '../context/IncidentContext';
 import { ThemeProvider } from '../context/ThemeContext';
@@ -167,5 +168,112 @@ describe('Responsive UI, Map ResizeObserver & Adaptive Navigation', () => {
 
     expect(Number(screen.getByTestId('sidebar-width').textContent)).toBeLessThanOrEqual(500);
     rafSpy.mockRestore();
+  });
+
+  it('uses a non-overlapping collapsible toolbar on chat routes and floating contextual dock on map canvases', () => {
+    mockContext();
+
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/copilot']}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="/copilot" element={<div>Copilot Body</div>} />
+              <Route path="/explore" element={<div>Explore Body</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    const toolbar = screen.getByTestId('workspace-toolbar');
+    expect(toolbar).toBeInTheDocument();
+    expect(toolbar.className).not.toContain('absolute');
+    expect(toolbar.className).not.toContain('fixed');
+    expect(toolbar.className).toContain('shrink-0');
+
+    // Expandable secondary tools menu exposes secondary modules
+    const moreBtn = screen.getByRole('button', { name: /More workspace tools/i });
+    expect(screen.queryByRole('menuitem', { name: /Resources & Teams/i })).not.toBeInTheDocument();
+    fireEvent.click(moreBtn);
+    expect(screen.getByRole('menuitem', { name: /Resources & Teams/i })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Reports & Intel/i })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Preparedness/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Explore Disasters/i })).toBeInTheDocument();
+
+    // Collapse toolbar into compact strip and expand back
+    fireEvent.click(screen.getByRole('button', { name: /Collapse navigation toolbar/i }));
+    expect(screen.getByTestId('workspace-toolbar-collapsed')).toBeInTheDocument();
+    expect(window.localStorage.getItem('r360_dock_collapsed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: /Expand navigation toolbar/i }));
+    expect(screen.getByTestId('workspace-toolbar')).toBeInTheDocument();
+    expect(window.localStorage.getItem('r360_dock_collapsed')).toBe('false');
+
+    // Clicking Explore Disasters switches to full-screen canvas with floating contextual dock
+    fireEvent.click(screen.getByRole('link', { name: /Explore Disasters/i }));
+    expect(screen.getByText('Explore Body')).toBeInTheDocument();
+    expect(screen.getByTestId('workspace-toolbar').className).toContain('absolute');
+  });
+
+  it('keeps Sarthi chat stream, composer, and right sidebar non-overlapping inside AppShell', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes('/api/copilot/v2/status')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ available: true, configured: false, provider: 'none', model: null }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        );
+      }
+      if (url.includes('/api/copilot/v2/history/')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ session_id: 's1', messages: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ items: [], status: 'unavailable' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+    });
+
+    mockContext();
+
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/copilot']}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="/copilot" element={<CopilotPage />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    const stream = await screen.findByTestId('sarthi-message-stream');
+    expect(stream.className).toContain('overflow-y-auto');
+    expect(stream.className).toContain('min-h-0');
+
+    const composerInput = screen.getByLabelText(/Sarthi question/i);
+    expect(composerInput).toBeVisible();
+    expect(screen.getByRole('button', { name: /Ask Sarthi/i })).toBeVisible();
+    expect(screen.getByTestId('workspace-toolbar')).toBeInTheDocument();
+
+    // Right-side SOP / Actions / Risk / Field Intake panel operates independently
+    const rightSidebar = screen.getByLabelText(/Sarthi operational sidebar/i);
+    expect(rightSidebar).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Collapse Sarthi sidebar/i }));
+    expect(screen.getByRole('button', { name: /Expand Sarthi sidebar/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Expand Sarthi sidebar/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Collapse Sarthi sidebar/i })).toBeInTheDocument();
+    });
   });
 });

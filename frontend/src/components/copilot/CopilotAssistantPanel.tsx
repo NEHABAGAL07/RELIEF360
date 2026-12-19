@@ -91,7 +91,7 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
       )}
 
       {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3.5 py-2.5">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <Bot className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
           <span className="truncate font-semibold text-[var(--text-primary)]">
@@ -158,8 +158,11 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
         </div>
       </div>
 
-      {/* Message Stream */}
-      <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
+      {/* Message Stream (independent scroll container above anchored composer) */}
+      <div
+        data-testid="sarthi-message-stream"
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3.5 sm:p-4"
+      >
         {messages.length === 0 ? (
           <div className="space-y-3">
             <div className="r360-panel rounded-lg p-4 text-center space-y-1.5">
@@ -209,26 +212,28 @@ export const CopilotAssistantPanel: React.FC<CopilotAssistantPanelProps> = ({
         <div ref={listBottomRef} />
       </div>
 
-      <SarthiComposer
-        isDrawer={isDrawer}
-        isStreaming={isStreaming}
-        input={input}
-        onInputChange={setInput}
-        placeholder={
-          effectiveIncident
-            ? `Ask Sarthi about ${effectiveIncident.name}...`
-            : 'Ask Sarthi across active disasters...'
-        }
-        attachments={attachments}
-        fileNotice={fileNotice}
-        onDismissNotice={() => setFileNotice(null)}
-        onAddFiles={addSelectedFiles}
-        onRemoveAttachment={removeAttachment}
-        onSubmitPrompt={(text) => void sendPrompt(text)}
-        onStopStreaming={stopStreaming}
-        quickPrompts={suggestedPrompts}
-        showQuickPrompts={!isDrawer && messages.length > 0}
-      />
+      <div className="shrink-0">
+        <SarthiComposer
+          isDrawer={isDrawer}
+          isStreaming={isStreaming}
+          input={input}
+          onInputChange={setInput}
+          placeholder={
+            effectiveIncident
+              ? `Ask Sarthi about ${effectiveIncident.name}...`
+              : 'Ask Sarthi across active disasters...'
+          }
+          attachments={attachments}
+          fileNotice={fileNotice}
+          onDismissNotice={() => setFileNotice(null)}
+          onAddFiles={addSelectedFiles}
+          onRemoveAttachment={removeAttachment}
+          onSubmitPrompt={(text) => void sendPrompt(text)}
+          onStopStreaming={stopStreaming}
+          quickPrompts={suggestedPrompts}
+          showQuickPrompts={!isDrawer && messages.length > 0}
+        />
+      </div>
     </div>
   );
 };

@@ -98,6 +98,24 @@ export const AppShell: React.FC = () => {
   };
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [dockPinned, setDockPinned] = useState(true);
+  const [dockCollapsed, setDockCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('r360_dock_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const toggleDockCollapsed = () => {
+    setDockCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('r360_dock_collapsed', String(next));
+      } catch {
+        // Ignore storage restrictions
+      }
+      return next;
+    });
+  };
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -556,7 +574,7 @@ export const AppShell: React.FC = () => {
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Main Active View */}
         <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-          <div key={location.pathname} className="r360-page-enter flex min-h-0 flex-1 flex-col pb-16 sm:pb-0">
+          <div key={location.pathname} className="r360-page-enter flex min-h-0 flex-1 flex-col overflow-hidden">
             <Suspense
               fallback={
                 <BrandLoadingScreen
@@ -570,13 +588,20 @@ export const AppShell: React.FC = () => {
             </Suspense>
           </div>
 
-          {/* Floating macOS-style Magnification Dock Taskbar */}
+          {/* Dedicated / Contextual Unified Workspace Dock */}
           <MacDockTaskbar
             items={NAV_GROUPS.flatMap((g) => g.items)}
             dockPinned={dockPinned}
             onTogglePin={() => setDockPinned((v) => !v)}
             copilotOpen={copilotOpen}
             onToggleCopilot={() => setCopilotOpen(!copilotOpen)}
+            collapsed={dockCollapsed}
+            onToggleCollapsed={toggleDockCollapsed}
+            floatingOverMap={
+              location.pathname.startsWith('/explore') ||
+              location.pathname.startsWith('/mapping') ||
+              location.pathname.startsWith('/command')
+            }
           />
         </main>
 

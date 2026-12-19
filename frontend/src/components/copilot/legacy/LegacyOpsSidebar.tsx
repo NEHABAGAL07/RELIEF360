@@ -115,7 +115,7 @@ export const LegacyOpsSidebar: React.FC<LegacyOpsSidebarProps> = ({
         style={{ '--sarthi-sidebar-w': `${opsSidebar.width}px` } as React.CSSProperties}
         className="flex max-h-[42vh] min-h-0 w-full shrink-0 flex-col overflow-hidden border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs lg:max-h-none lg:w-[var(--sarthi-sidebar-w)] lg:border-t-0"
       >
-        <div className="flex items-stretch border-b border-[var(--border-subtle)] bg-[var(--bg-panel)]">
+        <div className="flex shrink-0 items-stretch border-b border-[var(--border-subtle)] bg-[var(--bg-panel)]">
           <div className="grid flex-1 grid-cols-4 text-[10px] font-medium">
             {[
               { id: 'knowledge', label: 'SOP Docs' },
@@ -149,7 +149,7 @@ export const LegacyOpsSidebar: React.FC<LegacyOpsSidebarProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3.5">
           {rightTab === 'knowledge' && (
             <>
               <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">

@@ -140,5 +140,15 @@ describe('Explore Disasters Location Search UX', () => {
     expect(screen.queryByText('StalePlace')).not.toBeInTheDocument();
     expect(screen.getByText('Best Match')).toBeInTheDocument();
     expect(screen.getByText(/Morshi · Amravati · Maharashtra · India/)).toBeInTheDocument();
+
+    // Floating explorer drawer integrates seamlessly over the full-screen map and collapses cleanly
+    expect(screen.getByTestId('explore-map-stage').className).toContain('absolute inset-0');
+    expect(screen.getByTestId('explore-floating-drawer')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Collapse disaster explorer/i }));
+    expect(screen.queryByTestId('explore-floating-drawer')).not.toBeInTheDocument();
+    expect(screen.getByTestId('explore-collapsed-pill')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('explore-collapsed-pill'));
+    expect(screen.getByTestId('explore-floating-drawer')).toBeInTheDocument();
   });
 });

@@ -53,7 +53,7 @@ export const CopilotPage: React.FC = () => {
     <div className="flex h-full w-full flex-col overflow-hidden">
       {/* Legacy Header only shown when Sarthi v2 streaming endpoint is absent */}
       {!legacy.sarthiV2Available && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-2.5 text-xs">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-2.5 text-xs">
           <div className="flex items-center gap-2">
             <Bot className="h-4 w-4 text-[var(--accent-text)]" />
             <h1 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -105,7 +105,7 @@ export const CopilotPage: React.FC = () => {
       {/* Main Workspace */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
         {legacy.sarthiV2Available ? (
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             <CopilotAssistantPanel variant="page" />
           </div>
         ) : (
@@ -178,7 +178,7 @@ export const CopilotPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-xs">
                 {legacy.loading && (
                   <div className="r360-panel space-y-2 rounded-lg p-4">
                     <div className="r360-skeleton h-4 w-1/3 rounded" />

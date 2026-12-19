@@ -26,6 +26,8 @@ export const DashboardPage: React.FC = () => {
     clearFeature,
     selectIncident,
     refreshIncidents,
+    loading: contextLoading,
+    error: contextError,
     includeDemo: ctxIncludeDemo,
     dataMode,
   } = useIncident();
@@ -50,9 +52,12 @@ export const DashboardPage: React.FC = () => {
       deriveOperationalStatus({
         health,
         overview: data.overview,
+        intelligence: data.intelligence,
         incidents,
+        loading: contextLoading || data.overviewLoading,
+        error: data.overviewError ?? contextError,
       }),
-    [health, data.overview, incidents]
+    [health, data.overview, data.intelligence, incidents, contextLoading, data.overviewLoading, data.overviewError, contextError]
   );
 
   const emergencyKpis = useMemo(

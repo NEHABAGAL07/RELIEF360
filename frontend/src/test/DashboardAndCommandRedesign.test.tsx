@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../components/AppShell';
@@ -7,6 +7,7 @@ import { IncidentProvider } from '../context/IncidentContext';
 import { ThemeProvider } from '../context/ThemeContext';
 import { CommandCenterPage } from '../pages/CommandCenterPage';
 import { DashboardPage } from '../pages/DashboardPage';
+import { deriveOperationalStatus } from '../utils/operationalStatus';
 
 function installApiMock() {
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
@@ -377,10 +378,14 @@ describe('Redesigned Dashboard, Command Center & Top Navigation', () => {
       ).toBeInTheDocument();
     });
 
-    // Standalone Sarthi, standalone Theme, and standalone top-bar PostGIS pill are removed from header
+    // Standalone Sarthi, standalone Theme, standalone PostGIS pill, and Critical Response button are removed from header
     expect(screen.queryByRole('button', { name: /Toggle Sarthi assistant/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Switch color theme/i })).not.toBeInTheDocument();
     expect(screen.queryByText('PostGIS Connected')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Critical Response/i)).not.toBeInTheDocument();
+    const headerStatus = screen.getByRole('status', { name: /Response Status: CRITICAL/i });
+    expect(headerStatus).toBeInTheDocument();
+    expect(headerStatus.tagName).not.toBe('BUTTON');
     // Sarthi remains accessible in primary navigation
     expect(screen.getByRole('link', { name: 'Sarthi' })).toBeInTheDocument();
 
@@ -443,6 +448,58 @@ describe('Redesigned Dashboard, Command Center & Top Navigation', () => {
       expect(screen.getByText('Response Operations')).toBeInTheDocument();
       expect(screen.getByText('3 free')).toBeInTheDocument();
     });
+
+    // Standalone Dashboard button is removed from Command Center secondary controls
+    // while primary global navigation retains Dashboard access
+    const controls = screen.getByLabelText('Command Center controls');
+    expect(within(controls).queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument();
+    expect(within(controls).queryByRole('button', { name: 'Dashboard' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');
+
+    expect(within(controls).getByRole('button', { name: 'Selected Incident' })).toBeInTheDocument();
+    expect(within(controls).getByRole('button', { name: /Activity & SitRep/i })).toBeInTheDocument();
+    expect(within(controls).getByRole('button', { name: 'Refresh command center telemetry' })).toBeInTheDocument();
+    expect(within(controls).getByRole('button', { name: /New Incident/i })).toBeInTheDocument();
+
+    const mapSectionBefore = screen.getByLabelText('Main Intelligence Map');
+    const mapCanvasBefore = screen.getByTestId('resqx-map-canvas');
+    expect(mapSectionBefore.className).toContain('isolate');
+    expect(mapSectionBefore.className).toContain('overflow-hidden');
+    expect(mapCanvasBefore.className).toContain('isolate');
+    expect(mapCanvasBefore.className).toContain('overflow-hidden');
+
+    // Open integrated Activity & SitRep split workspace (map stays mounted cleanly)
+    fireEvent.click(within(controls).getByRole('button', { name: /Activity & SitRep/i }));
+    const workspace = await screen.findByLabelText('Activity and Situation Reports Workspace');
+    expect(workspace).toBeInTheDocument();
+    expect(screen.getByLabelText('Main Intelligence Map')).toBe(mapSectionBefore);
+    expect(screen.getByTestId('resqx-map-canvas')).toBe(mapCanvasBefore);
+
+    // Switch through all 4 workspace tabs without recreating the map
+    fireEvent.click(within(workspace).getByRole('tab', { name: 'Ops Snapshot' }));
+    fireEvent.click(within(workspace).getByRole('tab', { name: 'Situation Report' }));
+    fireEvent.click(within(workspace).getByRole('tab', { name: 'Timeline' }));
+    fireEvent.click(within(workspace).getByRole('tab', { name: 'Live Activity' }));
+    expect(screen.getByTestId('resqx-map-canvas')).toBe(mapCanvasBefore);
+
+    // Close workspace and verify KPIs & Critical Incident Focus restore cleanly
+    fireEvent.click(screen.getByRole('button', { name: 'Close activity drawer' }));
+    expect(
+      screen.queryByLabelText('Activity and Situation Reports Workspace')
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Key Situation Indicators')).toBeInTheDocument();
+    expect(screen.getByTestId('resqx-map-canvas')).toBe(mapCanvasBefore);
+
+    const fetchCallsBeforeSync = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
+    fireEvent.click(within(controls).getByRole('button', { name: 'Refresh command center telemetry' }));
+    await waitFor(() => {
+      expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(
+        fetchCallsBeforeSync
+      );
+    });
+
+    fireEvent.click(within(controls).getByRole('button', { name: /New Incident/i }));
+    expect(screen.getByLabelText('Incident Name')).toBeInTheDocument();
   });
 
   it('opens native CreateIncidentModal with labeled inputs and submits cleanly', async () => {
@@ -463,5 +520,92 @@ describe('Redesigned Dashboard, Command Center & Top Navigation', () => {
         })
       );
     });
+  });
+
+  it('derives NORMAL, ELEVATED, CRITICAL, and UNKNOWN Response Status dynamically from operational data', () => {
+    const healthyBase = {
+      status: 'ok',
+      service: 'RELIEF360',
+      environment: 'test',
+      timestamp: '2026-12-19T08:00:00Z',
+      database: { connected: true, postgis: true, pgvector: true, schema_ready: true },
+      providers: {},
+    };
+
+    expect(
+      deriveOperationalStatus({ health: null, loading: true, incidents: [] }).statusText
+    ).toBe('UNKNOWN');
+
+    expect(
+      deriveOperationalStatus({
+        health: { ...healthyBase, database: { connected: false, postgis: false, pgvector: false, error: 'offline' } },
+        incidents: [],
+      }).statusText
+    ).toBe('UNKNOWN');
+
+    expect(
+      deriveOperationalStatus({
+        health: null,
+        error: 'Unable to reach backend API',
+        incidents: [],
+      }).statusText
+    ).toBe('UNKNOWN');
+
+    expect(
+      deriveOperationalStatus({
+        health: healthyBase,
+        incidents: [],
+      }).statusText
+    ).toBe('NORMAL');
+
+    expect(
+      deriveOperationalStatus({
+        health: healthyBase,
+        incidents: [
+          {
+            id: 'inc_high',
+            name: 'Brahmaputra Rise',
+            hazard_type: 'flood',
+            mode: 'active',
+            status: 'active',
+            severity: 'high',
+            country: 'India',
+            date_precision: 'exact',
+            is_demo: false,
+            data_role: 'official_reported',
+            analysis_status: 'completed',
+            version: 1,
+            created_at: '2026-12-19T08:00:00Z',
+            updated_at: '2026-12-19T08:00:00Z',
+            sources: [],
+          },
+        ],
+      }).statusText
+    ).toBe('ELEVATED');
+
+    expect(
+      deriveOperationalStatus({
+        health: healthyBase,
+        incidents: [
+          {
+            id: 'inc_crit',
+            name: 'Chamoli Surge',
+            hazard_type: 'flood',
+            mode: 'active',
+            status: 'active',
+            severity: 'critical',
+            country: 'India',
+            date_precision: 'exact',
+            is_demo: false,
+            data_role: 'official_reported',
+            analysis_status: 'completed',
+            version: 1,
+            created_at: '2026-12-19T08:00:00Z',
+            updated_at: '2026-12-19T08:00:00Z',
+            sources: [],
+          },
+        ],
+      }).statusText
+    ).toBe('CRITICAL');
   });
 });

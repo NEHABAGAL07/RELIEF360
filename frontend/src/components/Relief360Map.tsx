@@ -422,7 +422,7 @@ export const Relief360Map: React.FC<Relief360MapProps> = ({
   };
 
   return (
-    <div className={`relative w-full overflow-hidden bg-[#070b14] ${heightClass}`}>
+    <div className={`relative isolate min-w-0 min-h-0 w-full overflow-hidden bg-[#070b14] ${heightClass}`}>
       <InteractiveMap
         floodPolygons={adapted.floodPolygons}
         settlements={adapted.settlements}

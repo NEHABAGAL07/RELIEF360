@@ -10,82 +10,146 @@ import type {
   OperationsStatusResponse,
 } from '../types/relief360';
 
-export type OperationalLevel = 'critical' | 'high' | 'elevated' | 'nominal' | 'degraded';
+export type OperationalLevel = 'critical' | 'elevated' | 'normal' | 'unknown';
+
+export type ResponseStatusCode = 'CRITICAL' | 'ELEVATED' | 'NORMAL' | 'UNKNOWN';
 
 export interface DerivedOperationalStatus {
   level: OperationalLevel;
+  statusText: ResponseStatusCode;
   label: string;
   detail: string;
   dotClass: string;
   badgeClass: string;
 }
 
+const RESOLVED_INCIDENT_STATUSES = new Set(['archived', 'resolved', 'closed']);
+
+/**
+ * Derive operational response status from verified backend health, incident
+ * severities, and alert signals. Never fabricates NORMAL when data is missing.
+ */
 export function deriveOperationalStatus(params: {
   health?: HealthResponse | null;
   overview?: NationalOverviewResponse | null;
+  intelligence?: CriticalIntelligenceResponse | null;
   incidents?: Incident[];
+  loading?: boolean;
+  error?: string | null;
 }): DerivedOperationalStatus {
-  const { health, overview, incidents = [] } = params;
+  const { health, overview, intelligence, incidents = [], loading = false, error = null } = params;
 
-  if (health && !health.database?.connected) {
+  const hasOverview = Boolean(overview);
+  const dbHealthy = Boolean(health?.database?.connected);
+
+  if (health && !health.database?.connected && !hasOverview) {
     return {
-      level: 'degraded',
-      label: 'DB Degraded',
-      detail: health.database?.error || 'PostgreSQL connection unavailable',
-      dotClass: 'bg-[#8F252D]',
-      badgeClass: 'r360-badge-critical',
+      level: 'unknown',
+      statusText: 'UNKNOWN',
+      label: 'Response Status: UNKNOWN',
+      detail: health.database?.error || 'Database unavailable — response status cannot be verified',
+      dotClass: 'bg-[#A5AAA6]',
+      badgeClass:
+        'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]',
     };
   }
 
-  const breakdown = overview?.severity_breakdown || {};
-  const criticalCount =
-    (breakdown.critical ?? 0) +
-    (breakdown.critical === undefined
-      ? incidents.filter((i) => (i.severity || '').toLowerCase() === 'critical').length
-      : 0);
-  const highCount =
-    (breakdown.high ?? 0) +
-    (breakdown.high === undefined
-      ? incidents.filter((i) => (i.severity || '').toLowerCase() === 'high').length
-      : 0);
+  if (error && !hasOverview && incidents.length === 0) {
+    return {
+      level: 'unknown',
+      statusText: 'UNKNOWN',
+      label: 'Response Status: UNKNOWN',
+      detail: error,
+      dotClass: 'bg-[#A5AAA6]',
+      badgeClass:
+        'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]',
+    };
+  }
 
-  if (criticalCount > 0) {
+  if ((loading || (!dbHealthy && !hasOverview)) && !hasOverview && incidents.length === 0) {
+    return {
+      level: 'unknown',
+      statusText: 'UNKNOWN',
+      label: 'Response Status: UNKNOWN',
+      detail: loading
+        ? 'Checking operational incident and alert data'
+        : 'Operational incident data unavailable',
+      dotClass: 'bg-[#A5AAA6]',
+      badgeClass:
+        'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]',
+    };
+  }
+
+  const activeIncidents = incidents.filter(
+    (inc) => !RESOLVED_INCIDENT_STATUSES.has((inc.status || '').toLowerCase())
+  );
+  const breakdown = overview?.severity_breakdown;
+
+  const criticalCount =
+    breakdown?.critical !== undefined
+      ? breakdown.critical
+      : activeIncidents.filter((i) => (i.severity || '').toLowerCase() === 'critical').length;
+
+  const criticalIntelCount = (intelligence?.items || []).filter(
+    (item) => (item.severity || '').toLowerCase() === 'critical'
+  ).length;
+
+  if (criticalCount > 0 || criticalIntelCount > 0) {
+    const parts: string[] = [];
+    if (criticalCount > 0) parts.push(`${criticalCount} active critical incident(s)`);
+    if (criticalIntelCount > 0) parts.push(`${criticalIntelCount} critical alert signal(s)`);
     return {
       level: 'critical',
-      label: 'Critical Response',
-      detail: `${criticalCount} critical situation(s) active`,
-      dotClass: 'bg-[#8F252D]',
-      badgeClass: 'r360-badge-critical',
+      statusText: 'CRITICAL',
+      label: 'Response Status: CRITICAL',
+      detail: `${parts.join(' and ')} requiring immediate response`,
+      dotClass: 'bg-[#EF4444]',
+      badgeClass:
+        'border border-[#8F252D]/45 bg-[#8F252D]/15 text-[#8F252D] dark:border-[#EF4444]/40 dark:bg-[#8F252D]/20 dark:text-[#FCA5A5]',
     };
   }
 
-  if (highCount > 0) {
-    return {
-      level: 'high',
-      label: 'High Alert',
-      detail: `${highCount} high-severity situation(s) active`,
-      dotClass: 'bg-[#F97316]',
-      badgeClass: 'r360-badge-high',
-    };
-  }
+  const highCount =
+    breakdown?.high !== undefined
+      ? breakdown.high
+      : activeIncidents.filter((i) => (i.severity || '').toLowerCase() === 'high').length;
+  const moderateCount =
+    breakdown?.moderate !== undefined
+      ? breakdown.moderate
+      : activeIncidents.filter((i) => (i.severity || '').toLowerCase() === 'moderate').length;
 
-  const activeCount = overview?.data_scope?.active_count ?? incidents.length;
-  if (activeCount > 0) {
+  const alertKpiValue =
+    overview?.kpis.find((k) => k.id === 'critical_alerts')?.value ?? 0;
+  const elevatedIntelCount = (intelligence?.items || []).filter((item) => {
+    const sev = (item.severity || '').toLowerCase();
+    return sev === 'high' || sev === 'elevated' || sev === 'warning' || sev === 'moderate';
+  }).length;
+
+  if (highCount > 0 || moderateCount > 0 || alertKpiValue > 0 || elevatedIntelCount > 0) {
+    const totalAlerts = Math.max(alertKpiValue, elevatedIntelCount);
+    const detail =
+      highCount + moderateCount > 0
+        ? `${highCount + moderateCount} elevated-risk incident(s) active`
+        : `${totalAlerts} active operational alert(s) under review`;
     return {
       level: 'elevated',
-      label: 'Active Monitoring',
-      detail: `${activeCount} active incident(s) tracked`,
-      dotClass: 'bg-[#EAB308]',
-      badgeClass: 'r360-badge-caution',
+      statusText: 'ELEVATED',
+      label: 'Response Status: ELEVATED',
+      detail,
+      dotClass: 'bg-amber-500',
+      badgeClass:
+        'border border-amber-500/35 bg-amber-500/10 text-amber-800 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-300',
     };
   }
 
   return {
-    level: 'nominal',
-    label: 'Standby · Nominal',
-    detail: 'No active critical emergencies in current scope',
-    dotClass: 'bg-[#24563B]',
-    badgeClass: 'r360-badge-resolved',
+    level: 'normal',
+    statusText: 'NORMAL',
+    label: 'Response Status: NORMAL',
+    detail: 'No critical emergencies requiring immediate response',
+    dotClass: 'bg-emerald-500',
+    badgeClass:
+      'border border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300',
   };
 }
 

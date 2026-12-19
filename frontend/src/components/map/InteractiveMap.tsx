@@ -261,11 +261,18 @@ const MapController: React.FC<{
     syncBounds();
 
     let ro: ResizeObserver | null = null;
+    let rafId: number | null = null;
     const container = typeof map.getContainer === 'function' ? map.getContainer() : null;
     if (typeof ResizeObserver !== 'undefined' && container) {
       ro = new ResizeObserver(() => {
         if (typeof map.invalidateSize === 'function') {
           map.invalidateSize({ animate: false });
+          if (typeof requestAnimationFrame === 'function') {
+            if (rafId !== null) cancelAnimationFrame(rafId);
+            rafId = requestAnimationFrame(() => {
+              map.invalidateSize({ animate: false });
+            });
+          }
         }
       });
       ro.observe(container);
@@ -273,6 +280,9 @@ const MapController: React.FC<{
 
     return () => {
       map.off('moveend', syncBounds);
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
       ro?.disconnect();
     };
   }, [map]);
@@ -533,9 +543,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   return (
     <div
       data-testid="resqx-map-canvas"
-      className={`w-full h-full relative ${
-        isInspectMode || drawMode !== 'none' ? 'cursor-crosshair' : ''
-      }`}
+      className={`relative isolate w-full h-full min-w-0 min-h-0 overflow-hidden ${isInspectMode || drawMode !== 'none' ? 'cursor-crosshair' : ''
+        }`}
     >
       {/* Basemap Loading Status Indicator */}
       {isBasemapLoading && pendingBasemap && (
@@ -606,7 +615,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
       <InteractiveMapChrome
         layers={layers}
-        setLayers={setLayers || (() => {})}
+        setLayers={setLayers || (() => { })}
         mapCenter={mapCenter}
         activeIncident={activeIncident}
         onJumpToTheater={handleJumpToTheater}
@@ -642,7 +651,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         center={mapCenter}
         zoom={mapZoom}
         attributionControl={false}
-        className="w-full h-full bg-[#070b14]"
+        className="w-full h-full min-w-0 min-h-0 bg-[#070b14] z-0"
         zoomControl={false}
         doubleClickZoom={false}
       >

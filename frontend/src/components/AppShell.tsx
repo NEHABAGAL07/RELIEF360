@@ -80,6 +80,7 @@ export const AppShell: React.FC = () => {
     health,
     incidents,
     loading: healthLoading,
+    error: contextError,
     dataMode,
     setDataMode,
     includeDemo,
@@ -145,8 +146,14 @@ export const AppShell: React.FC = () => {
   }, [mobileNavOpen, notificationsOpen, profileOpen]);
 
   const opStatus = useMemo(
-    () => deriveOperationalStatus({ health, incidents }),
-    [health, incidents]
+    () =>
+      deriveOperationalStatus({
+        health,
+        incidents,
+        loading: healthLoading,
+        error: contextError,
+      }),
+    [health, incidents, healthLoading, contextError]
   );
 
   const urgentNotifications = useMemo(() => {
@@ -274,13 +281,21 @@ export const AppShell: React.FC = () => {
         </div>
 
         <div ref={topMenusRef} className="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <span
+          <div
+            role="status"
+            aria-live="polite"
+            aria-label={`${opStatus.label}. ${opStatus.detail}`}
             title={opStatus.detail}
-            className={`hidden items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wide xl:inline-flex ${opStatus.badgeClass}`}
+            className="hidden select-none items-center gap-1.5 px-1.5 py-0.5 text-[10px] font-medium tracking-wide xl:inline-flex"
           >
-            <span className={`h-1.5 w-1.5 rounded-full ${opStatus.dotClass}`} />
-            {opStatus.label}
-          </span>
+            <span className="uppercase text-[var(--shell-text-muted)]">Response Status</span>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 font-mono-data text-[10px] font-semibold uppercase ${opStatus.badgeClass}`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${opStatus.dotClass}`} aria-hidden="true" />
+              {opStatus.statusText}
+            </span>
+          </div>
 
           <button
             type="button"

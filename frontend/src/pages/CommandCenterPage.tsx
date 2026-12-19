@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Clock,
   Layers,
-  LayoutDashboard,
   Plus,
   RefreshCw,
 } from 'lucide-react';
@@ -69,9 +68,12 @@ export const CommandCenterPage: React.FC = () => {
       deriveOperationalStatus({
         health,
         overview: data.overview,
+        intelligence: data.intelligence,
         incidents,
+        loading: contextLoading || data.overviewLoading,
+        error: data.overviewError ?? contextError,
       }),
-    [health, data.overview, incidents]
+    [health, data.overview, data.intelligence, incidents, contextLoading, data.overviewLoading, data.overviewError, contextError]
   );
 
   const criticalFocus = useMemo(
@@ -217,12 +219,15 @@ export const CommandCenterPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-xs">
-              <div className="flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-0.5 text-[11px]">
+            <div
+              aria-label="Command Center controls"
+              className="flex min-w-0 flex-wrap items-center gap-2 text-xs sm:shrink-0 sm:justify-end"
+            >
+              <div className="flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-0.5 text-[11px]">
                 <button
                   type="button"
                   onClick={returnToNationalOverview}
-                  className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                  className={`whitespace-nowrap rounded-md px-3 py-1 font-medium transition-colors ${
                     data.scopeMode === 'national'
                       ? 'bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-sm'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -237,7 +242,7 @@ export const CommandCenterPage: React.FC = () => {
                     data.setScopeMode('incident');
                     focusIncidentOnMap(activeIncident?.bbox, activeIncident?.centroid, 'scope');
                   }}
-                  className={`rounded-md px-3 py-1 font-medium transition-colors disabled:opacity-40 ${
+                  className={`whitespace-nowrap rounded-md px-3 py-1 font-medium transition-colors disabled:opacity-40 ${
                     data.scopeMode === 'incident'
                       ? 'bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-sm'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -247,23 +252,26 @@ export const CommandCenterPage: React.FC = () => {
                 </button>
               </div>
 
-              <Link
-                to="/dashboard"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[#24563B] hover:text-[var(--text-primary)]"
-              >
-                <LayoutDashboard className="h-3.5 w-3.5" />
-                <span>Dashboard</span>
-              </Link>
-
               <button
                 type="button"
+                aria-expanded={drawerOpen}
                 onClick={() => {
-                  setDrawerTab('activity');
-                  setDrawerOpen(true);
+                  setDrawerOpen((prev) => {
+                    if (!prev) setDrawerTab('activity');
+                    return !prev;
+                  });
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-[11px] font-medium transition-colors ${
+                  drawerOpen
+                    ? 'border-[#24563B] bg-[#183D2B] text-[#FFFFFF]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]'
+                }`}
               >
-                <Activity className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+                <Activity
+                  className={`h-3.5 w-3.5 ${
+                    drawerOpen ? 'text-[#FFFFFF]' : 'text-[var(--accent-text)]'
+                  }`}
+                />
                 <span>Activity &amp; SitRep</span>
               </button>
 
@@ -274,7 +282,7 @@ export const CommandCenterPage: React.FC = () => {
                   void data.refreshAllCommandCenter();
                 }}
                 aria-label="Refresh command center telemetry"
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[#24563B] hover:text-[var(--text-primary)]"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[#24563B] hover:text-[var(--text-primary)]"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${
@@ -287,23 +295,29 @@ export const CommandCenterPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCreateOpen(true)}
-                className="r360-btn-action inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[11px] font-medium"
+                className="r360-btn-action inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium"
               >
                 <Plus className="h-3.5 w-3.5" />
-                New Incident
+                <span>New Incident</span>
               </button>
             </div>
           </header>
 
-          {/* Two-Column Operational Workspace: Live Disaster Map (~65-70%) + Compact 2x2 KPIs & Critical Incident Focus (~30-35%) */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.95fr)_minmax(320px,1fr)] xl:grid-cols-[minmax(0,2.15fr)_minmax(360px,1fr)] lg:items-stretch">
-            {/* LEFT COLUMN: Dominant Live Disaster Map (Leaflet) */}
+          {/* Two-Column Operational Workspace: Live Disaster Map on Left; KPIs + Critical Focus or Activity & SitRep Workspace on Right */}
+          <div
+            className={`grid grid-cols-1 gap-4 lg:items-stretch ${
+              drawerOpen
+                ? 'md:grid-cols-[minmax(0,1.18fr)_minmax(320px,1fr)] lg:grid-cols-[minmax(0,1.48fr)_minmax(360px,1fr)] xl:grid-cols-[minmax(0,1.58fr)_minmax(420px,1fr)]'
+                : 'lg:grid-cols-[minmax(0,1.95fr)_minmax(320px,1fr)] xl:grid-cols-[minmax(0,2.15fr)_minmax(360px,1fr)]'
+            }`}
+          >
+            {/* LEFT COLUMN: Dominant Live Disaster Map (Leaflet, stacking-isolated) */}
             <section
               aria-label="Main Intelligence Map"
-              className="r360-panel flex min-w-0 flex-col overflow-hidden rounded-xl"
+              className="r360-panel relative isolate z-0 flex min-w-0 min-h-0 flex-col overflow-hidden rounded-xl"
             >
-              <div className="relative flex min-h-[420px] flex-1 sm:min-h-[500px] lg:min-h-[610px]">
-                <div className="relative flex-1 overflow-hidden">
+              <div className="relative flex min-h-[420px] min-w-0 flex-1 overflow-hidden sm:min-h-[500px] lg:min-h-[610px]">
+                <div className="relative min-w-0 min-h-0 flex-1 overflow-hidden">
                   <Relief360Map
                     heightClass="h-full"
                     commandCenterMode
@@ -385,38 +399,74 @@ export const CommandCenterPage: React.FC = () => {
               </div>
             </section>
 
-            {/* RIGHT COLUMN: Compact 2x2 Key Situation Indicators + Critical Incident Focus */}
-            <div className="flex min-w-0 flex-col gap-3.5">
-              <NationalKpiStrip
-                overview={data.overview}
-                loading={data.overviewLoading}
-                error={data.overviewError}
-                maxCards={4}
-                compactGrid
-                onCardClick={handleKpiClick}
-                onRetry={() => {
-                  void refreshIncidents(includeDemo);
-                  void data.refreshAllCommandCenter();
-                }}
-              />
-
-              <div className="min-h-0 flex-1">
-                <CriticalIncidentPanel
-                  focus={criticalFocus}
-                  incidents={incidents}
+            {/* RIGHT COLUMN: Integrated Activity & SitRep Workspace (when open) or 2x2 KPIs + Critical Incident Focus */}
+            <div
+              className={`flex min-w-0 min-h-0 flex-col gap-3.5 ${
+                drawerOpen ? 'md:h-[546px] lg:h-[656px]' : ''
+              }`}
+            >
+              {drawerOpen ? (
+                <CommandCenterDrawer
+                  open={drawerOpen}
+                  onClose={() => setDrawerOpen(false)}
+                  drawerTab={drawerTab}
+                  setDrawerTab={setDrawerTab}
+                  includeDemo={includeDemo}
+                  scopedIncidentId={data.scopedIncidentId}
                   activeIncidentId={activeIncident?.id}
-                  loading={contextLoading}
-                  onSelectIncident={(incId) => {
-                    selectIncident(incId);
-                    data.setScopeMode('incident');
-                    const found = incidents.find((i) => i.id === incId);
-                    if (found) focusIncidentOnMap(found.bbox, found.centroid, `panel_${incId}`);
+                  onSelectActivityEvent={data.handleSelectActivityEvent}
+                  onLiveEventsRefresh={() => {
+                    void refreshIncidents();
+                    void data.refreshAllCommandCenter();
                   }}
-                  onFlyToIncident={(coords) =>
-                    data.setFlyTarget({ center: coords, zoom: 11, key: `crit_${Date.now()}` })
+                  operations={data.operations}
+                  opsLoading={data.opsLoading}
+                  opsError={data.opsError}
+                  onRefreshOperations={() => void data.loadOperations()}
+                  onFocusCoords={(coords) =>
+                    data.setFlyTarget({ center: coords, zoom: 12, key: `team_${Date.now()}` })
                   }
+                  situationReport={data.situationReport}
+                  reportLoading={data.reportLoading}
+                  reportGenerating={data.reportGenerating}
+                  reportError={data.reportError}
+                  onGenerateSitRep={() => void data.handleGenerateSitRep()}
+                  onMarkReviewed={(id, reviewer) => void data.handleMarkReportReviewed(id, reviewer)}
                 />
-              </div>
+              ) : (
+                <>
+                  <NationalKpiStrip
+                    overview={data.overview}
+                    loading={data.overviewLoading}
+                    error={data.overviewError}
+                    maxCards={4}
+                    compactGrid
+                    onCardClick={handleKpiClick}
+                    onRetry={() => {
+                      void refreshIncidents(includeDemo);
+                      void data.refreshAllCommandCenter();
+                    }}
+                  />
+
+                  <div className="min-h-0 flex-1">
+                    <CriticalIncidentPanel
+                      focus={criticalFocus}
+                      incidents={incidents}
+                      activeIncidentId={activeIncident?.id}
+                      loading={contextLoading}
+                      onSelectIncident={(incId) => {
+                        selectIncident(incId);
+                        data.setScopeMode('incident');
+                        const found = incidents.find((i) => i.id === incId);
+                        if (found) focusIncidentOnMap(found.bbox, found.centroid, `panel_${incId}`);
+                      }}
+                      onFlyToIncident={(coords) =>
+                        data.setFlyTarget({ center: coords, zoom: 11, key: `crit_${Date.now()}` })
+                      }
+                    />
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
@@ -457,34 +507,6 @@ export const CommandCenterPage: React.FC = () => {
           </div>
         </div>
       </div>
-
-      <CommandCenterDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        drawerTab={drawerTab}
-        setDrawerTab={setDrawerTab}
-        includeDemo={includeDemo}
-        scopedIncidentId={data.scopedIncidentId}
-        activeIncidentId={activeIncident?.id}
-        onSelectActivityEvent={data.handleSelectActivityEvent}
-        onLiveEventsRefresh={() => {
-          void refreshIncidents();
-          void data.refreshAllCommandCenter();
-        }}
-        operations={data.operations}
-        opsLoading={data.opsLoading}
-        opsError={data.opsError}
-        onRefreshOperations={() => void data.loadOperations()}
-        onFocusCoords={(coords) =>
-          data.setFlyTarget({ center: coords, zoom: 12, key: `team_${Date.now()}` })
-        }
-        situationReport={data.situationReport}
-        reportLoading={data.reportLoading}
-        reportGenerating={data.reportGenerating}
-        reportError={data.reportError}
-        onGenerateSitRep={() => void data.handleGenerateSitRep()}
-        onMarkReviewed={(id, reviewer) => void data.handleMarkReportReviewed(id, reviewer)}
-      />
 
       <CreateIncidentModal
         open={createOpen}

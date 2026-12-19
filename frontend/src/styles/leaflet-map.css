@@ -1,5 +1,15 @@
 /* RESQ-X Tactical Leaflet Map Styling (1:1 port from RESQ-X-1) */
 
+/* Contain Leaflet internal z-indexes (400..1000) and canvas overflow strictly inside the map wrapper */
+.leaflet-container {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  z-index: 0;
+}
+
 /* Custom Tactical Scrollbars inside map popovers */
 .custom-scrollbar::-webkit-scrollbar {
   width: 5px;

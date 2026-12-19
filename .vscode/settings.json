@@ -1,0 +1,20 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}\\venv\\Scripts\\python.exe",
+  "python.terminal.activateEnvironment": true,
+  "python.terminal.activateEnvInCurrentTerminal": true,
+  "terminal.integrated.defaultProfile.windows": "RELIEF360 PowerShell (venv)",
+  "terminal.integrated.profiles.windows": {
+    "RELIEF360 PowerShell (venv)": {
+      "source": "PowerShell",
+      "icon": "terminal-powershell",
+      "args": [
+        "-NoExit",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "if (Test-Path '${workspaceFolder}\\venv\\Scripts\\Activate.ps1') { & '${workspaceFolder}\\venv\\Scripts\\Activate.ps1'; function global:pip { & python -m pip @args }; function global:uvicorn { & python -m uvicorn @args }; function global:alembic { & python -m alembic @args }; function global:pytest { & python -m pytest @args } }"
+      ]
+    }
+  }
+}
+

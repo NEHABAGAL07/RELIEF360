@@ -53,7 +53,7 @@ Wait until each team member provides their exact `/32` IPv4 address before apply
 aws ec2 authorize-security-group-ingress `
   --region ap-south-1 `
   --group-id sg-095a9a57b7cbebb79 `
-  --ip-permissions '[{"IpProtocol":"tcp","FromPort":5432,"ToPort":5432,"IpRanges":[{"CidrIp":"152.59.9.227/32","Description":"owner-adityachandak-workstation"}]}]'
+  --ip-permissions "IpProtocol=tcp,FromPort=5432,ToPort=5432,IpRanges=[{CidrIp=152.59.7.200/32,Description=owner-adityachandak-current}]"
 ```
 
 ### 3.2 Add Individual Developer `/32` Rules (After Collecting Each Developer IP)
@@ -63,19 +63,19 @@ aws ec2 authorize-security-group-ingress `
 aws ec2 authorize-security-group-ingress `
   --region ap-south-1 `
   --group-id sg-095a9a57b7cbebb79 `
-  --ip-permissions '[{"IpProtocol":"tcp","FromPort":5432,"ToPort":5432,"IpRanges":[{"CidrIp":"<DEV1_PUBLIC_IP>/32","Description":"dev1-nehabagal-workstation"}]}]'
+  --ip-permissions "IpProtocol=tcp,FromPort=5432,ToPort=5432,IpRanges=[{CidrIp=<DEV1_PUBLIC_IP>/32,Description=dev1-nehabagal-workstation}]"
 
 # Developer 2 (maheshraut29 -> resqx_dev2)
 aws ec2 authorize-security-group-ingress `
   --region ap-south-1 `
   --group-id sg-095a9a57b7cbebb79 `
-  --ip-permissions '[{"IpProtocol":"tcp","FromPort":5432,"ToPort":5432,"IpRanges":[{"CidrIp":"<DEV2_PUBLIC_IP>/32","Description":"dev2-maheshraut29-workstation"}]}]'
+  --ip-permissions "IpProtocol=tcp,FromPort=5432,ToPort=5432,IpRanges=[{CidrIp=<DEV2_PUBLIC_IP>/32,Description=dev2-maheshraut29-workstation}]"
 
 # Developer 3 (saie12 -> resqx_dev3)
 aws ec2 authorize-security-group-ingress `
   --region ap-south-1 `
   --group-id sg-095a9a57b7cbebb79 `
-  --ip-permissions '[{"IpProtocol":"tcp","FromPort":5432,"ToPort":5432,"IpRanges":[{"CidrIp":"<DEV3_PUBLIC_IP>/32","Description":"dev3-saie12-workstation"}]}]'
+  --ip-permissions "IpProtocol=tcp,FromPort=5432,ToPort=5432,IpRanges=[{CidrIp=<DEV3_PUBLIC_IP>/32,Description=dev3-saie12-workstation}]"
 ```
 
 ### 3.3 Future AWS Backend Compute Security Group Rule (SG-to-SG)
@@ -86,7 +86,7 @@ When deploying FastAPI to EC2/ECS/App Runner inside `vpc-082253a0f65b3e88e`:
 aws ec2 authorize-security-group-ingress `
   --region ap-south-1 `
   --group-id sg-095a9a57b7cbebb79 `
-  --ip-permissions '[{"IpProtocol":"tcp","FromPort":5432,"ToPort":5432,"UserIdGroupPairs":[{"GroupId":"<BACKEND_APP_SG_ID>","Description":"relief360-fastapi-backend"}]}]'
+  --ip-permissions "IpProtocol=tcp,FromPort=5432,ToPort=5432,UserIdGroupPairs=[{GroupId=<BACKEND_APP_SG_ID>,Description=relief360-fastapi-backend}]"
 ```
 
 ---
@@ -99,12 +99,12 @@ Because residential/mobile ISPs rotate IPv4 addresses periodically:
    aws ec2 describe-security-groups --region ap-south-1 --group-ids sg-095a9a57b7cbebb79 --query "SecurityGroups[0].IpPermissions"
    ```
 2. **Add** the developer's new `/32` CIDR first (`authorize-security-group-ingress`) and verify connectivity.
-3. **Revoke** the stale `/32` CIDR immediately (`revoke-security-group-ingress`) — e.g., cleaning up `152.59.6.51/32` once `152.59.9.227/32` is verified:
+3. **Revoke** the stale `/32` CIDR immediately (`revoke-security-group-ingress`) — e.g., cleaning up `152.59.6.51/32` once `152.59.7.200/32` is verified:
    ```powershell
    aws ec2 revoke-security-group-ingress `
      --region ap-south-1 `
      --group-id sg-095a9a57b7cbebb79 `
-     --ip-permissions '[{"IpProtocol":"tcp","FromPort":5432,"ToPort":5432,"IpRanges":[{"CidrIp":"152.59.6.51/32"}]}]'
+     --ip-permissions "IpProtocol=tcp,FromPort=5432,ToPort=5432,IpRanges=[{CidrIp=152.59.6.51/32}]"
    ```
 4. **Never leave unowned or stale `/32` IPs enabled** on `sg-095a9a57b7cbebb79`.
 
